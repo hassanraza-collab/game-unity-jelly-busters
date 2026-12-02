@@ -83,7 +83,7 @@ public static class JellyTools
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var L = LevelGenerator.FromTexture(tex, p);
             int steps;
-            bool ok = LevelGenerator.Solve(L, out steps);
+            bool ok = LevelGenerator.Solve(L, out steps, 6000);
             int jel = 0;
             foreach (var c in L.columns) jel += c.Count;
             if (!ok) fails++;
@@ -355,6 +355,58 @@ public static class JellyTools
         run(900f);
         check("level can still be won after using the merger", g.gstate == JellyGame.GState.Won);
         Debug.Log("MERGERTEST DONE fails=" + fails);
+    }
+
+    /// <summary>A "human" who only follows the hint button should be able to win; also checks hint timing, ring and sound toggle.</summary>
+    public static void BatchHintTest()
+    {
+        PlayerPrefs.DeleteAll();
+        int level = int.Parse(System.Environment.GetEnvironmentVariable("JELLY_LEVEL") ?? "5");
+        PlayerPrefs.SetInt("level", level);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("HINTTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        g.TapWorld(JellyGame.HintButtonPos);
+        long firstMs = sw.ElapsedMilliseconds;
+        check("hint highlights a jelly (" + firstMs + " ms)", g.HintCount >= 1 && firstMs < 1500);
+        Capture(g.Cam, "Logs/shots/hint.png");
+
+        int moves = 0;
+        long worst = firstMs;
+        while (g.gstate == JellyGame.GState.Playing && moves < 400)
+        {
+            if (g.BeltCount == 0)
+            {
+                if (g.HintCount == 0)
+                {
+                    sw.Restart();
+                    g.TapWorld(JellyGame.HintButtonPos);
+                    worst = System.Math.Max(worst, sw.ElapsedMilliseconds);
+                }
+                if (g.HintCount > 0)
+                {
+                    g.TapWorld(g.HintTargetPos(0));
+                    moves++;
+                }
+            }
+            run(0.3f);
+        }
+        check("following only the hint wins the level (" + moves + " hint moves)", g.gstate == JellyGame.GState.Won);
+        check("worst hint took < 1500 ms (" + worst + " ms)", worst < 1500);
+
+        // sound toggle in the lobby
+        g.ShowLobby();
+        bool before = g.SoundOn;
+        g.TapWorld(JellyGame.SoundButtonPos);
+        check("sound toggle flips the setting", g.SoundOn == !before && PlayerPrefs.GetInt("sound", 1) == (before ? 0 : 1));
+        Debug.Log("HINTTEST DONE fails=" + fails);
     }
 
     static void Capture(Camera cam, string path)

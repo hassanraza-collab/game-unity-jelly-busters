@@ -96,13 +96,13 @@ namespace JellyBusters
                 var L = Assemble(cells, W, H, seq, C, p);
                 if (swaps > 0) Scramble(L, swaps, rng);
                 int steps;
-                if (Solve(L, out steps)) { best = L; break; }
+                if (Solve(L, out steps, 6000)) { best = L; break; }
                 swaps /= 2;
                 if (attempt == 5 || best == null) best = best ?? L;
             }
             // guarantee the un-scrambled order is used as a fallback
             int st;
-            if (best == null || !Solve(best, out st)) best = Assemble(cells, W, H, seq, C, p);
+            if (best == null || !Solve(best, out st, 6000)) best = Assemble(cells, W, H, seq, C, p);
             MarkHidden(best, p.hidden, rng);
             return best;
         }
@@ -254,8 +254,9 @@ namespace JellyBusters
         /// Plans the next move from a live position. Each jelly is {color, ammo, group}.
         /// holder is in slot order (empty slots skipped). Used by the auto-player and for hints.
         /// </summary>
-        public static bool PlanNext(BoardGrid g, List<int[]>[] cols, List<int[]> holder, int cap, out Move move)
+        public static bool PlanNext(BoardGrid g, List<int[]>[] cols, List<int[]> holder, int cap, out Move move, int budget = 40000, bool fallbackBest = false)
         {
+            maxNodes = budget;
             var st = new St { g = g.Clone(), holder = new List<SJ>(), cols = new List<SJ>[cols.Length] };
             for (int c = 0; c < cols.Length; c++)
             {
@@ -282,14 +283,20 @@ namespace JellyBusters
                     return true;
                 }
             }
+            if (fallbackBest)
+            {
+                move = new Move { queueCols = cands[0].queueCols, holderIdx = cands[0].holderIdx };
+                return true;
+            }
             return false;
         }
 
-        const int MaxNodes = 40000;
+        static int maxNodes = 40000;
         static int nodes;
 
-        public static bool Solve(LevelData L, out int steps)
+        public static bool Solve(LevelData L, out int steps, int budget = 40000)
         {
+            maxNodes = budget;
             var st = new St { g = new BoardGrid(L.w, L.h, L.cells), holder = new List<SJ>() };
             st.cols = new List<SJ>[L.columns.Length];
             for (int c = 0; c < L.columns.Length; c++)
@@ -306,7 +313,7 @@ namespace JellyBusters
         static bool Dfs(St s, int depth, int cap)
         {
             if (s.g.remaining == 0) return true;
-            if (nodes++ > MaxNodes) return false;
+            if (nodes++ > maxNodes) return false;
             var cands = Candidates(s);
             if (cands.Count == 0) return false;
             cands.Sort((a, b) =>
@@ -320,7 +327,7 @@ namespace JellyBusters
                 var ns = s.Clone();
                 if (!Apply(ns, cands[i], cap)) continue;
                 if (Dfs(ns, depth + 1, cap)) return true;
-                if (nodes > MaxNodes) return false;
+                if (nodes > maxNodes) return false;
             }
             return false;
         }

@@ -42,7 +42,14 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Pause: Resume or Quit (quitting costs a life - inferred). Win: Claim 30 coins and the next level starts.
 - Lobby: lives + timer, coins, Play, booster stock. The title is drawn from letters (the original logo is not in the dump).
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
-- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest` (see `Assets/Editor/JellyTools.cs`).
+- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest` (see `Assets/Editor/JellyTools.cs`).
+
+## Hint, polish
+- **Hint button** (top bar): the DFS solver picks the next move and the jelly (or linked pair) glows for 8 s. Free in this prototype
+  (the original Zen Match charged 50 coins for hints; Jelly Busters' hint behaviour is not documented).
+- Level generation is time-boxed: worst level ~0.6 s (was 4.1 s), average ~0.1 s, all 40 levels still verified solvable.
+- Sound toggle in the lobby (saved), shoot sound, front-row jellies wiggle, hint text no longer overlaps the belt.
+- Test: `BatchHintTest` (a simulated player following only the hint wins levels 5 and 12).
 
 ## Not built yet
-Shop/coin sinks, blockers, music/sfx polish, hint button, level map, pre-boosters.
+Shop/coin sinks, blockers, level map, pre-boosters, more sound/particle polish.

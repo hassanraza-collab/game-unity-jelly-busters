@@ -116,7 +116,11 @@ namespace JellyBusters
         int[] stock = { 3, 3, 3, 1 }; // propeller, claw, merger(unused), +1
         public bool auto;
         float autoTimer;
-        float lastPop;
+        float lastPop, lastShoot;
+        bool soundOn = true;
+        Label soundLabel;
+        readonly List<GameObject> hintRings = new List<GameObject>();
+        float hintUntil;
 
         Label coinLabel, levelLabel, hintLabel;
         List<Btn> hudButtons = new List<Btn>();
@@ -148,6 +152,7 @@ namespace JellyBusters
             if (Application.isPlaying) Application.targetFrameRate = 60;
             coins = PlayerPrefs.GetInt("coins", 900);
             levelNum = PlayerPrefs.GetInt("level", 1);
+            soundOn = PlayerPrefs.GetInt("sound", 1) == 1;
 
             cam = Camera.main;
             if (cam == null)
@@ -176,7 +181,7 @@ namespace JellyBusters
             sfx = gameObject.AddComponent<AudioSource>();
             music = gameObject.AddComponent<AudioSource>();
             var mc = Clip("InLevelMusic");
-            if (mc != null && Application.isPlaying) { music.clip = mc; music.loop = true; music.volume = 0.25f; music.Play(); }
+            if (mc != null && Application.isPlaying) { music.clip = mc; music.loop = true; music.volume = 0.25f; music.mute = !soundOn; music.Play(); }
 
             pictures = Resources.LoadAll<Texture2D>("Pictures");
             Array.Sort(pictures, (a, b) => string.Compare(a.name, b.name, StringComparison.Ordinal));
@@ -208,7 +213,7 @@ namespace JellyBusters
 
         void Play(string name, float vol = 0.8f)
         {
-            if (!Application.isPlaying) return;
+            if (!Application.isPlaying || !soundOn) return;
             var c = Clip(name);
             if (c != null) sfx.PlayOneShot(c, vol);
         }
@@ -360,7 +365,11 @@ namespace JellyBusters
             var pause = MakeSprite(uiRoot, S("Art/UI/Pause_Button_Normal"), new Vector3(3.55f, 7.45f, 0), 0.55f, 52);
             AddHudButton(pause, ShowPause);
 
-            hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.55f, 0));
+            hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.98f, 0));
+            // hint button (top bar, between the level pill and pause)
+            var hintBg = MakeSprite(uiRoot, S("Art/UI/Booster_Button"), new Vector3(2.15f, 7.45f, 0), 0.34f, 51);
+            MakeLabel(uiRoot, "Hint", 0.04f, Color.white, 54, new Vector3(2.15f, 7.42f, 0));
+            AddHudButton(hintBg, () => ShowHint());
 
             // boosters
             propBtn = MakeBooster("Art/UI/Booster_Icon_Propeller", -3.0f, out propCount, () => OnBooster(0));
@@ -428,6 +437,7 @@ namespace JellyBusters
                 if (r != null) Kill(r.gameObject);
             for (int i = fxRoot.childCount - 1; i >= 0; i--) Kill(fxRoot.GetChild(i).gameObject);
             ClearPopup();
+            ClearHint();
             jellies.Clear();
             belt.Clear();
             bullets.Clear();
@@ -613,6 +623,7 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdateShrinkers();
+            UpdateHint();
             if (Now > toastUntil && mode == Mode.None && hintLabel.main.text.Length > 0 && !hintHeld) Hint("");
             if (gstate == GState.Playing && grid != null && grid.remaining == 0 && bullets.Count == 0) Win();
         }
@@ -760,6 +771,7 @@ namespace JellyBusters
 
         void SendUnit(List<Jelly> unit)
         {
+            ClearHint();
             Vector3 gate = path.Eval(0f);
             foreach (var j in unit)
             {
@@ -806,6 +818,8 @@ namespace JellyBusters
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
                             float baseScale = j.state == JState.Holder ? 0.52f : 0.58f;
                             j.t.localScale = Vector3.one * baseScale * (1f + 0.4f * punch * punch);
+                            bool head = j.state == JState.Queue && j.row == 0;
+                            j.t.rotation = Quaternion.Euler(0f, 0f, head ? Mathf.Sin(Now * 4f + j.col) * 4f : 0f);
                         }
                         break;
                     case JState.Flying:
@@ -882,6 +896,7 @@ namespace JellyBusters
 
         void Shoot(Jelly j, int tx, int ty, float delay)
         {
+            if (Now - lastShoot > 0.09f) { Play("Shoot", 0.22f); lastShoot = Now; }
             int idx = ty * level.w + tx;
             var cell = cellObjs[idx];
             cellObjs[idx] = null;
@@ -1111,13 +1126,10 @@ namespace JellyBusters
         }
 
         // ---- auto player (also acts as a built-in solver for testing) --------------------------------------------------
-        void AutoStep(float dt)
+        /// <summary>Asks the solver for the best next move from the live position.</summary>
+        bool PlanLive(out List<Jelly> unit, int budget, bool fallbackBest)
         {
-            autoTimer -= dt;
-            if (autoTimer > 0f) return;
-            autoTimer = 0.25f;
-            if (BeltUsed() > 0) return;     // play one move at a time, exactly like the solver assumes
-
+            unit = new List<Jelly>();
             var cols = new List<int[]>[columns.Length];
             for (int c = 0; c < columns.Length; c++)
             {
@@ -1130,14 +1142,21 @@ namespace JellyBusters
                 if (holder[i] != null) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group }); }
 
             LevelGenerator.Move mv;
-            if (LevelGenerator.PlanNext(grid, cols, hv, holderCap, out mv))
-            {
-                var unit = new List<Jelly>();
-                foreach (int c in mv.queueCols) unit.Add(columns[c][0]);
-                foreach (int i in mv.holderIdx) unit.Add(hl[i]);
-                TrySend(unit, false);
-                return;
-            }
+            if (!LevelGenerator.PlanNext(grid, cols, hv, holderCap, out mv, budget, fallbackBest)) return false;
+            foreach (int c in mv.queueCols) unit.Add(columns[c][0]);
+            foreach (int i in mv.holderIdx) unit.Add(hl[i]);
+            return unit.Count > 0;
+        }
+
+        void AutoStep(float dt)
+        {
+            autoTimer -= dt;
+            if (autoTimer > 0f) return;
+            autoTimer = 0.25f;
+            if (BeltUsed() > 0) return;     // play one move at a time, exactly like the solver assumes
+
+            List<Jelly> unit;
+            if (PlanLive(out unit, 40000, false)) { TrySend(unit, false); return; }
             // no winning plan from here: try the propeller on a leftover jelly
             foreach (var j in jellies)
             {
@@ -1148,6 +1167,51 @@ namespace JellyBusters
                     return;
                 }
             }
+        }
+
+        // ---- hint ---------------------------------------------------------------------------------------------------
+        /// <summary>Highlights the jelly (or linked group) the solver recommends tapping next.</summary>
+        public bool ShowHint()
+        {
+            if (CurrentScreen != GameScreen.Game || gstate != GState.Playing) return false;
+            ClearHint();
+            List<Jelly> unit;
+            if (!PlanLive(out unit, 4000, true)) { Toast("No good move - try a booster!"); return false; }
+            foreach (var j in unit)
+            {
+                var ring = new GameObject("hint");
+                ring.transform.SetParent(j.t, false);
+                var sr = ring.AddComponent<SpriteRenderer>();
+                sr.sprite = circleSprite;
+                sr.sharedMaterial = spriteMat;
+                sr.color = new Color(1f, 0.95f, 0.3f, 0.75f);
+                sr.sortingOrder = 19;
+                ring.transform.localScale = Vector3.one * 2.9f;
+                hintRings.Add(ring);
+                hintTargets.Add(j);
+            }
+            hintUntil = Now + 8f;
+            Hint(unit.Count > 1 ? "Tap one of the glowing jellies" : "Tap the glowing jelly");
+            hintHeld = true;
+            return true;
+        }
+
+        readonly List<Jelly> hintTargets = new List<Jelly>();
+
+        void ClearHint()
+        {
+            foreach (var r in hintRings) Kill(r);
+            hintRings.Clear();
+            hintTargets.Clear();
+            if (hintLabel != null && hintHeld && mode == Mode.None) { hintHeld = false; Hint(""); }
+        }
+
+        void UpdateHint()
+        {
+            if (hintRings.Count == 0) return;
+            if (Now > hintUntil) { ClearHint(); return; }
+            float k = 2.9f + 0.4f * Mathf.Sin(Now * 7f);
+            foreach (var r in hintRings) if (r != null) r.transform.localScale = Vector3.one * k;
         }
 
         // ---- end of level -----------------------------------------------------------------------------------------
@@ -1355,7 +1419,19 @@ namespace JellyBusters
                 MakeSprite(lobbyRoot, S("Art/UI/Booster_Icon_" + icons[i]), new Vector3(x, -5.58f, 0), 0.25f, 31);
                 lobbyBoosterLabels.Add(MakeLabel(lobbyRoot, "x3", 0.045f, Color.white, 32, new Vector3(x, -6.4f, 0)));
             }
+            // sound toggle
+            var snd = MakeSprite(lobbyRoot, S("Art/UI/Lobby_PlayButton_Blue"), new Vector3(0f, -7.0f, 0), 0.55f, 30);
+            soundLabel = MakeLabel(lobbyRoot, soundOn ? "Sound: ON" : "Sound: OFF", 0.045f, Color.white, 31, new Vector3(0f, -7.02f, 0));
+            lobbyButtons.Add(new Btn { sr = snd, act = ToggleSound, go = snd.gameObject });
             lobbyRoot.gameObject.SetActive(false);
+        }
+
+        void ToggleSound()
+        {
+            soundOn = !soundOn;
+            PlayerPrefs.SetInt("sound", soundOn ? 1 : 0);
+            music.mute = !soundOn;
+            soundLabel.Set(soundOn ? "Sound: ON" : "Sound: OFF");
         }
 
         readonly List<Label> lobbyBoosterLabels = new List<Label>();
@@ -1426,6 +1502,11 @@ namespace JellyBusters
         public int HolderAmmo(int color) { int n = 0; foreach (var h in holder) if (h != null && h.color == color) n += h.ammo; return n; }
         public void DebugAddHolder(int color, int ammo, int group) { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(color, ammo, group); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; j.t.localScale = Vector3.one * 0.52f; return; } }
         public void DebugClearHolder() { for (int i = 0; i < holder.Length; i++) if (holder[i] != null) { var j = holder[i]; holder[i] = null; jellies.Remove(j); Kill(j.t.gameObject); } }
+        public static Vector3 HintButtonPos { get { return new Vector3(2.15f, 7.45f, 0f); } }
+        public static Vector3 SoundButtonPos { get { return new Vector3(0f, -7.0f, 0f); } }
+        public bool SoundOn { get { return soundOn; } }
+        public int HintCount { get { return hintTargets.Count; } }
+        public Vector3 HintTargetPos(int i) { return hintTargets[i].t.position; }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
