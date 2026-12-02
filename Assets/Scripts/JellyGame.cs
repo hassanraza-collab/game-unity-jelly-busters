@@ -1073,7 +1073,7 @@ namespace JellyBusters
                 j.label.SetColor(Color.white);
                 j.sr.sortingOrder = 30;
                 j.label.SetOrder(31);
-                float entry = Mathf.Max(Now + 0.30f, nextEntry);
+                float entry = Mathf.Max(Now + 0.22f, nextEntry);      // real jump to the belt takes ~0.2 s
                 nextEntry = entry + EntrySpacing;
                 j.flyFrom = j.t.position;
                 j.flyTo = new Vector3(gate.x, gate.y, 0);
@@ -1148,7 +1148,7 @@ namespace JellyBusters
                         {
                             // idle breathing, measured on the real game: 1.73 s cycle, bottom pivot, height +-2 %, width -+1.5 %
                             Vector3 cur = j.t.position - j.idleOffset;
-                            cur = Vector3.Lerp(cur, j.home, 1f - Mathf.Exp(-14f * dt));
+                            cur = Vector3.Lerp(cur, j.home, 1f - Mathf.Exp(-22f * dt));     // real queue refills in ~0.1 s
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
                             float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale * (clawView ? 0.8f : 1f);
                             float br = Mathf.Sin((Now / 1.73f + j.phase) * 2f * Mathf.PI);
@@ -1186,7 +1186,7 @@ namespace JellyBusters
                                 float air = Mathf.Sin(k * Mathf.PI);
                                 float land = k > 0.82f ? Mathf.Sin((k - 0.82f) / 0.18f * Mathf.PI) : 0f;
                                 float take = k < 0.12f ? Mathf.Sin(k / 0.12f * Mathf.PI) : 0f;
-                                float ysq = 1f + 0.12f * air - 0.14f * land - 0.10f * take;
+                                float ysq = 1f + 0.18f * air - 0.14f * land - 0.10f * take;
                                 float xsq = 1f - 0.07f * air + 0.12f * land + 0.08f * take;
                                 j.t.localScale = new Vector3(j.flyBase * xsq, j.flyBase * ysq, 1f);
                             }
