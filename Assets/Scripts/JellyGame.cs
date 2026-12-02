@@ -19,6 +19,7 @@ namespace JellyBusters
         public float d;               // distance along belt
         public Vector3 idleOffset;    // visual offset from idle breathing (pivot at the bottom)
         public float phase, popT = -10f, wiggleT = -10f, flyBase, beltScale;
+        public int lapHits;
         public SkinnedMeshRenderer mesh;        // real-time 3D body (original ShooterDemon mesh); the sprite stays as the hit area
         public MaterialPropertyBlock mpb;
         public float lastDim = -1f;
@@ -556,7 +557,7 @@ namespace JellyBusters
         void UpdateBeltArrows(float dt)
         {
             if (beltArrows.Count == 0 || path == null) return;
-            arrowPhase = Mathf.Repeat(arrowPhase + BeltSpeed * dt, path.Length);
+            arrowPhase = Mathf.Repeat(arrowPhase + BeltSpeed * BeltSpeedMul * dt, path.Length);
             float step = path.Length / beltArrows.Count;
             for (int i = 0; i < beltArrows.Count; i++)
             {
@@ -594,6 +595,7 @@ namespace JellyBusters
             lastColorLeft = (int[])grid.colorLeft.Clone();
 
             gstate = GState.Playing;
+            fastLoop = false; fastBlend = 0f;
             scen.Play("Level_Start", this, Now);
             moveInStart = Now;
             Schedule(0.5f, StartFtue);
@@ -1001,6 +1003,7 @@ namespace JellyBusters
             {
                 UpdateJellies(dt);
                 if (auto) AutoStep(dt);
+                UpdateFastLoop(dt);
             }
             UpdateBeltArrows(dt);
             SyncCubeCounters();
@@ -1308,6 +1311,7 @@ namespace JellyBusters
         {
             j.state = JState.Belt;
             j.d = 0f;
+            j.lapHits = 0;
             belt.Add(j);
             j.beltScale = j.t.localScale.x * 0.86f;       // jelly on the belt is smaller than in the queue (real: ~0.9 u vs ~1.04 u)
             j.t.rotation = Quaternion.identity;
@@ -1552,7 +1556,7 @@ namespace JellyBusters
             SyncJellyMesh(j, bp);
             j.label.main.transform.parent.localScale = Vector3.one * (1f + 0.35f * inv);       // ammo number pops on every shot
             float prev = j.d;
-            j.d += BeltSpeed * dt;
+            j.d += BeltSpeed * BeltSpeedMul * dt;
             if (j.ammo > 0) FireBetween(j, prev, j.d);
             if (j.state != JState.Belt) return;
             if (j.d >= path.Length) { OnLapEnd(j); return; }
@@ -1575,6 +1579,7 @@ namespace JellyBusters
                 if (grid.TryHit(lapLanes[2 * i], lapLanes[2 * i + 1], j.color, out tx, out ty))
                 {
                     j.ammo--;
+                    j.lapHits++;
                     Shoot(j, tx, ty, 0f);
                     j.label.Set(j.ammo.ToString());
                     j.popT = Now;
@@ -1805,8 +1810,48 @@ namespace JellyBusters
             if (wasQueue) MeltIce(1);
         }
 
+        // ---- fast loop (original TreadmillController.UpdateFastLoopAnimation / MoveAllMachinesToTreadmillAsync) ----------
+        // Seen on the real game: when every jelly that is left fits on the belt, the game sends them all by itself and the
+        // belt runs a 2 s lap (_treadmillFastAnimationLoopDuration) instead of 5.1 s until the picture is done.
+        // Not while locked blockers (ice, cones) are left, as in the original (HasLockedMachines).
+        bool fastLoop;
+        float fastBlend;
+        public bool FastLoopActive { get { return fastLoop; } }
+        float BeltSpeedMul { get { return Mathf.Lerp(1f, GameConfig.BeltLoopSeconds / GameConfig.BeltFastLoopSeconds, fastBlend); } }
+
+        void UpdateFastLoop(float dt)
+        {
+            fastBlend = Mathf.MoveTowards(fastBlend, fastLoop ? 1f : 0f, dt / 0.4f);
+            if (fastLoop || gstate != GState.Playing || mode != Mode.None || CurrentScreen != GameScreen.Game) return;
+            if (popupButtons.Count > 0 || grid == null || grid.remaining == 0) return;
+            int left = 0;
+            foreach (var j in jellies)
+            {
+                if (j.state == JState.Gone || j.firework) continue;
+                if (j.ice > 0 || j.cone > 0) return;
+                if (j.state == JState.Queue || j.state == JState.Holder) left++;
+            }
+            if (left == 0 || left > BeltCapacity - BeltUsed()) return;
+            fastLoop = true;
+            // send everything: holder first, then the queues front to back (linked groups go together)
+            var order = new List<Jelly>();
+            for (int i = 0; i < holder.Length; i++) if (holder[i] != null && !holder[i].firework) order.Add(holder[i]);
+            for (int r = 0; r < 40; r++)
+                for (int c = 0; c < columns.Length; c++)
+                    if (r < columns[c].Count) order.Add(columns[c][r]);
+            foreach (var j in order)
+            {
+                if (j.state != JState.Queue && j.state != JState.Holder) continue;
+                Reveal(j);
+                TrySend(UnitOf(j), true);
+            }
+            Haptics.Play(HapticType.Soft, Now);
+        }
+
         void OnLapEnd(Jelly j)
         {
+            // fast loop: jellies with ammo keep riding instead of returning to the holder, while laps still hit something
+            if (fastLoop && j.ammo > 0 && j.lapHits > 0) { j.d -= path.Length; j.lapHits = 0; return; }
             belt.Remove(j);
             if (j.ammo <= 0 && j.group >= 0)
             {

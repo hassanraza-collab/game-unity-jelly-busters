@@ -919,7 +919,9 @@ public static class JellyTools
         run(6f);
         check("shots play the shoot sound", SoundBank.Log.Contains("Shoot"));
         g.auto = true;
-        for (float t = 0; t < 600f && g.gstate == JellyGame.GState.Playing; t += dt) g.Tick(dt);
+        bool fastSeen = false;
+        for (float t = 0; t < 600f && g.gstate == JellyGame.GState.Playing; t += dt) { g.Tick(dt); if (g.FastLoopActive) fastSeen = true; }
+        check("fast loop kicked in near the end (auto-send, 2 s lap)", fastSeen);
         check("win: congratz letters + Hard haptic (state " + g.gstate + ")", g.gstate == JellyGame.GState.Won && SoundBank.Log.Contains("CongratzLetters") && Haptics.Log.Contains("Hard"));
         var snd = new System.Collections.Generic.HashSet<string>(SoundBank.Log);
         var hap = new System.Collections.Generic.HashSet<string>(Haptics.Log);
