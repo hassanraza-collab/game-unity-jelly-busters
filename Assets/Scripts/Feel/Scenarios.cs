@@ -79,7 +79,7 @@ namespace JellyBusters
                     float f = Interp(tr.t, tr.x, time);
                     if (tr.attr.EndsWith("Shoot")) pose.shoot = f;
                     else if (tr.attr.EndsWith("Smile")) pose.smile = f;
-                    else if (tr.attr.EndsWith("SquashStretch")) pose.squash += f;
+                    else if (tr.attr.EndsWith("SquashStretch")) pose.squash += f - 50f;   // the original's rest value is 50 (Shooter_Default_Values)
                     continue;
                 }
                 if (!BodyPath(tr.path)) continue;

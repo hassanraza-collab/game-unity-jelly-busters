@@ -72,16 +72,16 @@ namespace JellyBusters
         // Measured on the real game (BlueStacks, 900x1600) and the original Level View prefab: camera ortho size 8.3,
         // holder slots / queue rows / queue columns all 1.3 apart, holder at y -3.25, first queue row at y -4.5.
         const float HolderY = -3.25f;
-        const float QueueY0 = -4.5f;
+        const float QueueY0 = -4.61f;            // real first row centre y 1246 px
         const float RowSpacing = 1.3f;
         const float ColSpacing = 1.3f;
         const float HolderSpacing = 1.3f;
         const int VisibleRows = 2;      // the real game shows two rows; the third hides behind the booster bar
         const float BoosterY = -7.16f;
         const float BoosterDX = 1.56f;
-        const float HudY = 7.37f;
-        const float JellyQueueScale = 0.72f;
-        const float JellyHolderScale = 0.64f;
+        const float HudY = 7.408f;          // real: y 86 px
+        const float JellyQueueScale = 0.81f;     // real queue jelly 113 x 116 px
+        const float JellyHolderScale = 0.72f;
 
         Vector2 P(float px, float py) { return BeltGeometry.P(px, py); }
 
@@ -424,12 +424,21 @@ namespace JellyBusters
             fxRoot = new GameObject("FX").transform;
 
             // background bands (colours sampled from the real game): dark plum backdrop, lighter floor under the queue, navy booster bar
-            var floor = MakeSprite(root, whiteSprite, new Vector3(0, -6.4f, 0), 1f, 1, new Color(0.40f, 0.35f, 0.36f));
-            floor.transform.localScale = new Vector3(30f, 4.2f, 1f);
-            var floorEdge = MakeSprite(root, whiteSprite, new Vector3(0, -4.3f, 0), 1f, 2, new Color(0.30f, 0.26f, 0.27f));
-            floorEdge.transform.localScale = new Vector3(30f, 0.07f, 1f);
-            var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.6f, 0), 1f, 3, new Color(0.03f, 0.07f, 0.40f));
-            bar.transform.localScale = new Vector3(30f, 1.4f, 1f);
+            // original level background (Level_View_Level_BG, 1550 x 2048): scaled so its floor line lands where the real one is
+            // (y 1215 px on a 900 x 1600 screen) -> 0.91 screen px per texture px, top of the texture at the top of the screen
+            var lbg = S("Art/UI/Level_View_Level_BG");
+            if (lbg != null)
+            {
+                float kpx = 0.010375f, scr = 0.910f;
+                float hW = lbg.rect.height * scr * kpx;
+                var bgr = MakeSprite(root, lbg, new Vector3(0, 8.3f - hW * 0.5f, 0), 1f, 1);
+                bgr.transform.localScale = Vector3.one * (lbg.rect.width * scr * kpx / lbg.bounds.size.x);
+            }
+            // booster bar: navy from y 1440 px to the bottom (measured)
+            var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.47f, 0), 1f, 3, new Color(0.02f, 0.05f, 0.38f));
+            bar.transform.localScale = new Vector3(30f, 1.66f, 1f);
+            var barLine = MakeSprite(root, whiteSprite, new Vector3(0, -6.64f, 0), 1f, 4, new Color(0.01f, 0.02f, 0.2f));
+            barLine.transform.localScale = new Vector3(30f, 0.05f, 1f);
 
             // conveyor frame (+ a soft drop shadow for depth, like the original's Conveyor_Shadow layer)
             var fsprite = S("Art/UI/Level_View_Conveyor_IMG");
@@ -440,13 +449,22 @@ namespace JellyBusters
             beltCounter = MakeLabel(root, "5/5", 0.06f, Color.white, 30, new Vector3(-3.03f, -1.62f, 0));
             counterBase = beltCounter.main.transform.parent.localPosition;
 
-            // HUD (positions measured on the real game)
-            MakePill(uiRoot, new Vector3(-3.3f, HudY, 0), 2.0f, 0.62f, new Color(0.09f, 0.07f, 0.08f, 0.95f), 50);
-            MakeSprite(uiRoot, S("Art/UI/Coin_1"), new Vector3(-4.05f, HudY, 0), 0.62f, 52);
-            coinLabel = MakeLabel(uiRoot, "900", 0.05f, Color.white, 53, new Vector3(-3.0f, HudY, 0));
-            MakePill(uiRoot, new Vector3(0f, HudY, 0), 2.1f, 0.56f, new Color(0.02f, 0.20f, 0.85f, 1f), 50);
-            levelLabel = MakeLabel(uiRoot, "Level 1", 0.05f, Color.white, 53, new Vector3(0f, HudY, 0));
-            var pause = MakeSprite(uiRoot, S("Art/UI/Pause_Button_Normal"), new Vector3(3.94f, HudY, 0), 0.62f, 52);
+            // HUD, measured on the real game in pixels (900 x 1600): coin 72 px at (60, 84), coin pill 163 x 48 at (146, 86),
+            // level pill 199 x 48 at (450, 88), pause 86 px at (831, 86)
+            MakePill(uiRoot, new Vector3(-3.154f, 7.408f, 0), 1.69f, 0.5f, new Color(0.08f, 0.06f, 0.07f, 0.97f), 50);
+            var coinS = S("Art/UI/Coin_1");
+            MakeSprite(uiRoot, coinS, new Vector3(-4.046f, 7.428f, 0), 0.75f / coinS.bounds.size.x, 52);
+            var plusBg = MakeSprite(uiRoot, circleSprite, new Vector3(-3.83f, 7.13f, 0), 1f, 53, new Color(0.02f, 0.35f, 0.08f));
+            plusBg.transform.localScale = Vector3.one * (0.34f / circleSprite.bounds.size.x);
+            var plusFg = MakeSprite(uiRoot, circleSprite, new Vector3(-3.83f, 7.14f, 0), 1f, 54, new Color(0.15f, 0.7f, 0.2f));
+            plusFg.transform.localScale = Vector3.one * (0.28f / circleSprite.bounds.size.x);
+            MakeLabel(uiRoot, "+", 0.05f, Color.white, 55, new Vector3(-3.83f, 7.15f, 0));
+            coinLabel = MakeLabel(uiRoot, "900", 0.055f, Color.white, 53, new Vector3(-2.99f, 7.385f, 0));
+            MakePill(uiRoot, new Vector3(0f, 7.387f, 0), 2.12f, 0.58f, new Color(0.01f, 0.04f, 0.32f), 49);
+            MakePill(uiRoot, new Vector3(0f, 7.387f, 0), 2.06f, 0.5f, new Color(0.02f, 0.2f, 0.9f), 50);
+            levelLabel = MakeLabel(uiRoot, "Level 1", 0.055f, Color.white, 53, new Vector3(0f, 7.38f, 0));
+            var pauseS = S("Art/UI/Pause_Button_Normal");
+            var pause = MakeSprite(uiRoot, pauseS, new Vector3(3.953f, 7.408f, 0), 0.89f / pauseS.bounds.size.x, 52);
             AddHudButton(pause, ShowPause);
 
             hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.98f, 0));
@@ -462,15 +480,18 @@ namespace JellyBusters
             slotBtn = MakeBooster("Art/UI/Booster_Icon_Add_Slot", 1.5f * BoosterDX, out slotCount, () => OnBooster(3));
         }
 
+        // measured: button 96 px wide at y 1490, icon fills ~80 %, red counter badge 45 px at (+48, +41) px from the centre
         Btn MakeBooster(string icon, float x, out Label count, Action act)
         {
             var bs = S("Art/UI/Booster_Button");
-            float sc = 1.2f / bs.bounds.size.x;      // real button is ~1.2 world units wide
-            float k = sc / 0.62f;
-            var bg = MakeSprite(uiRoot, bs, new Vector3(x, BoosterY, 0), sc, 51);
-            MakeSprite(uiRoot, S(icon), new Vector3(x, BoosterY + 0.03f * k, 0), 0.30f * k, 52);
-            var badge = MakeSprite(uiRoot, circleSprite, new Vector3(x + 0.52f * k, BoosterY - 0.45f * k, 0), 0.55f * k, 53, new Color(0.95f, 0.3f, 0.25f));
-            count = MakeLabel(uiRoot, "3", 0.04f, Color.white, 54, new Vector3(x + 0.52f * k, BoosterY - 0.45f * k, 0));
+            var bg = MakeSprite(uiRoot, bs, new Vector3(x, BoosterY, 0), 0.996f / bs.bounds.size.x, 51);
+            var ic = S(icon);
+            MakeSprite(uiRoot, ic, new Vector3(x, BoosterY + 0.04f, 0), 0.92f / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 52);
+            var bd = S("Art/UI/Booster_Counter_Indication");
+            var bpos = new Vector3(x + 0.498f, BoosterY - 0.425f, 0);
+            if (bd != null) MakeSprite(uiRoot, bd, bpos, 0.47f / bd.bounds.size.x, 53);
+            else MakeSprite(uiRoot, circleSprite, bpos, 0.47f / circleSprite.bounds.size.x, 53, new Color(0.9f, 0.15f, 0.12f));
+            count = MakeLabel(uiRoot, "3", 0.05f, Color.white, 54, bpos + new Vector3(0, 0.01f, 0));
             return AddHudButton(bg, act);
         }
 
@@ -548,8 +569,11 @@ namespace JellyBusters
             int n = Mathf.RoundToInt(path.Length / ArrowSpacing);
             for (int i = 0; i < n; i++)
             {
-                var sr = MakeSprite(root, spr, Vector3.zero, 0.2f, 6, new Color(0.62f, 0.57f, 0.55f, 0.28f));
-                beltArrows.Add(sr.transform);
+                // engraved chevron (real game): a dark groove with a faint light lip below it, so it reads as pressed into the belt
+                var lip = MakeSprite(root, spr, Vector3.zero, 0.2f, 6, new Color(0.6f, 0.53f, 0.5f, 0.16f));
+                var sr = MakeSprite(lip.transform, spr, new Vector3(0f, 0.12f, 0f), 1f, 7, new Color(0.04f, 0.03f, 0.03f, 0.42f));
+                sr.transform.localPosition = new Vector3(0f, 0.12f, 0f);
+                beltArrows.Add(lip.transform);
             }
             UpdateBeltArrows(0f);
         }
@@ -567,7 +591,8 @@ namespace JellyBusters
                 Vector2 dir = q - p;
                 if (dir.sqrMagnitude < 1e-8f) dir = path.Eval(d) - path.Eval(Mathf.Max(0f, d - 0.05f));
                 float ang = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;   // sprite points up
-                beltArrows[i].position = new Vector3(p.x, p.y, 0);
+                beltArrows[i].position = new Vector3(p.x, p.y - 0.015f, 0);
+                if (beltArrows[i].childCount > 0) beltArrows[i].GetChild(0).position = new Vector3(p.x, p.y + 0.02f, 0);   // groove above the lip, in screen space
                 beltArrows[i].rotation = Quaternion.Euler(0, 0, ang);
             }
         }
@@ -747,7 +772,7 @@ namespace JellyBusters
             float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
             if (Mathf.Abs(dim - j.lastDim) > 0.01f) SetJellyColor(j);
             j.mesh.SetBlendShapeWeight(0, p.shoot);
-            j.mesh.SetBlendShapeWeight(1, Mathf.Clamp(p.squash, 0f, 100f));
+            j.mesh.SetBlendShapeWeight(1, Mathf.Clamp(50f + p.squash, 0f, 100f));   // 50 = rest pose
             j.mesh.SetBlendShapeWeight(2, p.smile);
         }
 
@@ -1268,7 +1293,7 @@ namespace JellyBusters
                 if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); return false; }
                 if (m.state == JState.Flying || m.state == JState.Belt) return false;
             }
-            if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
+            if (BeltCapacity - BeltUsed() < unit.Count) { foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
             SendUnit(unit);
             return true;
         }
@@ -1324,20 +1349,14 @@ namespace JellyBusters
 
         void CreateBoard(Jelly j)
         {
+            var bs = S("Art/Belt/Skate_conveyor");          // original top-view conveyor board (179 x 76 px)
+            if (bs == null) return;
             var root = new GameObject("board").transform;
             root.SetParent(jellyRoot, false);
             Vector3 gate = path.Eval(0f);
             root.position = new Vector3(gate.x - 0.5f, gate.y, 0);
-            float L = 1.22f, W = 0.78f;
-            var wheel = new Color(0.98f, 0.6f, 0.18f);
-            for (int sx = -1; sx <= 1; sx += 2)
-                for (int sy = -1; sy <= 1; sy += 2)
-                {
-                    var w = MakeSprite(root, circleSprite, new Vector3(sx * L * 0.33f, sy * (W * 0.5f + 0.02f), 0), 1f, 25, wheel);
-                    w.transform.localScale = new Vector3(0.2f / circleSprite.bounds.size.x, 0.13f / circleSprite.bounds.size.y, 1f);
-                }
-            MakePill(root, Vector3.zero, L, W, new Color(0.62f, 0.64f, 0.7f), 26);
-            MakePill(root, Vector3.zero, L - 0.07f, W - 0.07f, new Color(0.07f, 0.07f, 0.09f), 27);
+            float len = 1.28f;                                // measured: board ~1.3x the jelly along the belt
+            var sr = MakeSprite(root, bs, Vector3.zero, len / bs.bounds.size.x, 26);   // uniform scale: no stretching
             boards.Add(new BoardView { j = j, t = root, t0 = Now });
             skateStackShown = -1;
         }
@@ -2100,7 +2119,9 @@ namespace JellyBusters
             if (BeltUsed() > 0) return;     // play one move at a time, exactly like the solver assumes
 
             List<Jelly> unit;
-            if (PlanLive(out unit, 12000, true))
+            bool planned = PlanLive(out unit, 12000, true);
+            if (planned && LevelGenerator.LastUsedFallback) planned = PlanLive(out unit, 80000, true);   // search deeper before guessing
+            if (planned)
             {
                 if (LevelGenerator.LastUsedFallback) Debug.Log("AUTOFALLBACK " + DebugState() + " wallHp=" + (grid.walls.Length > 0 ? WallHpTotal : 0) + " unit=" + unit.Count + " nodes=" + LevelGenerator.LastNodes);
                 TrySend(unit, false);
@@ -2997,7 +3018,7 @@ namespace JellyBusters
         // ---- debug hooks (used for scripted verification) -----------------------------------------------------------
         /// <summary>Test tap in rest-camera world coordinates: finishes the level slide-in first so HUD buttons are where tests expect.</summary>
         public void TapWorld(Vector3 wp) { if (Now - moveInStart < 0.4f) { moveInStart = -10f; UpdateLevelMove(); } popupOpenT = -10f; UpdatePopupAnim(); OnTap(wp); }
-        public static Vector3 PausePos { get { return new Vector3(3.94f, HudY, 0f); } }
+        public static Vector3 PausePos { get { return new Vector3(3.953f, 7.408f, 0f); } }
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
@@ -3038,6 +3059,7 @@ namespace JellyBusters
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public void DebugShowPause() { ShowPause(); }
         public void DebugClosePopup() { ClearPopup(); }
+        public int ColumnTotal { get { return columns != null ? columns.Length : 0; } }
         public int MaxGroupSize { get { var n = new Dictionary<int, int>(); int best = 0; foreach (var j in jellies) if (j.group >= 0) { int c; n.TryGetValue(j.group, out c); n[j.group] = ++c; if (c > best) best = c; } return best; } }
         public void DebugFail() { Fail(); }
         public void DebugWin() { Win(); }

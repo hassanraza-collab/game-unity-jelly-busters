@@ -30,7 +30,7 @@ namespace JellyBusters
             // real early levels are small and quick (30-60 s): pictures start at 16 cells wide and grow to 34 by about level 60
             p.width = Mathf.Clamp(16 + Mathf.RoundToInt((n - 1) * 0.3f), 16, 34);
             p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(10, 6 + (n - 24) / 20);
-            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : n <= 120 ? 4 : 5;
+            p.columns = n <= 2 ? 2 : n <= 300 ? 3 : 4;   // real game: 3 columns at levels 9, 16, 250, 415
             p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 25, 6);
             p.chainChance = n < 31 ? 0f : Mathf.Min(0.25f + (n - 31) / 400f, 0.5f);
             p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n / 2, 40);

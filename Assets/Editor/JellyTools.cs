@@ -659,14 +659,15 @@ public static class JellyTools
         Debug.Log("VFXTEST DONE fails=" + fails);
     }
 
+    static int capW = 540, capH = 960;
     static void Capture(Camera cam, string path)
     {
-        var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);
+        var rt = new RenderTexture(capW, capH, 24, RenderTextureFormat.ARGB32);
         cam.targetTexture = rt;
         cam.Render();
         RenderTexture.active = rt;
-        var tex = new Texture2D(540, 960, TextureFormat.RGB24, false);
-        tex.ReadPixels(new Rect(0, 0, 540, 960), 0, 0);
+        var tex = new Texture2D(capW, capH, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, capW, capH), 0, 0);
         tex.Apply();
         File.WriteAllBytes(path, tex.EncodeToPNG());
         cam.targetTexture = null;
@@ -1004,5 +1005,32 @@ public static class JellyTools
         File.WriteAllBytes("Assets/Resources/Art/UI/Cone_White.png", tex.EncodeToPNG());
         AssetDatabase.Refresh();
         Debug.Log("BAKECONE DONE");
+    }
+
+    /// <summary>Renders the level screen at 900x1600 (BlueStacks size) for pixel overlays with real screenshots.</summary>
+    public static void BatchLayoutShot()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 16);
+        PlayerPrefs.SetInt("ftue_ice", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        Directory.CreateDirectory("Logs/layout");
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        capW = 900; capH = 1600;
+        run(1.5f);
+        Capture(g.Cam, "Logs/layout/ours_level.png");
+        // a board coming out of the tray onto the belt, frame by frame
+        g.TapWorld(g.JellyHome(0, 0));
+        for (int f = 0; f < 8; f++) { run(0.05f); Capture(g.Cam, "Logs/layout/ours_board_" + f + ".png"); }
+        // fill the belt, then tap a front jelly: the refused-tap wiggle
+        for (int tries = 0; tries < 40 && g.BeltCount < 5; tries++) { int c = tries % 4; if (g.QueueLength(c % Mathf.Max(1, g.ColumnTotal)) > 0) g.TapWorld(g.JellyHome(c % Mathf.Max(1, g.ColumnTotal), 0)); run(0.12f); }
+        Capture(g.Cam, "Logs/layout/ours_belt_full.png");
+        g.TapWorld(g.JellyHome(0, 0));
+        for (int f = 0; f < 8; f++) { run(0.067f); Capture(g.Cam, "Logs/layout/ours_refused_" + f + ".png"); }
+        capW = 540; capH = 960;
+        Debug.Log("LAYOUT DONE belt=" + g.BeltCount);
     }
 }
