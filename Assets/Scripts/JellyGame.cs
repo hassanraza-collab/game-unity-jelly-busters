@@ -2040,66 +2040,154 @@ namespace JellyBusters
         }
 
         // ---- lobby -------------------------------------------------------------------------------------------------
+        // ---- lobby: layout measured on the real game (BlueStacks 900x1600; 1 px = 0.010375 world units) -------------------
+        static Vector3 Px(float px, float py) { return new Vector3((px - 450f) * 0.010375f, 8.3f - py * 0.010375f, 0f); }
+
+        void MakeRoundRect(Transform parent, Vector3 pos, float w, float h, float r, Color col, int order)
+        {
+            r = Mathf.Min(r, Mathf.Min(w, h) * 0.5f);
+            var a = MakeSprite(parent, whiteSprite, pos, 1f, order, col);
+            a.transform.localScale = new Vector3(Mathf.Max(0.001f, w - 2f * r), h, 1f);
+            var b = MakeSprite(parent, whiteSprite, pos, 1f, order, col);
+            b.transform.localScale = new Vector3(w, Mathf.Max(0.001f, h - 2f * r), 1f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    var c = MakeSprite(parent, circleSprite, pos + new Vector3(sx * (w * 0.5f - r), sy * (h * 0.5f - r), 0f), 1f, order, col);
+                    c.transform.localScale = new Vector3(2f * r / c.sprite.bounds.size.x, 2f * r / c.sprite.bounds.size.y, 1f);
+                }
+        }
+
+        Transform lobbyPathRoot;
+        int lobbyPathLevel = -1;
+        Label lobbyHeartCount;
+
         void BuildLobby()
         {
             lobbyRoot = new GameObject("Lobby").transform;
             var bg = MakeSprite(lobbyRoot, S("Art/UI/Lobby_BG"), Vector3.zero, 1f, -50);
             bg.transform.localScale = new Vector3(8f, 2200f, 1f); // 128x1 gradient strip stretched over the screen
+            var pat = S("Art/Lobby/Levels_Map_Lobby_BG_Pattern_Revamp");
+            if (pat != null)
+                for (int ix = -1; ix <= 1; ix++)
+                    for (int iy = -2; iy <= 2; iy++)
+                        MakeSprite(lobbyRoot, pat, new Vector3(ix * 4.7f, iy * 4.7f, 0), 0.92f, -49, new Color(1f, 1f, 1f, 0.035f));
 
-            // title: one coloured letter at a time
-            string title = "JELLY BUSTERS";
-            float x0 = -(title.Length - 1) * 0.31f;
-            for (int i = 0; i < title.Length; i++)
-            {
-                if (title[i] == ' ') continue;
-                var c = Palette.Colors[(i * 3) % 9];
-                MakeLabel(lobbyRoot, title[i].ToString(), 0.2f, c, 10, new Vector3(x0 + i * 0.62f, 5.6f + (i % 2 == 0 ? 0.08f : -0.08f), 0));
-            }
-            MakeLabel(lobbyRoot, "PUZZLE GAME", 0.06f, Color.white, 10, new Vector3(0, 4.75f, 0));
+            lobbyPathRoot = new GameObject("Path").transform;
+            lobbyPathRoot.SetParent(lobbyRoot, false);
 
-            // top bar: lives (left), coins (right)
-            var livesPill = MakeSprite(lobbyRoot, whiteSprite, new Vector3(-2.4f, 7.45f, 0), 1f, 50, new Color(0.1f, 0.1f, 0.15f, 0.75f));
-            livesPill.transform.localScale = new Vector3(3.6f, 0.7f, 1f);
-            for (int i = 0; i < Lives.Max; i++)
-            {
-                var h = MakeSprite(lobbyRoot, S("Art/UI/Heart_Icon"), new Vector3(-3.75f + i * 0.5f, 7.45f, 0), 0.28f, 52);
-                lobbyHearts.Add(h);
-            }
-            lobbyTimerLabel = MakeLabel(lobbyRoot, "", 0.04f, Color.white, 53, new Vector3(-1.15f, 7.45f, 0));
-            var coinPill = MakeSprite(lobbyRoot, whiteSprite, new Vector3(2.7f, 7.45f, 0), 1f, 50, new Color(0.1f, 0.1f, 0.15f, 0.75f));
-            coinPill.transform.localScale = new Vector3(2.2f, 0.7f, 1f);
-            MakeSprite(lobbyRoot, S("Art/UI/Coin_1"), new Vector3(1.9f, 7.45f, 0), 0.55f, 52);
-            lobbyCoinLabel = MakeLabel(lobbyRoot, "900", 0.05f, Color.white, 53, new Vector3(2.85f, 7.45f, 0));
+            // top bar: avatar, coins, lives, piggy bank, menu
+            var av = S("Art/Lobby/avatar");
+            if (av != null) MakeSprite(lobbyRoot, av, Px(73, 131), 1.0375f, 52);
+            MakePill(lobbyRoot, Px(234, 132), 1.9f, 0.5f, new Color(0.06f, 0.05f, 0.07f, 0.96f), 50);
+            MakeSprite(lobbyRoot, S("Art/UI/Coin_1"), Px(175, 132), 0.62f, 52);
+            var plus = MakeSprite(lobbyRoot, circleSprite, Px(198, 155), 1f, 54, new Color(0.1f, 0.65f, 0.2f));
+            plus.transform.localScale = Vector3.one * (0.24f / plus.sprite.bounds.size.x);
+            MakeLabel(lobbyRoot, "+", 0.045f, Color.white, 55, Px(198, 153));
+            lobbyCoinLabel = MakeLabel(lobbyRoot, "900", 0.05f, Color.white, 53, Px(262, 132));
+            MakePill(lobbyRoot, Px(426, 132), 1.75f, 0.5f, new Color(0.06f, 0.05f, 0.07f, 0.96f), 50);
+            MakeSprite(lobbyRoot, S("Art/UI/Heart_Icon"), Px(370, 132), 0.62f, 52);
+            lobbyHeartCount = MakeLabel(lobbyRoot, "5", 0.05f, Color.white, 54, Px(370, 130));
+            lobbyTimerLabel = MakeLabel(lobbyRoot, "Full", 0.048f, Color.white, 53, Px(452, 132));
+            var pig = S("Art/Lobby/piggy");
+            if (pig != null) MakeSprite(lobbyRoot, pig, Px(740, 130), 1.0375f, 52);
+            var menu = MakeSprite(lobbyRoot, S("Art/Lobby/Lobby_Settings_Button"), Px(838, 130), 0.64f, 52);
+            lobbyButtons.Add(new Btn { sr = menu, act = ToggleSound, go = menu.gameObject });      // the menu button toggles sound here
+            var dark = MakeSprite(lobbyRoot, whiteSprite, new Vector3(0, 7.2f, 0), 1f, 40, new Color(0f, 0f, 0f, 0.28f));
+            dark.transform.localScale = new Vector3(12f, 2.4f, 1f);
 
-            // jelly parade
-            for (int i = 0; i < 6; i++)
-            {
-                var jr = MakeSprite(lobbyRoot, S("Art/Jellies/Jelly_" + Palette.IndexOf(new[] { "01_red", "03_orange", "04_yellow", "21_green", "19_cyan", "15_blue" }[i])), new Vector3(-3.1f + i * 1.24f, 2.2f, 0), 0.55f, 20);
-                lobbyJellies.Add(jr.transform);
-            }
-
-            // level + play
-            lobbyLevelLabel = MakeLabel(lobbyRoot, "Level 1", 0.09f, Color.white, 10, new Vector3(0, 0.1f, 0));
-            lobbyLivesLabel = MakeLabel(lobbyRoot, "", 0.045f, Color.white, 10, new Vector3(0, -0.75f, 0));
-            lobbyMetaLabel = MakeLabel(lobbyRoot, "", 0.04f, new Color(1f, 0.95f, 0.6f), 10, new Vector3(0, -0.35f, 0));
-            var play = MakeSprite(lobbyRoot, S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, -2.5f, 0), 1.5f, 30);
-            MakeLabel(lobbyRoot, "PLAY", 0.11f, Color.white, 31, new Vector3(0, -2.55f, 0));
+            // play button
+            var pb = S("Art/UI/Lobby_PlayButton_Green");
+            var play = MakeSprite(lobbyRoot, pb, Px(450, 1252), 1f, 30);
+            play.transform.localScale = new Vector3(4.1f / pb.bounds.size.x, 1.85f / pb.bounds.size.y, 1f);
+            MakeLabel(lobbyRoot, "Play", 0.17f, Color.white, 31, Px(450, 1246));
             lobbyButtons.Add(new Btn { sr = play, act = OnPlayPressed, go = play.gameObject });
 
-            // booster stock
-            string[] icons = { "Propeller", "Claw", "Merger", "Add_Slot" };
+            // bottom tab bar
+            var ub = S("Art/Lobby/Lobby_Menu_Unselected");
+            var bar = MakeSprite(lobbyRoot, ub, Px(450, 1512), 1f, 60);
+            bar.transform.localScale = new Vector3(9.5f / ub.bounds.size.x, 1.85f / ub.bounds.size.y, 1f);
+            foreach (float dx in new[] { 155f, 310f, 590f, 745f })
+            {
+                var dv = MakeSprite(lobbyRoot, whiteSprite, Px(dx, 1512), 1f, 61, new Color(0.02f, 0.05f, 0.35f, 0.9f));
+                dv.transform.localScale = new Vector3(0.03f, 1.85f, 1f);
+            }
+            var sel = S("Art/Lobby/Lobby_Menu_Selected");
+            var selSr = MakeSprite(lobbyRoot, sel, Px(450, 1490), 1f, 62);
+            selSr.transform.localScale = new Vector3(2.9f / sel.bounds.size.x, 2.3f / sel.bounds.size.y, 1f);
+            string[] tabs = { "tab_cards", "tab_shop", "tab_home", "tab_trophy", "tab_teams" };
+            float[] tx = { 80, 235, 450, 665, 828 };
+            float[] ty = { 1512, 1512, 1468, 1512, 1510 };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                var ts = S("Art/Lobby/" + tabs[i]);
+                if (ts != null) MakeSprite(lobbyRoot, ts, Px(tx[i], ty[i]), 1.0375f, 64);
+            }
+
+            // legacy labels kept for the refresh code (hidden)
+            lobbyLevelLabel = MakeLabel(lobbyRoot, "Level 1", 0.05f, Color.white, 10, Px(450, 1372));
+            lobbyLevelLabel.main.transform.parent.gameObject.SetActive(false);
+            lobbyLivesLabel = MakeLabel(lobbyRoot, "", 0.045f, new Color(1f, 0.85f, 0.4f), 31, Px(790, 1255));
+            lobbyMetaLabel = MakeLabel(lobbyRoot, "", 0.036f, new Color(1f, 0.95f, 0.6f), 31, Px(115, 1255));
+            soundLabel = MakeLabel(lobbyRoot, soundOn ? "Sound: ON" : "Sound: OFF", 0.045f, Color.white, 31, Px(450, 60));
+            soundLabel.main.transform.parent.gameObject.SetActive(false);
             for (int i = 0; i < 4; i++)
             {
-                float x = -2.7f + i * 1.8f;
-                MakeSprite(lobbyRoot, S("Art/UI/Booster_Button"), new Vector3(x, -5.6f, 0), 0.5f, 30);
-                MakeSprite(lobbyRoot, S("Art/UI/Booster_Icon_" + icons[i]), new Vector3(x, -5.58f, 0), 0.25f, 31);
-                lobbyBoosterLabels.Add(MakeLabel(lobbyRoot, "x3", 0.045f, Color.white, 32, new Vector3(x, -6.4f, 0)));
+                var bl = MakeLabel(lobbyRoot, "x3", 0.045f, Color.white, 32, Vector3.zero);
+                bl.main.transform.parent.gameObject.SetActive(false);
+                lobbyBoosterLabels.Add(bl);
             }
-            // sound toggle
-            var snd = MakeSprite(lobbyRoot, S("Art/UI/Lobby_PlayButton_Blue"), new Vector3(0f, -7.0f, 0), 0.55f, 30);
-            soundLabel = MakeLabel(lobbyRoot, soundOn ? "Sound: ON" : "Sound: OFF", 0.045f, Color.white, 31, new Vector3(0f, -7.02f, 0));
-            lobbyButtons.Add(new Btn { sr = snd, act = ToggleSound, go = snd.gameObject });
             lobbyRoot.gameObject.SetActive(false);
+        }
+
+        // a small point-sampled copy of the picture, like the pixel-art previews on the real level path
+        static Texture2D PixelThumb(Texture2D src, int cols)
+        {
+            int w = Mathf.Clamp(cols, 8, 40);
+            int h = Mathf.Max(1, Mathf.RoundToInt(w * (float)src.height / src.width));
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    t.SetPixel(x, y, src.GetPixelBilinear((x + 0.5f) / w, (y + 0.5f) / h));
+            t.Apply();
+            t.filterMode = FilterMode.Point;
+            return t;
+        }
+
+        // vertical level path: the current level at the bottom (big), the next three above it
+        void BuildLobbyPath()
+        {
+            for (int i = lobbyPathRoot.childCount - 1; i >= 0; i--) Kill(lobbyPathRoot.GetChild(i).gameObject);
+            lobbyPathLevel = levelNum;
+            float[] py = { 1000f, 727f, 465f, 197f };
+            float[] sc = { 1.2f, 1f, 1f, 1f };
+            for (int k = 3; k >= 0; k--)
+            {
+                int n = levelNum + k;
+                Vector3 c = Px(450, py[k]);
+                float s = sc[k];
+                if (k < 3)
+                {
+                    // dark connector to the next card
+                    var cn = MakeSprite(lobbyPathRoot, whiteSprite, (c + Px(450, py[k + 1])) * 0.5f, 1f, 14, new Color(0.04f, 0.06f, 0.22f, 0.95f));
+                    cn.transform.localScale = new Vector3(0.45f, Mathf.Abs(c.y - Px(450, py[k + 1]).y), 1f);
+                }
+                float w = 1.92f * s, h = 2.12f * s;
+                if (k == 0) MakeSprite(lobbyPathRoot, circleSprite, c, 4.2f / circleSprite.bounds.size.x, 12, new Color(0.5f, 0.85f, 1f, 0.22f));
+                MakeRoundRect(lobbyPathRoot, c, w + 0.1f, h + 0.1f, 0.3f * s, new Color(0.03f, 0.14f, 0.62f), 20);
+                MakeRoundRect(lobbyPathRoot, c, w, h, 0.28f * s, new Color(0.13f, 0.42f, 0.95f), 21);
+                MakeRoundRect(lobbyPathRoot, c + new Vector3(0, h * 0.13f, 0), w - 0.3f * s, h * 0.62f, 0.12f * s, new Color(0.16f, 0.13f, 0.15f), 22);
+                var tex0 = PictureLibrary.For(n);
+                if (tex0 != null)
+                {
+                    var tex = PixelThumb(tex0, LevelParams.For(n).width);
+                    var ps = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), tex.width);
+                    float fit = Mathf.Min((w - 0.5f * s) / 1f, (h * 0.62f - 0.2f * s) / ((float)tex.height / tex.width));
+                    MakeSprite(lobbyPathRoot, ps, c + new Vector3(0, h * 0.13f, 0), fit, 23);
+                }
+                MakeRoundRect(lobbyPathRoot, c + new Vector3(0, -h * 0.33f, 0), w - 0.3f * s, 0.55f * s, 0.14f * s, new Color(0.06f, 0.30f, 0.9f), 22);
+                MakeLabel(lobbyPathRoot, n.ToString(), 0.085f * s, Color.white, 25, c + new Vector3(0, -h * 0.33f, 0));
+            }
         }
 
         void ToggleSound()
@@ -2140,13 +2228,15 @@ namespace JellyBusters
 
         void RefreshLobby()
         {
-            lobbyCoinLabel.Set(coins.ToString());
+            lobbyCoinLabel.Set(coins.ToString("N0"));
+            if (lobbyPathLevel != levelNum) BuildLobbyPath();
             lobbyLevelLabel.Set(levelNum > LevelParams.MaxLevel ? "Level " + levelNum + "  (endless)" : "Level " + levelNum + " / " + LevelParams.MaxLevel);
             int lives = Lives.Count;
             for (int i = 0; i < lobbyHearts.Count; i++)
                 lobbyHearts[i].sprite = S(i < lives ? "Art/UI/Heart_Icon" : "Art/UI/Heart_Icon_Off");
             int sec = Lives.SecondsToNext;
-            lobbyTimerLabel.Set(lives >= Lives.Max ? "FULL" : Lives.Format(sec));
+            lobbyHeartCount.Set(lives.ToString());
+            lobbyTimerLabel.Set(lives >= Lives.Max ? "Full" : Lives.Format(sec));
             lobbyLivesLabel.Set(lives > 0 ? "" : "No lives left!");
             lobbyMetaLabel.Set((levelNum >= StreakUnlock ? "Streak " + Streak + "   |   " : "") + "Chest " + ChestProgress + "/" + ChestEvery);
             int[] stockIdx = { 0, 1, 2, 3 };
@@ -2169,7 +2259,7 @@ namespace JellyBusters
         public void TapWorld(Vector3 wp) { OnTap(wp); }
         public static Vector3 PausePos { get { return new Vector3(3.94f, HudY, 0f); } }
         public static Vector3 PopupClosePos { get { return new Vector3(3.1f, 3.3f, 0f); } }
-        public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -2.5f, 0f); } }
+        public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
         public static Vector3 PopupButtonPosN(int i) { return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
@@ -2180,7 +2270,7 @@ namespace JellyBusters
         public void DebugAddHolder(int color, int ammo, int group) { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(color, ammo, group); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; j.t.localScale = Vector3.one * JellyHolderScale; return; } }
         public void DebugClearHolder() { for (int i = 0; i < holder.Length; i++) if (holder[i] != null) { var j = holder[i]; holder[i] = null; jellies.Remove(j); Kill(j.t.gameObject); } }
         public static Vector3 HintButtonPos { get { return new Vector3(2.55f, HudY, 0f); } }
-        public static Vector3 SoundButtonPos { get { return new Vector3(0f, -7.0f, 0f); } }
+        public static Vector3 SoundButtonPos { get { return new Vector3(4.03f, 6.93f, 0f); } }
         public bool SoundOn { get { return soundOn; } }
         public int HintCount { get { return hintTargets.Count; } }
         public Vector3 HintTargetPos(int i) { return hintTargets[i].t.position; }

@@ -1,0 +1,1018 @@
+fileFormatVersion: 2
+guid: 8175911136dde4b44a9effb2e4ca560c
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -2835246490924507483
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_0
+  - first:
+      213: -8340549027702153711
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_1
+  - first:
+      213: -1037833132631305338
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_2
+  - first:
+      213: 3922578088695068244
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_3
+  - first:
+      213: -3747299675275407978
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_4
+  - first:
+      213: 9182758579151645749
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_5
+  - first:
+      213: 773179845248501305
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_6
+  - first:
+      213: -50980970889912120
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_7
+  - first:
+      213: 2246345377285575637
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_8
+  - first:
+      213: -7013885693535706299
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_9
+  - first:
+      213: 661810039691255047
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_10
+  - first:
+      213: -2131692852545784767
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_11
+  - first:
+      213: -4371199793833320770
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_12
+  - first:
+      213: 5356894278241626074
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_13
+  - first:
+      213: -4128985553931635651
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_14
+  - first:
+      213: 3335486534175414200
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_15
+  - first:
+      213: -698644330809350023
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_16
+  - first:
+      213: -7730576713402275498
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_17
+  - first:
+      213: 1951661471368763643
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_18
+  - first:
+      213: -5463196083712509069
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_19
+  - first:
+      213: -5345749859927190336
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_20
+  - first:
+      213: -6275168267271906601
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_21
+  - first:
+      213: 3422522137945456148
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_22
+  - first:
+      213: -4352670406168331219
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_23
+  - first:
+      213: -2694215067609602403
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_24
+  - first:
+      213: -3558485050978985900
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_25
+  - first:
+      213: -7958559784618188833
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_26
+  - first:
+      213: -7829670005089338145
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_27
+  - first:
+      213: -2746868049323453828
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_28
+  - first:
+      213: 6021275401012247006
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_29
+  - first:
+      213: -3174556863039534747
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_30
+  - first:
+      213: -2056266114374496035
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_31
+  - first:
+      213: 8640905410535297037
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_32
+  - first:
+      213: -4318797198225428973
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_33
+  - first:
+      213: 5834720014251303354
+    second: Levels_Map_Lobby_BG_Pattern_Revamp_34
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 449
+        width: 28
+        height: 54
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5ae95c9965e27a8d0800000000000000
+      internalID: -2835246490924507483
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_1
+      rect:
+        serializedVersion: 2
+        x: 25
+        y: 409
+        width: 69
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 11e551479da604c80800000000000000
+      internalID: -8340549027702153711
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_2
+      rect:
+        serializedVersion: 2
+        x: 82
+        y: 425
+        width: 28
+        height: 43
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6835169b340e891f0800000000000000
+      internalID: -1037833132631305338
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_3
+      rect:
+        serializedVersion: 2
+        x: 143
+        y: 422
+        width: 113
+        height: 90
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 456766c2dfbcf6630800000000000000
+      internalID: 3922578088695068244
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_4
+      rect:
+        serializedVersion: 2
+        x: 286
+        y: 403
+        width: 83
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 69dc544accaeefbc0800000000000000
+      internalID: -3747299675275407978
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_5
+      rect:
+        serializedVersion: 2
+        x: 363
+        y: 468
+        width: 76
+        height: 44
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 53c21808646bf6f70800000000000000
+      internalID: 9182758579151645749
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_6
+      rect:
+        serializedVersion: 2
+        x: 428
+        y: 414
+        width: 84
+        height: 86
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 936478709f2eaba00800000000000000
+      internalID: 773179845248501305
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_7
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 348
+        width: 40
+        height: 58
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c06dcbb311ea4ff0800000000000000
+      internalID: -50980970889912120
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_8
+      rect:
+        serializedVersion: 2
+        x: 105
+        y: 337
+        width: 66
+        height: 74
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5d392ff083f9c2f10800000000000000
+      internalID: 2246345377285575637
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_9
+      rect:
+        serializedVersion: 2
+        x: 158
+        y: 277
+        width: 84
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5432c957f1ca9ae90800000000000000
+      internalID: -7013885693535706299
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_10
+      rect:
+        serializedVersion: 2
+        x: 245
+        y: 338
+        width: 42
+        height: 68
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 70d959489b83f2900800000000000000
+      internalID: 661810039691255047
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_11
+      rect:
+        serializedVersion: 2
+        x: 361
+        y: 329
+        width: 54
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 144f4c115a4ba62e0800000000000000
+      internalID: -2131692852545784767
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_12
+      rect:
+        serializedVersion: 2
+        x: 413
+        y: 277
+        width: 84
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ebedd4672f06653c0800000000000000
+      internalID: -4371199793833320770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_13
+      rect:
+        serializedVersion: 2
+        x: 478
+        y: 342
+        width: 34
+        height: 55
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ad72ae9c6f2875a40800000000000000
+      internalID: 5356894278241626074
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_14
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 208
+        width: 36
+        height: 52
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d347f27d385e2b6c0800000000000000
+      internalID: -4128985553931635651
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_15
+      rect:
+        serializedVersion: 2
+        x: 31
+        y: 248
+        width: 100
+        height: 94
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8b7df96a4570a4e20800000000000000
+      internalID: 3335486534175414200
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_16
+      rect:
+        serializedVersion: 2
+        x: 145
+        y: 166
+        width: 113
+        height: 87
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 978a4c5ceaaed46f0800000000000000
+      internalID: -698644330809350023
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_17
+      rect:
+        serializedVersion: 2
+        x: 269
+        y: 241
+        width: 102
+        height: 95
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 65920c0007977b490800000000000000
+      internalID: -7730576713402275498
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_18
+      rect:
+        serializedVersion: 2
+        x: 382
+        y: 204
+        width: 42
+        height: 77
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bf850c294c1b51b10800000000000000
+      internalID: 1951661471368763643
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_19
+      rect:
+        serializedVersion: 2
+        x: 440
+        y: 185
+        width: 72
+        height: 67
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 37bb20c6b14de24b0800000000000000
+      internalID: -5463196083712509069
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_20
+      rect:
+        serializedVersion: 2
+        x: 26
+        y: 153
+        width: 85
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0c412fc43d410d5b0800000000000000
+      internalID: -5345749859927190336
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_21
+      rect:
+        serializedVersion: 2
+        x: 281
+        y: 153
+        width: 85
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7da547b45bf1ae8a0800000000000000
+      internalID: -6275168267271906601
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_22
+      rect:
+        serializedVersion: 2
+        x: 449
+        y: 178
+        width: 18
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41e362c40cd3f7f20800000000000000
+      internalID: 3422522137945456148
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_23
+      rect:
+        serializedVersion: 2
+        x: 466
+        y: 167
+        width: 36
+        height: 23
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d2c3bf7b3553893c0800000000000000
+      internalID: -4352670406168331219
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_24
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 97
+        width: 21
+        height: 56
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d96ef9aaba93c9ad0800000000000000
+      internalID: -2694215067609602403
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_25
+      rect:
+        serializedVersion: 2
+        x: 23
+        y: 9
+        width: 101
+        height: 95
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4581cd523b8bd9ec0800000000000000
+      internalID: -3558485050978985900
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_26
+      rect:
+        serializedVersion: 2
+        x: 108
+        y: 75
+        width: 49
+        height: 78
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fdf9f1aca048d8190800000000000000
+      internalID: -7958559784618188833
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_27
+      rect:
+        serializedVersion: 2
+        x: 157
+        y: 18
+        width: 84
+        height: 81
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fdc7e1e1d9c675390800000000000000
+      internalID: -7829670005089338145
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_28
+      rect:
+        serializedVersion: 2
+        x: 235
+        y: 88
+        width: 41
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c72943b001a21e9d0800000000000000
+      internalID: -2746868049323453828
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_29
+      rect:
+        serializedVersion: 2
+        x: 279
+        y: 10
+        width: 102
+        height: 94
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ed9f12c331edf8350800000000000000
+      internalID: 6021275401012247006
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_30
+      rect:
+        serializedVersion: 2
+        x: 369
+        y: 87
+        width: 66
+        height: 74
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 56900434a55b1f3d0800000000000000
+      internalID: -3174556863039534747
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_31
+      rect:
+        serializedVersion: 2
+        x: 414
+        y: 17
+        width: 83
+        height: 83
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dd019011ddca673e0800000000000000
+      internalID: -2056266114374496035
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_32
+      rect:
+        serializedVersion: 2
+        x: 492
+        y: 88
+        width: 20
+        height: 64
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d0015bc70b9aae770800000000000000
+      internalID: 8640905410535297037
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_33
+      rect:
+        serializedVersion: 2
+        x: 393
+        y: 0
+        width: 15
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 31e22d684dc8014c0800000000000000
+      internalID: -4318797198225428973
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Levels_Map_Lobby_BG_Pattern_Revamp_34
+      rect:
+        serializedVersion: 2
+        x: 404
+        y: 0
+        width: 26
+        height: 15
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ab1af4570f619f050800000000000000
+      internalID: 5834720014251303354
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {}
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
