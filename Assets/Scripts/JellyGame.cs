@@ -19,6 +19,9 @@ namespace JellyBusters
         public float d;               // distance along belt
         public Vector3 idleOffset;    // visual offset from idle breathing (pivot at the bottom)
         public float phase, popT = -10f, wiggleT = -10f, flyBase, beltScale;
+        public SkinnedMeshRenderer mesh;        // real-time 3D body (original ShooterDemon mesh); the sprite stays as the hit area
+        public MaterialPropertyBlock mpb;
+        public float lastDim = -1f;
         public Vector3 flyFrom, flyTo;
         public float flyStart, flyDur;
         public Action<Jelly> onArrive;
@@ -83,7 +86,9 @@ namespace JellyBusters
 
         // ---- state -------------------------------------------------------------------------------------------
         Camera cam;
-        Material spriteMat, cellMat;
+        Material spriteMat, cellMat, jellyMat, jellyOutlineMat;
+        Mesh jellyMesh;
+        public static bool Use3DJellies = true;
         Font font;
         Sprite whiteSprite, cellSprite, circleSprite;
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
@@ -186,6 +191,9 @@ namespace JellyBusters
             // Shader.Find alone fails in builds when no asset references the shader.
             spriteMat = Resources.Load<Material>("SpriteUnlit");
             cellMat = Resources.Load<Material>("CellSprite");
+            jellyMat = Resources.Load<Material>("JellyLit");
+            jellyOutlineMat = Resources.Load<Material>("JellyOutline");
+            jellyMesh = Resources.Load<Mesh>("Meshes/ShooterDemon");
             if (spriteMat == null)
             {
                 var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
@@ -633,6 +641,58 @@ namespace JellyBusters
             for (int c = 0; c < C; c++) LayoutColumn(c, true);
         }
 
+        // the baked sprite was rendered from the same mesh at this tilt and fit (see JellyTools.BatchBake3D)
+        static readonly Quaternion MeshTilt = Quaternion.Euler(-52f, 0f, 0f);
+        const float BakeSize = 1.77f, BakePad = 1.16f;
+
+        void AttachMesh(Jelly j)
+        {
+            if (jellyMesh == null || jellyMat == null || jellyOutlineMat == null) return;
+            var go = new GameObject("mesh");
+            go.transform.SetParent(j.t, false);
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = jellyMesh;
+            smr.sharedMaterials = new[] { jellyMat, jellyMat, jellyOutlineMat };
+            smr.sortingOrder = j.sr.sortingOrder;
+            smr.updateWhenOffscreen = true;
+            // fit exactly like the bake: rotated bounds, ortho size = max extent * pad, image = BakeSize world units
+            var verts = jellyMesh.vertices;
+            Vector3 mn = Vector3.one * 1e9f, mx = -Vector3.one * 1e9f;
+            foreach (var v in verts) { var w = MeshTilt * v; mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
+            Vector3 ctr = (mn + mx) * 0.5f, ext = (mx - mn) * 0.5f;
+            float k = BakeSize / (2f * Mathf.Max(ext.x, ext.y) * BakePad);
+            go.transform.localRotation = MeshTilt;
+            go.transform.localScale = Vector3.one * k;
+            go.transform.localPosition = new Vector3(-ctr.x * k, -ctr.y * k, 0f);
+            j.mesh = smr;
+            j.mpb = new MaterialPropertyBlock();
+            j.sr.enabled = false;
+            SetJellyColor(j);
+        }
+
+        void SetJellyColor(Jelly j)
+        {
+            if (j.mesh == null) return;
+            Color body = j.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[j.color];
+            float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
+            j.mpb.SetColor("_Color", Color.Lerp(body, Color.black, 0.25f)); j.mpb.SetFloat("_Dim", dim);
+            j.mesh.SetPropertyBlock(j.mpb, 0);
+            j.mpb.SetColor("_Color", body);
+            j.mesh.SetPropertyBlock(j.mpb, 1);
+            j.lastDim = dim;
+        }
+
+        void SyncJellyMesh(Jelly j, Pose p)
+        {
+            if (j.mesh == null) return;
+            if (j.mesh.sortingOrder != j.sr.sortingOrder) j.mesh.sortingOrder = j.sr.sortingOrder;
+            float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
+            if (Mathf.Abs(dim - j.lastDim) > 0.01f) SetJellyColor(j);
+            j.mesh.SetBlendShapeWeight(0, p.shoot);
+            j.mesh.SetBlendShapeWeight(1, Mathf.Clamp(p.squash, 0f, 100f));
+            j.mesh.SetBlendShapeWeight(2, p.smile);
+        }
+
         Jelly NewJelly(int color, int ammo, int group, bool hidden = false)
         {
             var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
@@ -644,6 +704,7 @@ namespace JellyBusters
             j.label = MakeLabel(j.t, hidden ? "?" : ammo.ToString(), 0.12f, Color.white, 21, new Vector3(0, -0.02f, 0));
             j.t.localScale = Vector3.one * JellyQueueScale;
             if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
+            if (Use3DJellies && color != BoardGrid.JOKER) AttachMesh(j);
             jellies.Add(j);
             return j;
         }
@@ -733,6 +794,7 @@ namespace JellyBusters
             j.hidden = false;
             j.sr.sprite = S("Art/Jellies/Jelly_" + j.color);
             j.sr.color = Color.white;
+            SetJellyColor(j);
             j.label.Set(j.ammo.ToString());
             j.revealT = Now;
             Play("HiddenDestroy");
@@ -1277,6 +1339,7 @@ namespace JellyBusters
             float halfH = j.sr.sprite != null ? j.sr.sprite.bounds.size.y * 0.5f * baseScale : 0.5f;
             j.idleOffset = new Vector3(p.pos.x, (sy - 1f) * halfH + p.pos.y * 0.62f + p.pos.z * 0.79f - Mathf.Sin(p.euler.x * d2r) * halfH * 0.6f, 0f);
             j.t.position = basePos + j.idleOffset;
+            SyncJellyMesh(j, p);
         }
 
         void UpdateBeltJelly(Jelly j, float dt)
@@ -1287,6 +1350,7 @@ namespace JellyBusters
             float sh = bp.shoot / 100f;                    // original Shooter_Shoot blendshape: squash on every shot
             float sxs = bp.scale.x * (1f + 0.08f * sh), sys = bp.scale.y * Mathf.Cos(bp.euler.x * Mathf.Deg2Rad) * (1f - 0.1f * sh);
             j.t.localScale = new Vector3(j.beltScale * sxs, j.beltScale * sys, 1f);
+            SyncJellyMesh(j, bp);
             j.label.main.transform.parent.localScale = Vector3.one * (1f + 0.35f * inv);       // ammo number pops on every shot
             float prev = j.d;
             j.d += BeltSpeed * dt;
@@ -1956,6 +2020,7 @@ namespace JellyBusters
                 SetPreStock(0, PreStock(0) - 1);
                 var j = NewJelly(0, 0, -1);
                 j.firework = true;
+                if (j.mesh != null) { Kill(j.mesh.gameObject); j.mesh = null; j.sr.enabled = true; }
                 j.sr.sprite = S("Art/UI/Pre_Firework");
                 j.t.localScale = Vector3.one * 0.30f;
                 j.label.Set("");

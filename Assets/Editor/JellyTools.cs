@@ -672,6 +672,22 @@ public static class JellyTools
             AssetDatabase.CreateAsset(new Material(csh), cellPath);
             Debug.Log("Created " + cellPath);
         }
+        var jsh = Shader.Find("JellyBusters/JellyLit");
+        if (jsh != null)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/JellyLit.mat") == null)
+            {
+                var m = new Material(jsh); m.enableInstancing = true;
+                AssetDatabase.CreateAsset(m, "Assets/Resources/JellyLit.mat");
+            }
+            if (AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/JellyOutline.mat") == null)
+            {
+                var m = new Material(jsh); m.SetColor("_Color", new Color(0.02f, 0.02f, 0.03f)); m.SetFloat("_Spec", 0f);
+                m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Back);   // the original hull is already inverted
+                AssetDatabase.CreateAsset(m, "Assets/Resources/JellyOutline.mat");
+            }
+        }
+        else Debug.LogError("JellyLit shader missing");
         AssetDatabase.SaveAssets();
     }
 
@@ -760,7 +776,7 @@ public static class JellyTools
     public static void BatchProbe3D()
     {
         AssetDatabase.Refresh();
-        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/ShooterDemon.asset");
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Resources/Meshes/ShooterDemon.asset");
         Debug.Log("PROBE mesh=" + (m != null) + " subs=" + (m != null ? m.subMeshCount : -1) + " bounds=" + (m != null ? m.bounds.ToString() : ""));
         if (m == null) return;
         var cols = new[] { new Color(0.9f, 0.1f, 0.1f), new Color(0.1f, 0.9f, 0.1f), new Color(0.2f, 0.3f, 1f) };
@@ -780,7 +796,7 @@ public static class JellyTools
     public static void BatchBake3D()
     {
         AssetDatabase.Refresh();
-        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/ShooterDemon.asset");
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Resources/Meshes/ShooterDemon.asset");
         if (m == null) { Debug.LogError("BAKE3D mesh missing"); return; }
         var rot = Quaternion.Euler(-52f, 0f, 0f);
         for (int i = 0; i < Palette.Count; i++)
