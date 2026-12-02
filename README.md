@@ -35,5 +35,14 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 ```
 `JellyGame.Tick(dt)` steps the game without Play mode, so playtests and renders run in batch mode.
 
+## Lives, lobby, fail flow
+- Lives: max 5, +1 every 30 min (real time, `Lives.cs`; values from the original DefaultGameConfig). Refill costs 100 coins.
+- Fail flow (matches what was seen in the original): "Out of Space!" (Play On 800 coins, +1 holder slot - effect inferred) -> close ->
+  "Are You Sure? You will lose a life!" -> close -> life lost -> level card (Restart / close to lobby).
+- Pause: Resume or Quit (quitting costs a life - inferred). Win: Claim 30 coins and the next level starts.
+- Lobby: lives + timer, coins, Play, booster stock. The title is drawn from letters (the original logo is not in the dump).
+- Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
+- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest` (see `Assets/Editor/JellyTools.cs`).
+
 ## Not built yet
-Hidden "?" jellies, Merger booster, lives, shop/coins sinks, blockers, music/sfx polish, hint button, lobby/level map.
+Merger booster, shop/coin sinks, blockers, music/sfx polish, hint button, level map, pre-boosters.

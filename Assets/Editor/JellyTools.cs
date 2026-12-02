@@ -219,6 +219,95 @@ public static class JellyTools
         Debug.Log("HIDDENTEST DONE fails=" + fails + " " + g.DebugState());
     }
 
+    /// <summary>Lives + lobby + fail flow + pause, all driven through simulated taps.</summary>
+    public static void BatchLobbyTest()
+    {
+        PlayerPrefs.DeleteAll();
+        System.DateTime fake = new System.DateTime(2026, 12, 2, 12, 0, 0, System.DateTimeKind.Utc);
+        Lives.Clock = () => fake;
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.startInLobby = true;
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("LOBBYTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        check("starts in the lobby with 5 lives", g.CurrentScreen == JellyGame.GameScreen.Lobby && Lives.Count == 5);
+        Capture(g.Cam, "Logs/shots/lobby.png");
+
+        // play
+        g.TapWorld(JellyGame.LobbyPlayPos);
+        run(0.2f);
+        check("Play starts level 1", g.CurrentScreen == JellyGame.GameScreen.Game && g.LevelNumber == 1 && g.CellsLeft > 0);
+
+        // pause -> resume
+        g.TapWorld(JellyGame.PausePos);
+        check("pause opens a popup", g.PopupOpen);
+        g.TapWorld(JellyGame.PopupButtonPosN(0));
+        check("resume closes the popup", !g.PopupOpen && g.CurrentScreen == JellyGame.GameScreen.Game);
+
+        // real failure: holder full, send one holder jelly out, refill holder while it rides, it returns to no slot
+        g.ForceHolderFull();
+        g.TapWorld(g.HolderJellyPos(0));
+        run(0.5f);
+        g.ForceHolderFull();
+        run(40f);
+        check("failing lap end shows Out of Space", g.gstate == JellyGame.GState.Failed && g.PopupOpen);
+        Capture(g.Cam, "Logs/shots/outofspace.png");
+
+        // Play On
+        int coins0 = g.Coins;
+        g.TapWorld(JellyGame.PopupButtonPosN(0));
+        check("Play On costs 800 coins, adds a slot and resumes", g.Coins == coins0 - 800 && g.HolderCap == 6 && g.gstate == JellyGame.GState.Playing && !g.PopupOpen);
+        run(1.5f); // let the holder jellies slide into their new slots
+
+        // fail again -> close -> Are You Sure -> close -> life lost -> level card -> close -> lobby
+        Debug.Log("LOBBYDBG before2 " + g.DebugState());
+        g.ForceHolderFull();
+        Debug.Log("LOBBYDBG full2 " + g.DebugState());
+        Debug.Log("LOBBYDBG holder2 " + g.DebugHolder() + " tap@" + g.HolderJellyPos(0));
+        g.TapWorld(g.HolderJellyPos(0));
+        Debug.Log("LOBBYDBG hint2 [" + g.HintText + "] " + g.DebugState());
+        run(0.5f);
+        Debug.Log("LOBBYDBG sent2 " + g.DebugState());
+        g.ForceHolderFull();
+        run(40f);
+        Debug.Log("LOBBYDBG after2 " + g.DebugState());
+        check("second failure", g.gstate == JellyGame.GState.Failed && g.PopupOpen);
+        g.TapWorld(JellyGame.PopupClosePos);
+        check("closing Out of Space shows Are You Sure and keeps the life", g.PopupOpen && Lives.Count == 5);
+        g.TapWorld(JellyGame.PopupClosePos);
+        check("closing Are You Sure loses a life", Lives.Count == 4 && g.PopupOpen);
+        g.TapWorld(JellyGame.PopupClosePos);
+        check("level card close returns to lobby", g.CurrentScreen == JellyGame.GameScreen.Lobby && !g.PopupOpen);
+
+        // regeneration with the fake clock
+        fake = fake.AddSeconds(1799);
+        check("life not back after 1799 s", Lives.Count == 4 && Lives.SecondsToNext == 1);
+        fake = fake.AddSeconds(2);
+        check("life back after 1801 s", Lives.Count == 5);
+
+        // no lives
+        for (int i = 0; i < 5; i++) Lives.Lose();
+        check("5 lives lost", Lives.Count == 0);
+        g.TapWorld(JellyGame.LobbyPlayPos);
+        check("Play with 0 lives opens the Out of Lives popup", g.PopupOpen && g.CurrentScreen == JellyGame.GameScreen.Lobby);
+        int c1 = g.Coins;
+        g.TapWorld(JellyGame.PopupButtonPosN(0));
+        check("Refill costs 100 coins and restores lives", Lives.Count == 5 && g.Coins == c1 - 100);
+
+        // pause -> quit loses a life
+        g.TapWorld(JellyGame.LobbyPlayPos);
+        run(0.2f);
+        g.TapWorld(JellyGame.PausePos);
+        g.TapWorld(JellyGame.PopupButtonPosN(1));
+        check("Quit from pause returns to the lobby and loses a life", g.CurrentScreen == JellyGame.GameScreen.Lobby && Lives.Count == 4);
+        Debug.Log("LOBBYTEST DONE fails=" + fails);
+    }
+
     static void Capture(Camera cam, string path)
     {
         var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);

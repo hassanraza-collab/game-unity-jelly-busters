@@ -86,12 +86,21 @@ namespace JellyBusters
         BoardGrid grid;
         GameObject[] cellObjs;
         float cellSize, gridLeft, gridBottom;
-        Transform boardRoot, jellyRoot, holderRoot, uiRoot, popupRoot, fxRoot;
+        Transform boardRoot, jellyRoot, holderRoot, uiRoot, popupRoot, fxRoot, staticRoot, lobbyRoot;
+        public enum GameScreen { Lobby, Game }
+        public GameScreen CurrentScreen = GameScreen.Game;
+        public bool startInLobby;
+        Jelly failedJelly;
+        Label lobbyCoinLabel, lobbyLevelLabel, lobbyTimerLabel, lobbyLivesLabel;
+        readonly List<SpriteRenderer> lobbyHearts = new List<SpriteRenderer>();
+        readonly List<Transform> lobbyJellies = new List<Transform>();
+        readonly List<Btn> lobbyButtons = new List<Btn>();
+        const int PlayOnCost = 800;
 
         List<Jelly>[] columns;
         List<Jelly> jellies = new List<Jelly>();
         List<Jelly> belt = new List<Jelly>();
-        Jelly[] holder = new Jelly[6];
+        Jelly[] holder = new Jelly[7];
         int holderCap = 5;
         float nextEntry;
         List<Bullet> bullets = new List<Bullet>();
@@ -124,7 +133,7 @@ namespace JellyBusters
             if (Instance == null && FindFirstObjectByType<JellyGame>() == null)
             {
                 var go = new GameObject("JellyGame");
-                go.AddComponent<JellyGame>();
+                go.AddComponent<JellyGame>().startInLobby = true;
             }
         }
 
@@ -174,7 +183,8 @@ namespace JellyBusters
 
             BuildPath();
             BuildStaticScene();
-            LoadLevel(levelNum);
+            BuildLobby();
+            if (startInLobby) ShowLobby(); else StartLevel(levelNum);
         }
 
         // ---- helpers -----------------------------------------------------------------------------------------
@@ -330,7 +340,8 @@ namespace JellyBusters
 
         void BuildStaticScene()
         {
-            var root = new GameObject("Static").transform;
+            staticRoot = new GameObject("Static").transform;
+            var root = staticRoot;
             uiRoot = new GameObject("UI").transform;
             popupRoot = new GameObject("Popup").transform;
             fxRoot = new GameObject("FX").transform;
@@ -347,7 +358,7 @@ namespace JellyBusters
             lvl.transform.localScale = new Vector3(2.4f, 0.62f, 1f);
             levelLabel = MakeLabel(uiRoot, "Level 1", 0.05f, Color.white, 53, new Vector3(0f, 7.45f, 0));
             var pause = MakeSprite(uiRoot, S("Art/UI/Pause_Button_Normal"), new Vector3(3.55f, 7.45f, 0), 0.55f, 52);
-            AddHudButton(pause, () => LoadLevel(levelNum));
+            AddHudButton(pause, ShowPause);
 
             hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.55f, 0));
 
@@ -544,7 +555,7 @@ namespace JellyBusters
         {
             holderRoot = new GameObject("Holder").transform;
             holderSlots.Clear();
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
             {
                 var sr = MakeSprite(holderRoot, S("Art/UI/Level_View_Holder_IMG"), HolderPos(i), 0.42f, 6);
                 holderSlots.Add(sr.gameObject);
@@ -596,6 +607,7 @@ namespace JellyBusters
         {
             Now += dt;
             RunScheduled();
+            if (CurrentScreen == GameScreen.Lobby) UpdateLobby(dt);
             if (gstate == GState.Playing)
             {
                 UpdateJellies(dt);
@@ -657,7 +669,7 @@ namespace JellyBusters
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.rKey.wasPressedThisFrame) LoadLevel(levelNum);
+                if (kb.rKey.wasPressedThisFrame && CurrentScreen == GameScreen.Game) LoadLevel(levelNum);
                 if (kb.nKey.wasPressedThisFrame) LoadLevel(levelNum + 1);
                 if (kb.aKey.wasPressedThisFrame) auto = !auto;
             }
@@ -668,11 +680,15 @@ namespace JellyBusters
             OnTap(wp);
         }
 
+        /// <summary>Point-in-sprite test from the transform and sprite size (does not rely on cached renderer bounds).</summary>
         static bool Hit(SpriteRenderer sr, Vector3 wp)
         {
-            if (sr == null || !sr.gameObject.activeInHierarchy) return false;
-            var b = sr.bounds;
-            return wp.x >= b.min.x && wp.x <= b.max.x && wp.y >= b.min.y && wp.y <= b.max.y;
+            if (sr == null || sr.sprite == null || !sr.gameObject.activeInHierarchy) return false;
+            var t = sr.transform;
+            Vector3 sc = t.lossyScale;
+            Vector3 c = t.position + Vector3.Scale(sr.sprite.bounds.center, sc);
+            Vector3 e = Vector3.Scale(sr.sprite.bounds.extents, sc);
+            return Mathf.Abs(wp.x - c.x) <= Mathf.Abs(e.x) && Mathf.Abs(wp.y - c.y) <= Mathf.Abs(e.y);
         }
 
         void OnTap(Vector3 wp)
@@ -680,6 +696,11 @@ namespace JellyBusters
             if (popupButtons.Count > 0)
             {
                 foreach (var b in popupButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
+                return;
+            }
+            if (CurrentScreen == GameScreen.Lobby)
+            {
+                foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
                 return;
             }
             foreach (var b in hudButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
@@ -926,7 +947,7 @@ namespace JellyBusters
             }
             int slot = -1;
             for (int i = 0; i < holderCap; i++) if (holder[i] == null) { slot = i; break; }
-            if (slot < 0) { j.state = JState.Gone; Fail(); return; }
+            if (slot < 0) { failedJelly = j; j.state = JState.Flying; j.onArrive = null; j.flyDur = 1e9f; j.flyStart = Now; j.flyFrom = j.flyTo = j.t.position; Fail(); return; }
             holder[slot] = j;
             j.slot = slot;
             j.state = JState.Holder;
@@ -1038,6 +1059,13 @@ namespace JellyBusters
         // ---- end of level -----------------------------------------------------------------------------------------
         static readonly string[] Praise = { "STELLAR!", "PHENOMENAL!", "IMPECCABLE!", "TRIUMPHANT!", "MAGNIFICENT!", "OUTSTANDING!" };
 
+        class PopBtn
+        {
+            public string text;
+            public Action act;
+            public Sprite sprite;
+        }
+
         void Win()
         {
             gstate = GState.Won;
@@ -1047,13 +1075,18 @@ namespace JellyBusters
 
         void ShowWin()
         {
-            OpenPopup(Praise[UnityEngine.Random.Range(0, Praise.Length)], "Level " + levelNum + " cleared!", "Claim 30", () =>
-            {
-                coins += 30;
-                PlayerPrefs.SetInt("coins", coins);
-                Play("Coin");
-                LoadLevel(levelNum + 1);
-            });
+            OpenPopup(Praise[UnityEngine.Random.Range(0, Praise.Length)], "Level " + levelNum + " cleared!", null,
+                new PopBtn
+                {
+                    text = "Claim 30",
+                    act = () =>
+                    {
+                        coins += 30;
+                        PlayerPrefs.SetInt("coins", coins);
+                        Play("Coin");
+                        LoadLevel(levelNum + 1);
+                    }
+                });
         }
 
         void Fail()
@@ -1064,23 +1097,107 @@ namespace JellyBusters
             Schedule(0.5f, ShowFail);
         }
 
+        // Fail flow observed in the original: "Out of Space!" -> (close) "Are You Sure? You will lose a life!" -> (close) level card.
         void ShowFail()
         {
-            OpenPopup("Out of Space!", "Clear the conveyor and free up a slot\nto keep playing!", "Restart", () => LoadLevel(levelNum));
+            OpenPopup("Out of Space!", "Clear the conveyor and free up a slot\nto keep playing!", ShowAreYouSure,
+                new PopBtn { text = "Play On  " + PlayOnCost, act = PlayOn });
         }
 
-        void OpenPopup(string title, string sub, string button, Action act)
+        void ShowAreYouSure()
+        {
+            OpenPopup("Are You Sure?", "You will lose a life!", () => { Lives.Lose(); ShowLevelCard(); },
+                new PopBtn { text = "Play On  " + PlayOnCost, act = PlayOn });
+        }
+
+        void ShowLevelCard()
+        {
+            var buttons = new List<PopBtn>();
+            if (Lives.Count > 0) buttons.Add(new PopBtn { text = "Restart", act = () => LoadLevel(levelNum) });
+            else buttons.Add(new PopBtn { text = "Get Lives", act = ShowNoLives });
+            OpenPopup("Level " + levelNum, "Lives left: " + Lives.Count + "/" + Lives.Max, ShowLobby, buttons.ToArray());
+        }
+
+        /// <summary>Continue after "Out of Space": costs coins and adds one extra holder slot (effect inferred).</summary>
+        void PlayOn()
+        {
+            if (coins < PlayOnCost) { Toast("Not enough coins"); return; }
+            coins -= PlayOnCost;
+            PlayerPrefs.SetInt("coins", coins);
+            holderCap = Mathf.Min(7, holderCap + 1);
+            LayoutHolderSlots();
+            if (failedJelly != null)
+            {
+                int slot = -1;
+                for (int i = 0; i < holderCap; i++) if (holder[i] == null) { slot = i; break; }
+                if (slot >= 0)
+                {
+                    var j = failedJelly;
+                    holder[slot] = j;
+                    j.slot = slot;
+                    j.state = JState.Holder;
+                    j.home = HolderPos(slot);
+                    j.t.localScale = Vector3.one * 0.52f;
+                    j.sr.sortingOrder = 20;
+                }
+                failedJelly = null;
+            }
+            gstate = GState.Playing;
+            ClearPopup();
+            RefreshHud();
+            Play("ExtraSlot");
+        }
+
+        void ShowPause()
+        {
+            if (gstate != GState.Playing) return;
+            OpenPopup("Paused", "Leaving the level costs a life", ClearPopup,
+                new PopBtn { text = "Resume", act = ClearPopup },
+                new PopBtn { text = "Quit", act = () => { Lives.Lose(); ShowLobby(); }, sprite = S("Art/UI/Lobby_PlayButton_Red") });
+        }
+
+        void ShowNoLives()
+        {
+            var buttons = new List<PopBtn>();
+            if (coins >= Lives.RefillCost)
+                buttons.Add(new PopBtn
+                {
+                    text = "Refill  " + Lives.RefillCost,
+                    act = () =>
+                    {
+                        coins -= Lives.RefillCost;
+                        PlayerPrefs.SetInt("coins", coins);
+                        Lives.RefillAll();
+                        ClearPopup();
+                        if (CurrentScreen == GameScreen.Lobby) RefreshLobby();
+                    }
+                });
+            OpenPopup("Out of Lives", "Next life in " + Lives.Format(Lives.SecondsToNext), ClearPopup, buttons.ToArray());
+        }
+
+        void OpenPopup(string title, string sub, Action onClose, params PopBtn[] buttons)
         {
             ClearPopup();
+            float extra = Mathf.Max(0, buttons.Length - 1) * 1.3f;
             var dim = MakeSprite(popupRoot, whiteSprite, new Vector3(0, 0, 0), 1f, 200, new Color(0, 0, 0, 0.7f));
             dim.transform.localScale = new Vector3(40f, 40f, 1f);
-            var panel = MakeSprite(popupRoot, whiteSprite, new Vector3(0, 1.2f, 0), 1f, 201, new Color(0.13f, 0.28f, 0.75f, 1f));
-            panel.transform.localScale = new Vector3(6.6f, 4.4f, 1f);
-            MakeLabel(popupRoot, title, 0.1f, new Color(1f, 0.85f, 0.2f), 203, new Vector3(0, 2.6f, 0));
-            MakeLabel(popupRoot, sub, 0.045f, Color.white, 203, new Vector3(0, 1.4f, 0));
-            var bs = MakeSprite(popupRoot, S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, -0.25f, 0), 0.7f, 202);
-            MakeLabel(popupRoot, button, 0.06f, Color.white, 204, new Vector3(0, -0.28f, 0));
-            popupButtons.Add(new Btn { sr = bs, act = act, go = bs.gameObject });
+            var panel = MakeSprite(popupRoot, whiteSprite, new Vector3(0, 1.2f - extra * 0.5f, 0), 1f, 201, new Color(0.13f, 0.28f, 0.75f, 1f));
+            panel.transform.localScale = new Vector3(6.6f, 4.4f + extra, 1f);
+            float top = 1.2f - extra * 0.5f + (4.4f + extra) * 0.5f;
+            MakeLabel(popupRoot, title, 0.1f, new Color(1f, 0.85f, 0.2f), 203, new Vector3(0, top - 0.7f, 0));
+            MakeLabel(popupRoot, sub, 0.045f, Color.white, 203, new Vector3(0, top - 1.9f, 0));
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                float y = -0.25f - i * 1.3f;
+                var bs = MakeSprite(popupRoot, buttons[i].sprite != null ? buttons[i].sprite : S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, y, 0), 0.7f, 202);
+                MakeLabel(popupRoot, buttons[i].text, 0.055f, Color.white, 204, new Vector3(0, y - 0.03f, 0));
+                popupButtons.Add(new Btn { sr = bs, act = buttons[i].act, go = bs.gameObject });
+            }
+            if (onClose != null)
+            {
+                var x = MakeSprite(popupRoot, S("Art/UI/Button_Close"), new Vector3(3.1f, top - 0.1f, 0), 0.5f, 205);
+                popupButtons.Add(new Btn { sr = x, act = onClose, go = x.gameObject });
+            }
         }
 
         void ClearPopup()
@@ -1089,8 +1206,133 @@ namespace JellyBusters
             for (int i = popupRoot.childCount - 1; i >= 0; i--) Kill(popupRoot.GetChild(i).gameObject);
         }
 
+        // ---- lobby -------------------------------------------------------------------------------------------------
+        void BuildLobby()
+        {
+            lobbyRoot = new GameObject("Lobby").transform;
+            var bg = MakeSprite(lobbyRoot, S("Art/UI/Lobby_BG"), Vector3.zero, 1f, -50);
+            bg.transform.localScale = new Vector3(8f, 2200f, 1f); // 128x1 gradient strip stretched over the screen
+
+            // title: one coloured letter at a time
+            string title = "JELLY BUSTERS";
+            float x0 = -(title.Length - 1) * 0.31f;
+            for (int i = 0; i < title.Length; i++)
+            {
+                if (title[i] == ' ') continue;
+                var c = Palette.Colors[(i * 3) % 9];
+                MakeLabel(lobbyRoot, title[i].ToString(), 0.2f, c, 10, new Vector3(x0 + i * 0.62f, 5.6f + (i % 2 == 0 ? 0.08f : -0.08f), 0));
+            }
+            MakeLabel(lobbyRoot, "PUZZLE GAME", 0.06f, Color.white, 10, new Vector3(0, 4.75f, 0));
+
+            // top bar: lives (left), coins (right)
+            var livesPill = MakeSprite(lobbyRoot, whiteSprite, new Vector3(-2.4f, 7.45f, 0), 1f, 50, new Color(0.1f, 0.1f, 0.15f, 0.75f));
+            livesPill.transform.localScale = new Vector3(3.6f, 0.7f, 1f);
+            for (int i = 0; i < Lives.Max; i++)
+            {
+                var h = MakeSprite(lobbyRoot, S("Art/UI/Heart_Icon"), new Vector3(-3.75f + i * 0.5f, 7.45f, 0), 0.28f, 52);
+                lobbyHearts.Add(h);
+            }
+            lobbyTimerLabel = MakeLabel(lobbyRoot, "", 0.04f, Color.white, 53, new Vector3(-1.15f, 7.45f, 0));
+            var coinPill = MakeSprite(lobbyRoot, whiteSprite, new Vector3(2.7f, 7.45f, 0), 1f, 50, new Color(0.1f, 0.1f, 0.15f, 0.75f));
+            coinPill.transform.localScale = new Vector3(2.2f, 0.7f, 1f);
+            MakeSprite(lobbyRoot, S("Art/UI/Coin_1"), new Vector3(1.9f, 7.45f, 0), 0.55f, 52);
+            lobbyCoinLabel = MakeLabel(lobbyRoot, "900", 0.05f, Color.white, 53, new Vector3(2.85f, 7.45f, 0));
+
+            // jelly parade
+            for (int i = 0; i < 6; i++)
+            {
+                var jr = MakeSprite(lobbyRoot, S("Art/Jellies/Jelly_" + new[] { 0, 1, 2, 3, 4, 5 }[i]), new Vector3(-3.1f + i * 1.24f, 2.2f, 0), 0.55f, 20);
+                lobbyJellies.Add(jr.transform);
+            }
+
+            // level + play
+            lobbyLevelLabel = MakeLabel(lobbyRoot, "Level 1", 0.09f, Color.white, 10, new Vector3(0, 0.1f, 0));
+            lobbyLivesLabel = MakeLabel(lobbyRoot, "", 0.045f, Color.white, 10, new Vector3(0, -0.75f, 0));
+            var play = MakeSprite(lobbyRoot, S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, -2.5f, 0), 1.5f, 30);
+            MakeLabel(lobbyRoot, "PLAY", 0.11f, Color.white, 31, new Vector3(0, -2.55f, 0));
+            lobbyButtons.Add(new Btn { sr = play, act = OnPlayPressed, go = play.gameObject });
+
+            // booster stock
+            string[] icons = { "Propeller", "Claw", "Add_Slot" };
+            int[] stockIdx = { 0, 1, 3 };
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -2.4f + i * 2.4f;
+                MakeSprite(lobbyRoot, S("Art/UI/Booster_Button"), new Vector3(x, -5.6f, 0), 0.5f, 30);
+                MakeSprite(lobbyRoot, S("Art/UI/Booster_Icon_" + icons[i]), new Vector3(x, -5.58f, 0), 0.25f, 31);
+                lobbyBoosterLabels.Add(MakeLabel(lobbyRoot, "x3", 0.045f, Color.white, 32, new Vector3(x, -6.4f, 0)));
+            }
+            lobbyRoot.gameObject.SetActive(false);
+        }
+
+        readonly List<Label> lobbyBoosterLabels = new List<Label>();
+
+        public void ShowLobby()
+        {
+            ClearLevel();
+            CurrentScreen = GameScreen.Lobby;
+            gstate = GState.Playing;
+            staticRoot.gameObject.SetActive(false);
+            uiRoot.gameObject.SetActive(false);
+            lobbyRoot.gameObject.SetActive(true);
+            RefreshLobby();
+        }
+
+        void StartLevel(int n)
+        {
+            CurrentScreen = GameScreen.Game;
+            lobbyRoot.gameObject.SetActive(false);
+            staticRoot.gameObject.SetActive(true);
+            uiRoot.gameObject.SetActive(true);
+            LoadLevel(n);
+        }
+
+        void OnPlayPressed()
+        {
+            if (Lives.Count <= 0) { ShowNoLives(); return; }
+            StartLevel(levelNum);
+        }
+
+        void RefreshLobby()
+        {
+            lobbyCoinLabel.Set(coins.ToString());
+            lobbyLevelLabel.Set("Level " + levelNum);
+            int lives = Lives.Count;
+            for (int i = 0; i < lobbyHearts.Count; i++)
+                lobbyHearts[i].sprite = S(i < lives ? "Art/UI/Heart_Icon" : "Art/UI/Heart_Icon_Off");
+            int sec = Lives.SecondsToNext;
+            lobbyTimerLabel.Set(lives >= Lives.Max ? "FULL" : Lives.Format(sec));
+            lobbyLivesLabel.Set(lives > 0 ? "" : "No lives left!");
+            int[] stockIdx = { 0, 1, 3 };
+            for (int i = 0; i < lobbyBoosterLabels.Count; i++) lobbyBoosterLabels[i].Set("x" + stock[stockIdx[i]]);
+        }
+
+        float lobbyRefreshAt;
+        void UpdateLobby(float dt)
+        {
+            for (int i = 0; i < lobbyJellies.Count; i++)
+            {
+                var p = lobbyJellies[i].position;
+                p.y = 2.2f + Mathf.Sin(Now * 3f + i * 0.9f) * 0.18f;
+                lobbyJellies[i].position = p;
+            }
+            if (Now >= lobbyRefreshAt) { lobbyRefreshAt = Now + 1f; RefreshLobby(); }
+        }
+
         // ---- debug hooks (used for scripted verification) -----------------------------------------------------------
         public void TapWorld(Vector3 wp) { OnTap(wp); }
+        public static Vector3 PausePos { get { return new Vector3(3.55f, 7.45f, 0f); } }
+        public static Vector3 PopupClosePos { get { return new Vector3(3.1f, 3.3f, 0f); } }
+        public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -2.5f, 0f); } }
+        public static Vector3 PopupButtonPosN(int i) { return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
+        public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
+        public string HintText { get { return hintLabel.main.text; } }
+        public string DebugHolder() { var sb = new System.Text.StringBuilder(); for (int i = 0; i < holder.Length; i++) sb.Append(holder[i] == null ? "-" : holder[i].state + "@" + holder[i].home.x.ToString("0.0")).Append(' '); return sb.ToString(); }
+        public bool PopupOpen { get { return popupButtons.Count > 0; } }
+        public void StartLevelForTest(int n) { StartLevel(n); }
+        public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
+        public void ForceHolderFull() { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(0, 5, -1); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; } }
         public Vector3 JellyHome(int col, int row) { return columns[col][row].home; }
         public int ColumnCount(int col) { return columns[col].Count; }
         public int CellsLeft { get { return grid.remaining; } }
