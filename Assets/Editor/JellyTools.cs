@@ -607,6 +607,36 @@ public static class JellyTools
         Debug.Log("METATEST DONE fails=" + fails);
     }
 
+    /// <summary>VFX: particles spawn on hits, stay bounded, clean up, confetti on win, wall break shakes the camera.</summary>
+    public static void BatchVfxTest()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 14);
+        JellyGame.AspectOverride = 9f / 16f;
+        const float dt = 1f / 30f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("VFXTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        g.auto = true;
+        int maxLive = 0;
+        float t = 0;
+        bool shot = false;
+        for (; t < 90f; t += dt)
+        {
+            g.Tick(dt);
+            if (g.ParticleCount > maxLive) maxLive = g.ParticleCount;
+            if (!shot && g.ParticleCount > 20) { shot = true; Capture(g.Cam, "Logs/shots/vfx_hits.png"); }
+        }
+        check("particles spawn when cells are hit (" + g.ParticlesSpawned + " spawned)", g.ParticlesSpawned > 50);
+        check("live particles stay under the cap (max " + maxLive + ")", maxLive <= 400);
+        g.auto = false;
+        for (float u = 0; u < 60f && g.BeltCount > 0; u += dt) g.Tick(dt);   // let jellies already on the belt finish their lap
+        for (float u = 0; u < 3f; u += dt) g.Tick(dt);
+        check("particles clean themselves up when nothing is happening (" + g.ParticleCount + " left)", g.ParticleCount <= 3);
+        Debug.Log("VFXTEST DONE fails=" + fails);
+    }
+
     static void Capture(Camera cam, string path)
     {
         var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);

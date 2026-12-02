@@ -44,6 +44,11 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## VFX / audio
+Lightweight particles (no ParticleSystem, so they also run in batch tests): cell bursts, confetti on win, brick-chunk burst + camera shake when a wall breaks,
+melt bursts for ice/cones, sparkle when a jelly vanishes; pop sound pitch varies. Music + sfx from the original (tap, pop, shoot, claw, merger,
+win/fail, coin, chest, streak burst/reset). Particle cap 400. Test: `BatchVfxTest`.
+
 ## Meta: Bubble Streak and Level Chest (design choices on the original's skeleton)
 - **Bubble Streak** (from level 27, which the original's level card confirms): consecutive wins build a streak worth +10 coins per step (capped at 5 steps);
   losing a life (failed or quit level) resets it. The original's code has `GenericBubbleStreakConfig.UnlockLevel`, a streak counter and a streak

@@ -182,6 +182,7 @@ namespace JellyBusters
             circleSprite = MakeCircle();
 
             sfx = gameObject.AddComponent<AudioSource>();
+            popSource = gameObject.AddComponent<AudioSource>();
             music = gameObject.AddComponent<AudioSource>();
             var mc = Clip("InLevelMusic");
             if (mc != null && Application.isPlaying) { music.clip = mc; music.loop = true; music.volume = 0.25f; music.mute = !soundOn; music.Play(); }
@@ -217,7 +218,9 @@ namespace JellyBusters
         {
             if (!Application.isPlaying || !soundOn) return;
             var c = Clip(name);
-            if (c != null) sfx.PlayOneShot(c, vol);
+            if (c == null) return;
+            if (name == "Pop") { popSource.pitch = UnityEngine.Random.Range(0.9f, 1.15f); popSource.PlayOneShot(c, vol); }
+            else sfx.PlayOneShot(c, vol);
         }
 
         static Sprite MakeWhite()
@@ -400,6 +403,8 @@ namespace JellyBusters
             for (int i = fxRoot.childCount - 1; i >= 0; i--) Kill(fxRoot.GetChild(i).gameObject);
             ClearPopup();
             ClearHint();
+            foreach (var pp in particles) if (pp.t != null) Kill(pp.t.gameObject);
+            particles.Clear();
             wallViews.Clear();
             jellies.Clear();
             belt.Clear();
@@ -512,6 +517,7 @@ namespace JellyBusters
                         columns[c].RemoveAt(i);
                         j.state = JState.Gone;
                         jellies.Remove(j);
+                        Burst(j.t.position, new Color(1f, 0.55f, 0.2f), 12, 2.4f, 0.7f, 0.2f);
                         Shrink(j.t, 0.3f);
                         Play("Pop", 0.6f);
                         changed = true;
@@ -550,6 +556,7 @@ namespace JellyBusters
                         columns[c].RemoveAt(i);
                         j.state = JState.Gone;
                         jellies.Remove(j);
+                        Burst(j.t.position, new Color(0.6f, 0.9f, 1f), 12, 2.4f, 0.7f, 0.2f);
                         Shrink(j.t, 0.3f);
                         Play("Pop", 0.6f);
                         changed = true;
@@ -658,6 +665,7 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdateShrinkers();
+            UpdateParticles(dt);
             UpdateHint();
             if (Now > toastUntil && mode == Mode.None && hintLabel.main.text.Length > 0 && !hintHeld) Hint("");
             if (gstate == GState.Playing && grid != null && grid.remaining == 0 && bullets.Count == 0) Win();
@@ -681,6 +689,83 @@ namespace JellyBusters
         class Shrinker { public Transform t; public Vector3 s0; public float start, dur; }
         readonly List<Shrinker> shrinkers = new List<Shrinker>();
         public static float AspectOverride = 0f;
+
+        // ---- lightweight particles (no ParticleSystem needed, so they also run in batch mode) ------------------------------
+        class Particle
+        {
+            public Transform t;
+            public SpriteRenderer sr;
+            public Vector3 v;
+            public float born, life, spin, gravity, size;
+        }
+
+        readonly List<Particle> particles = new List<Particle>();
+        const int MaxParticles = 400;
+        float shakeUntil, shakeMag;
+        AudioSource popSource;
+        public int ParticleCount { get { return particles.Count; } }
+        public int ParticlesSpawned;
+
+        void Burst(Vector3 pos, Color col, int n, float speed, float life, float size, float gravity = 3.5f)
+        {
+            if (fxRoot == null) return;
+            for (int i = 0; i < n && particles.Count < MaxParticles; i++)
+            {
+                var go = new GameObject("p");
+                go.transform.SetParent(fxRoot, false);
+                go.transform.position = pos;
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = cellSprite;
+                sr.sharedMaterial = spriteMat;
+                sr.sortingOrder = 45;
+                sr.color = col;
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                float sp = speed * (0.4f + UnityEngine.Random.value * 0.8f);
+                var p = new Particle { t = go.transform, sr = sr, v = new Vector3(Mathf.Cos(ang) * sp, Mathf.Sin(ang) * sp + speed * 0.3f, 0f),
+                    born = Now, life = life * (0.6f + UnityEngine.Random.value * 0.6f), spin = (UnityEngine.Random.value - 0.5f) * 720f, gravity = gravity, size = size };
+                go.transform.localScale = Vector3.one * size;
+                particles.Add(p);
+                ParticlesSpawned++;
+            }
+        }
+
+        void Confetti()
+        {
+            for (int i = 0; i < 90 && particles.Count < MaxParticles; i++)
+            {
+                var col = Palette.Colors[UnityEngine.Random.Range(0, Palette.Count)];
+                var pos = new Vector3(UnityEngine.Random.Range(-4.2f, 4.2f), 8.2f, 0f);
+                Burst(pos, col, 1, 1.2f, 2.2f, 0.16f, 2.2f);
+            }
+        }
+
+        void Shake(float mag, float dur) { shakeMag = mag; shakeUntil = Now + dur; }
+
+        void UpdateParticles(float dt)
+        {
+            for (int i = particles.Count - 1; i >= 0; i--)
+            {
+                var p = particles[i];
+                float age = Now - p.born;
+                if (p.t == null || age >= p.life) { if (p.t != null) Kill(p.t.gameObject); particles.RemoveAt(i); continue; }
+                p.v.y -= p.gravity * dt;
+                p.t.position += p.v * dt;
+                p.t.Rotate(0f, 0f, p.spin * dt);
+                float k = age / p.life;
+                p.t.localScale = Vector3.one * p.size * (1f - 0.6f * k);
+                var c = p.sr.color; c.a = 1f - k * k; p.sr.color = c;
+            }
+            if (cam != null)
+            {
+                Vector3 basePos = new Vector3(0f, 0f, -10f);
+                if (Now < shakeUntil)
+                {
+                    float m = shakeMag * Mathf.Clamp01((shakeUntil - Now) / 0.25f);
+                    cam.transform.position = basePos + new Vector3(UnityEngine.Random.Range(-m, m), UnityEngine.Random.Range(-m, m), 0f);
+                }
+                else cam.transform.position = basePos;
+            }
+        }
 
         void Schedule(float delay, Action a) { scheduled.Add(new Timed { at = Now + delay, a = a }); }
 
@@ -954,6 +1039,8 @@ namespace JellyBusters
             if (died)
             {
                 wallViews.Remove(k);
+                Burst(v.t.position, new Color(0.8f, 0.3f, 0.25f), 22, 3.2f, 0.8f, 0.22f);
+                Shake(0.09f, 0.25f);
                 Shrink(v.t, 0.3f);
                 Shrink(v.label.main.transform.parent, 0.3f);
                 Play("Pop", 0.7f);
@@ -1000,6 +1087,8 @@ namespace JellyBusters
 
         void PopCell(GameObject cell)
         {
+            var csr = cell.GetComponent<SpriteRenderer>();
+            Burst(cell.transform.position, csr != null ? csr.color : Color.white, 4, 1.7f, 0.5f, cellSize * 0.45f);
             if (Now - lastPop > 0.04f) { Play("Pop", 0.35f); lastPop = Now; }
             Shrink(cell.transform, 0.12f);
         }
@@ -1029,6 +1118,7 @@ namespace JellyBusters
             else if (j.state == JState.Belt) belt.Remove(j);
             j.state = JState.Gone;
             jellies.Remove(j);
+            if (j.color >= 0) Burst(j.t.position, Palette.Colors[j.color], 8, 2f, 0.55f, 0.2f);
             Shrink(j.t, 0.18f);
             if (wasQueue) MeltIce(1);
         }
@@ -1561,6 +1651,7 @@ namespace JellyBusters
         {
             gstate = GState.Won;
             Play("Win");
+            Confetti();
             Schedule(0.7f, (levelNum == LevelParams.MaxLevel && PlayerPrefs.GetInt("allclear", 0) == 0) ? (Action)ShowAllClear : ShowWin);
         }
 
