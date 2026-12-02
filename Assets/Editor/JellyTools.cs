@@ -813,4 +813,39 @@ public static class JellyTools
         File.WriteAllBytes("Logs/bake/probe_cube.png", sheet.EncodeToPNG());
         Debug.Log("PROBECUBE DONE");
     }
+
+    public static void BatchProbeBelt()
+    {
+        AssetDatabase.Refresh();
+        string[] names = { "SkateProducer", "Board", "Wheels1" };
+        float[] xs = { 0, 90, -90 };
+        var sheet = new Texture2D(256 * 3, 256 * 3, TextureFormat.RGBA32, false);
+        for (int r = 0; r < names.Length; r++)
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/" + names[r] + ".asset");
+            for (int i = 0; i < xs.Length; i++)
+            {
+                var t = RenderMesh(m, new[] { new Color(0.55f, 0.5f, 0.5f), new Color(0.9f, 0.4f, 0.1f), Color.black }, Quaternion.Euler(xs[i], 0, 0), 256, 0.4f, 20f, 1.1f);
+                sheet.SetPixels(i * 256, (2 - r) * 256, 256, 256, t.GetPixels());
+            }
+        }
+        Directory.CreateDirectory("Logs/bake");
+        File.WriteAllBytes("Logs/bake/probe_belt.png", sheet.EncodeToPNG());
+        Debug.Log("PROBEBELT DONE");
+    }
+
+    /// <summary>Bakes the skateboard deck and the gate's skate-producer machine from the original meshes (top view).</summary>
+    public static void BatchBakeBelt()
+    {
+        AssetDatabase.Refresh();
+        Directory.CreateDirectory("Assets/Resources/Art/Belt");
+        var deck = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/Board.asset");
+        var prod = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/SkateProducer.asset");
+        var t1 = RenderMesh(deck, new[] { new Color(0.05f, 0.045f, 0.05f) }, Quaternion.Euler(-90f, 0, 0), 256, 0.35f, 18f, 1.06f);
+        File.WriteAllBytes("Assets/Resources/Art/Belt/Skate_Deck.png", t1.EncodeToPNG());
+        var t2 = RenderMesh(prod, new[] { new Color(0.20f, 0.16f, 0.17f) }, Quaternion.Euler(-90f, 0, 0), 512, 0.45f, 16f, 1.04f);
+        File.WriteAllBytes("Assets/Resources/Art/Belt/Skate_Producer.png", t2.EncodeToPNG());
+        AssetDatabase.Refresh();
+        Debug.Log("BAKEBELT DONE");
+    }
 }

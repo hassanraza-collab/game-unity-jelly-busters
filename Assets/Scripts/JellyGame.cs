@@ -33,6 +33,7 @@ namespace JellyBusters
         public TextMesh main, shadow;
         public void Set(string s) { main.text = s; shadow.text = s; }
         public void SetColor(Color c) { main.color = c; var s = shadow.color; s.a = c.a; shadow.color = s; }
+        public void SetOrder(int o) { shadow.GetComponent<MeshRenderer>().sortingOrder = o; main.GetComponent<MeshRenderer>().sortingOrder = o + 1; }
     }
 
     public class Btn
@@ -381,8 +382,11 @@ namespace JellyBusters
             var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.6f, 0), 1f, 3, new Color(0.03f, 0.07f, 0.40f));
             bar.transform.localScale = new Vector3(30f, 1.4f, 1f);
 
-            // conveyor frame
-            var frame = MakeSprite(root, S("Art/UI/Level_View_Conveyor_IMG"), new Vector3(FrameCenter.x, FrameCenter.y, 0), FrameScale, 5);
+            // conveyor frame (+ a soft drop shadow for depth, like the original's Conveyor_Shadow layer)
+            var fsprite = S("Art/UI/Level_View_Conveyor_IMG");
+            var fshadow = MakeSprite(root, fsprite, new Vector3(FrameCenter.x + 0.04f, FrameCenter.y - 0.13f, 0), FrameScale * 1.01f, 4, new Color(0f, 0f, 0f, 0.38f));
+            var frame = MakeSprite(root, fsprite, new Vector3(FrameCenter.x, FrameCenter.y, 0), FrameScale, 5);
+            BuildGate(root);
             BuildBeltArrows(root);
             beltCounter = MakeLabel(root, "5/5", 0.06f, Color.white, 30, new Vector3(-3.03f, -1.62f, 0));
 
@@ -437,6 +441,24 @@ namespace JellyBusters
         Label beltCounter;
         float arrowPhase;
         const float ArrowSpacing = 1.2f;
+
+        // The belt gate: a dark skate-producer machine on the left and a small roller with chevrons where boards enter the belt.
+        void BuildGate(Transform root)
+        {
+            var ps = S("Art/Belt/Skate_Producer");
+            if (ps != null)
+            {
+                var prod = MakeSprite(root, ps, new Vector3(-6.05f, -0.86f, 0), 5.2f / ps.bounds.size.x, 7);
+            }
+            MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.95f, 0.78f, new Color(0.93f, 0.50f, 0.14f), 8);
+            MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.80f, 0.64f, new Color(0.16f, 0.12f, 0.12f), 9);
+            var cs = S("Art/UI/Level_View_Treadmil_Arrow_IMG");
+            for (int i = 0; i < 4; i++)
+            {
+                var c = MakeSprite(root, cs, new Vector3(-3.25f + i * 0.17f, -0.88f, 0), 0.10f, 10, new Color(0.78f, 0.74f, 0.72f));
+                c.transform.rotation = Quaternion.Euler(0, 0, -90f);
+            }
+        }
 
         void BuildBeltArrows(Transform root)
         {
@@ -517,6 +539,7 @@ namespace JellyBusters
             belt.Clear();
             bullets.Clear();
             holderSlots.Clear();
+            boards.Clear();
             for (int i = 0; i < holder.Length; i++) holder[i] = null;
         }
 
@@ -784,6 +807,7 @@ namespace JellyBusters
                 if (auto) AutoStep(dt);
             }
             UpdateBeltArrows(dt);
+            UpdateBoards();
             if (beltCounter != null) beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
             UpdateBullets();
             UpdateShrinkers();
@@ -1044,6 +1068,7 @@ namespace JellyBusters
                 j.sr.color = Color.white;
                 j.label.SetColor(Color.white);
                 j.sr.sortingOrder = 30;
+                j.label.SetOrder(31);
                 float entry = Mathf.Max(Now + 0.30f, nextEntry);
                 nextEntry = entry + EntrySpacing;
                 j.flyFrom = j.t.position;
@@ -1060,6 +1085,48 @@ namespace JellyBusters
             j.state = JState.Belt;
             j.d = 0f;
             belt.Add(j);
+            CreateBoard(j);
+        }
+
+        // ---- skateboards: the original's jellies ride on a skateboard produced at the gate ------------------------------
+        class BoardView { public Jelly j; public Transform t; public float t0; }
+        readonly List<BoardView> boards = new List<BoardView>();
+
+        void CreateBoard(Jelly j)
+        {
+            var ds = S("Art/Belt/Skate_Deck");
+            if (ds == null) return;
+            var root = new GameObject("board").transform;
+            root.SetParent(jellyRoot, false);
+            Vector3 gate = path.Eval(0f);
+            root.position = new Vector3(gate.x - 1.0f, gate.y, 0);
+            root.localScale = Vector3.one * (1.18f / (ds.bounds.size.x * 0.91f));
+            MakeSprite(root, ds, Vector3.zero, 1.07f, 26, new Color(0.80f, 0.82f, 0.90f));
+            MakeSprite(root, ds, Vector3.zero, 1f, 27);
+            boards.Add(new BoardView { j = j, t = root, t0 = Now });
+        }
+
+        void UpdateBoards()
+        {
+            for (int i = boards.Count - 1; i >= 0; i--)
+            {
+                var b = boards[i];
+                if (b.t == null) { boards.RemoveAt(i); continue; }
+                if (b.j.state != JState.Belt)
+                {
+                    Shrink(b.t, 0.15f);
+                    boards.RemoveAt(i);
+                    continue;
+                }
+                float k = Mathf.Clamp01((Now - b.t0) / 0.22f);
+                float slide = (1f - k * k) * 1.0f;                           // slides out of the producer onto the belt
+                Vector2 p = path.Eval(b.j.d);
+                Vector2 q = path.Eval(Mathf.Min(path.Length, b.j.d + 0.06f));
+                Vector2 dir = q - p;
+                if (dir.sqrMagnitude < 1e-8f) dir = p - path.Eval(Mathf.Max(0f, b.j.d - 0.06f));
+                b.t.position = new Vector3(p.x - slide, p.y, 0);
+                b.t.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+            }
         }
 
         // ---- per-frame jelly update -----------------------------------------------------------------------------
@@ -1269,6 +1336,7 @@ namespace JellyBusters
             j.home = HolderPos(slot);
             j.t.localScale = Vector3.one * JellyHolderScale;
             j.sr.sortingOrder = 20;
+            j.label.SetOrder(21);
             j.sr.color = j.ammo > 0 ? Color.white : new Color(1, 1, 1, 0.75f);
         }
 
@@ -1871,6 +1939,8 @@ namespace JellyBusters
                     j.home = HolderPos(slot);
                     j.t.localScale = Vector3.one * JellyHolderScale;
                     j.sr.sortingOrder = 20;
+                    j.label.SetOrder(21);
+            j.label.SetOrder(21);
                 }
                 failedJelly = null;
             }
