@@ -1342,35 +1342,80 @@ namespace JellyBusters
             skateStackShown = -1;
         }
 
-        // ---- Jelly Buddies connector (original ConnectionArmMesh): a thick tube between linked jellies, each half in its
-        // jelly's colour, meeting in the middle; drawn behind the jellies in the queue, the holder and on the belt.
-        class LinkView { public SpriteRenderer oa, fa, ob, fb, joint; }
+        // ---- Jelly Buddies arms (original PixelFightPipeView + 2 GlueArms, Glue_Blocker.prefab) -------------------------------
+        // Each link is two arms: one grows out of each jelly and they meet at a shared midpoint. They are rebuilt every frame
+        // (the original does it in LateUpdate), so they stretch and follow the jellies everywhere. Thickness follows the
+        // original _distanceScaleRanges (<=1 u: 1.0, <=1.5: 0.9, <=3: 0.8, <=5: 0.7). Each arm is shaded in its jelly's colour.
+        // The midpoint rides on a soft spring so the arms wobble like jelly when the pair moves.
+        class LinkView { public SpriteRenderer oa, fa, ob, fb; public Vector3 mid, midVel; public bool init; }
         readonly Dictionary<long, LinkView> links = new Dictionary<long, LinkView>();
         readonly List<long> linkSeen = new List<long>();
+        Sprite armSprite, armOutlineSprite;
+
+        // tapered arm: full height at the root (left), ~55 % at the tip (right), round ends, lit from the top with a gloss band
+        static Sprite MakeArmSprite(bool outline)
+        {
+            const int W = 96, H = 48;
+            var t = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = (x + 0.5f) / W, v = (y + 0.5f) / H;
+                    float half = 0.5f * Mathf.Lerp(1f, 0.42f, Mathf.SmoothStep(0.0f, 0.45f, u)) * (1f + 0.25f * Mathf.SmoothStep(0.82f, 1f, u) * Mathf.SmoothStep(1f, 0.9f, u));
+                    float dy = Mathf.Abs(v - 0.5f);
+                    float e = (half - dy) * H;                         // pixels inside the edge
+                    float capL = u * W, capR = (1f - u) * W;
+                    float a = Mathf.Clamp01(e + 0.5f) * Mathf.Clamp01(Mathf.Min(capL, capR) * 0.6f + 0.5f);
+                    float shade = 1f;
+                    if (!outline)
+                    {
+                        float n = Mathf.Clamp((v - 0.5f) / Mathf.Max(0.01f, half), -1f, 1f);   // -1 bottom .. 1 top
+                        shade = 0.62f + 0.38f * (0.5f + 0.5f * n);
+                        float gloss = Mathf.Exp(-Mathf.Pow((n - 0.45f) / 0.16f, 2f)) * Mathf.SmoothStep(0.05f, 0.3f, u) * Mathf.SmoothStep(1f, 0.75f, u);
+                        shade = Mathf.Lerp(shade, 1.9f, gloss * 0.45f);
+                    }
+                    t.SetPixel(x, y, new Color(Mathf.Min(1f, shade), Mathf.Min(1f, shade), Mathf.Min(1f, shade), a));
+                }
+            t.Apply();
+            t.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0f, 0.5f), W);   // pivot at the root, 1 unit long, 0.5 high
+        }
+
+        static float ArmThickness(float dist)
+        {
+            if (dist <= 1f) return 1f;
+            if (dist <= 1.5f) return Mathf.Lerp(1f, 0.9f, (dist - 1f) / 0.5f);
+            if (dist <= 3f) return Mathf.Lerp(0.9f, 0.8f, (dist - 1.5f) / 1.5f);
+            if (dist <= 5f) return Mathf.Lerp(0.8f, 0.7f, (dist - 3f) / 2f);
+            return 0.7f;
+        }
 
         LinkView MakeLink()
         {
+            if (armSprite == null) { armSprite = MakeArmSprite(false); armOutlineSprite = MakeArmSprite(true); }
             var v = new LinkView();
-            v.oa = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f));
-            v.ob = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f));
-            v.fa = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 19);
-            v.fb = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 19);
-            v.joint = MakeSprite(jellyRoot, circleSprite, Vector3.zero, 1f, 19, new Color(0.03f, 0.03f, 0.05f, 0f));   // seam hidden: the halves just meet
+            v.oa = MakeSprite(jellyRoot, armOutlineSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f, 0.22f));
+            v.ob = MakeSprite(jellyRoot, armOutlineSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f, 0.22f));
+            v.fa = MakeSprite(jellyRoot, armSprite, Vector3.zero, 1f, 19);
+            v.fb = MakeSprite(jellyRoot, armSprite, Vector3.zero, 1f, 19);
             return v;
         }
 
-        static void PlaceBar(SpriteRenderer r, Vector3 a, Vector3 b, float width, int order)
+        static void PlaceArm(SpriteRenderer r, Vector3 root, Vector3 tip, float height, float extra, int order)
         {
-            Vector3 d = b - a;
-            r.transform.position = (a + b) * 0.5f;
-            r.transform.rotation = Quaternion.FromToRotation(Vector3.right, d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.right);
-            r.transform.localScale = new Vector3(d.magnitude, width, 1f);
+            Vector3 d = tip - root;
+            float len = Mathf.Max(0.02f, d.magnitude + extra);
+            Vector3 dir = d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.right;
+            r.transform.position = root;
+            r.transform.rotation = Quaternion.FromToRotation(Vector3.right, dir);
+            r.transform.localScale = new Vector3(len, height / 0.5f, 1f);
             r.sortingOrder = order;
         }
 
         void UpdateLinks()
         {
             if (jellyRoot == null) return;
+            float dt = Mathf.Min(0.05f, Time.deltaTime > 0f ? Time.deltaTime : 1f / 30f);
             linkSeen.Clear();
             var byGroup = new Dictionary<int, List<Jelly>>();
             foreach (var j in jellies)
@@ -1393,23 +1438,33 @@ namespace JellyBusters
                     if (!links.TryGetValue(key, out v) || v.fa == null) links[key] = v = MakeLink();
                     linkSeen.Add(key);
                     bool visible = a.t.gameObject.activeInHierarchy && b.t.gameObject.activeInHierarchy;
-                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb, v.joint }) r.gameObject.SetActive(visible);
-                    if (!visible) continue;
-                    Vector3 pa = a.t.position + new Vector3(0, -0.05f, 0), pb = b.t.position + new Vector3(0, -0.05f, 0);
-                    Vector3 mid = (pa + pb) * 0.5f;
-                    float s = Mathf.Min(a.t.localScale.y, b.t.localScale.y) / JellyQueueScale;
-                    float w = 0.24f * s, ow = 0.36f * s;
+                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) r.gameObject.SetActive(visible);
+                    if (!visible) { v.init = false; continue; }
+                    float sa = a.t.localScale.y / JellyQueueScale, sb = b.t.localScale.y / JellyQueueScale;
+                    Vector3 pa = a.t.position + new Vector3(0, -0.06f * sa, 0), pb = b.t.position + new Vector3(0, -0.06f * sb, 0);
+                    Vector3 target = (pa + pb) * 0.5f;
+                    if (!v.init) { v.mid = target; v.midVel = Vector3.zero; v.init = true; }
+                    // soft spring (jelly wobble), critically under-damped; snaps if the pair teleports
+                    Vector3 acc = (target - v.mid) * 220f - v.midVel * 16f;
+                    v.midVel += acc * dt;
+                    v.mid += v.midVel * dt;
+                    if ((v.mid - target).sqrMagnitude > 1.5f) { v.mid = target; v.midVel = Vector3.zero; }
+                    float dist = Vector3.Distance(pa, pb);
+                    float s = Mathf.Min(sa, sb);
+                    float hgt = 0.40f * s * ArmThickness(dist);
                     int order = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 2;
-                    PlaceBar(v.oa, pa, mid, ow, order);
-                    PlaceBar(v.ob, mid, pb, ow, order);
-                    PlaceBar(v.fa, pa, mid, w, order + 1);
-                    PlaceBar(v.fb, mid, pb, w, order + 1);
+                    PlaceArm(v.oa, pa, v.mid, hgt + 0.05f * s, 0.18f * s, order);
+                    PlaceArm(v.ob, pb, v.mid, hgt + 0.05f * s, 0.18f * s, order);
+                    PlaceArm(v.fa, pa, v.mid, hgt, 0.16f * s, order + 1);
+                    PlaceArm(v.fb, pb, v.mid, hgt, 0.16f * s, order + 1);
                     float dimA = a.sr.color.a < 0.99f ? 0.5f : 1f, dimB = b.sr.color.a < 0.99f ? 0.5f : 1f;
-                    v.fa.color = Color.Lerp(Color.black, Palette.Colors[a.color] * 1.05f, dimA);
-                    v.fb.color = Color.Lerp(Color.black, Palette.Colors[b.color] * 1.05f, dimB);
-                    v.joint.transform.position = mid;
-                    v.joint.transform.localScale = Vector3.one * (ow * 0.75f / circleSprite.bounds.size.x);
-                    v.joint.sortingOrder = order + 2;
+                    Color ca = a.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[a.color];
+                    Color cb = b.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[b.color];
+                    v.fa.color = Color.Lerp(Color.black, ca, dimA);
+                    v.fb.color = Color.Lerp(Color.black, cb, dimB);
+                    // whichever arm is in front at the seam: the one of the jelly further down the screen
+                    v.fa.sortingOrder = order + (pa.y < pb.y ? 2 : 1);
+                    v.fb.sortingOrder = order + (pa.y < pb.y ? 1 : 2);
                 }
             }
             if (links.Count != linkSeen.Count)
@@ -1419,7 +1474,7 @@ namespace JellyBusters
                 foreach (var key in dead)
                 {
                     var v = links[key];
-                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb, v.joint }) if (r != null) Kill(r.gameObject);
+                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) if (r != null) Kill(r.gameObject);
                     links.Remove(key);
                 }
             }
