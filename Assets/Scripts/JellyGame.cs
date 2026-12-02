@@ -247,20 +247,35 @@ namespace JellyBusters
             return Sprite.Create(t, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
         }
 
+        // Cell sprite imitating the original's 3D voxel (VoxelOutline mesh + black outline pass): dark rounded outline (thicker on the
+        // left/bottom), a raised face that is lighter at the top and right, an inner shadow, and a small light streak near the bottom.
         static Sprite MakeCellSprite()
         {
-            const int N = 32;
+            const int N = 48;
             var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
             for (int y = 0; y < N; y++)
             {
                 for (int x = 0; x < N; x++)
                 {
-                    float v = 0.9f + 0.1f * (y / (float)N);
-                    int e = Mathf.Min(Mathf.Min(x, N - 1 - x), Mathf.Min(y, N - 1 - y));
-                    if (e < 2) v = 0.62f;
-                    else if (e < 4) v = 0.80f;
-                    if ((x < 8 && y > N - 9) && e >= 3) v = Mathf.Min(1.15f, v + 0.12f);
-                    t.SetPixel(x, y, new Color(v, v, v, 1f));
+                    float u = (x + 0.5f) / N, v = (y + 0.5f) / N;
+                    float px = u - 0.5f, py = v - 0.5f, r = 0.15f;
+                    float qx = Mathf.Abs(px) - (0.5f - r), qy = Mathf.Abs(py) - (0.5f - r);
+                    float d = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+                    float a = Mathf.Clamp01(0.5f - d * N);
+                    float e = -d;
+                    float thick = 0.045f + 0.035f * (1f - u) + 0.04f * (1f - v);
+                    float sh;
+                    if (e < thick) sh = 0.04f;
+                    else
+                    {
+                        float ie = e - thick;
+                        sh = 0.78f + 0.14f * v;
+                        if (ie < 0.07f) sh *= 0.72f + 0.28f * (ie / 0.07f);                 // inner shadow
+                        if (ie < 0.08f && (v > 0.72f || u > 0.72f)) sh = Mathf.Min(1f, sh + 0.14f);  // lit top/right rim
+                        float gx = (u - 0.5f) / 0.19f, gy = (v - 0.30f) / 0.045f;
+                        if (gx * gx + gy * gy < 1f) sh = 1f;                                  // light streak
+                    }
+                    t.SetPixel(x, y, new Color(sh, sh, sh, a));
                 }
             }
             t.Apply();
@@ -501,7 +516,8 @@ namespace JellyBusters
                 {
                     int c = level.cells[y * level.w + x];
                     if (c < 0) continue;
-                    var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize * 0.97f, 8, Palette.Colors[c]);
+                    var tone = 0.93f + 0.14f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;     // original: per-cell tone spread
+                    var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize, 8, Palette.Colors[c] * tone);
                     cellObjs[y * level.w + x] = sr.gameObject;
                 }
             }
@@ -1143,15 +1159,22 @@ namespace JellyBusters
             var go = new GameObject("bullet");
             go.transform.SetParent(fxRoot, false);
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = circleSprite;
+            sr.sprite = whiteSprite;
             sr.sharedMaterial = spriteMat;
             sr.sortingOrder = 40;
-            sr.color = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.35f);
-            go.transform.localScale = Vector3.one * (cellSize * 1.6f);
-            var b = new Bullet { t = go.transform, from = j.t.position, to = CellPos(tx, ty), start = Now + delay, dur = 0.10f, cell = cell };
+            sr.color = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.6f);
+            Vector3 from = j.t.position, to = CellPos(tx, ty);
+            Vector3 dir = (to - from);
+            float dist = dir.magnitude;
+            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
+            go.transform.localScale = new Vector3(cellSize * 0.45f, 0.62f, 1f);      // thin tracer rod like the original's bullet + trail
+            float dur = Mathf.Clamp(dist / BulletSpeed, 0.05f, 0.35f);
+            var b = new Bullet { t = go.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
             go.SetActive(delay <= 0f);
             bullets.Add(b);
         }
+
+        const float BulletSpeed = 18f;   // original _bulletFlySpeed
 
         void UpdateBullets()
         {
