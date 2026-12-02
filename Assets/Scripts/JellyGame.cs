@@ -17,6 +17,8 @@ namespace JellyBusters
         public Label label;
         public Vector3 home;          // where it rests (queue / holder)
         public float d;               // distance along belt
+        public Vector3 idleOffset;    // visual offset from idle breathing (pivot at the bottom)
+        public float phase, popT = -10f, wiggleT = -10f, flyBase, beltScale;
         public Vector3 flyFrom, flyTo;
         public float flyStart, flyDur;
         public Action<Jelly> onArrive;
@@ -610,6 +612,7 @@ namespace JellyBusters
         Jelly NewJelly(int color, int ammo, int group, bool hidden = false)
         {
             var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
+            j.phase = (jellies.Count * 0.37f) % 1f;
             var spr = S(color == BoardGrid.JOKER ? "Art/Jellies/Shooter_Joker" : "Art/Jellies/Jelly_" + (hidden ? Palette.White : color));
             var sr = MakeSprite(jellyRoot, spr, Vector3.zero, JellyQueueScale, 20);
             j.sr = sr;
@@ -1006,12 +1009,13 @@ namespace JellyBusters
         void OnJellyTapped(Jelly j)
         {
             if (j.firework) { UseFirework(j); return; }
-            if (j.ice > 0) { Toast("Frozen! It melts as jellies leave the queue"); return; }
-            if (j.cone > 0) { Toast("Locked! Destroy more cells to open this column"); return; }
+            if (j.ice > 0) { j.wiggleT = Now; Toast("Frozen! It melts as jellies leave the queue"); return; }
+            if (j.cone > 0) { j.wiggleT = Now; Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
             if (mode == Mode.Claw) { UseClaw(j); return; }
             if (j.state == JState.Queue && j.row != 0)
             {
+                j.wiggleT = Now;
                 Toast("Only the front jelly can go");
                 return;
             }
@@ -1085,6 +1089,8 @@ namespace JellyBusters
             j.state = JState.Belt;
             j.d = 0f;
             belt.Add(j);
+            j.beltScale = j.t.localScale.x * 0.86f;       // jelly on the belt is smaller than in the queue (real: ~0.9 u vs ~1.04 u)
+            j.t.rotation = Quaternion.identity;
             CreateBoard(j);
         }
 
@@ -1139,21 +1145,33 @@ namespace JellyBusters
                 {
                     case JState.Queue:
                     case JState.Holder:
-                        j.t.position = Vector3.Lerp(j.t.position, j.home, 1f - Mathf.Exp(-14f * dt));
                         {
+                            // idle breathing, measured on the real game: 1.73 s cycle, bottom pivot, height +-2 %, width -+1.5 %
+                            Vector3 cur = j.t.position - j.idleOffset;
+                            cur = Vector3.Lerp(cur, j.home, 1f - Mathf.Exp(-14f * dt));
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
                             float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale * (clawView ? 0.8f : 1f);
-                            j.t.localScale = Vector3.one * baseScale * (1f + 0.4f * punch * punch);
-                            bool head = j.state == JState.Queue && j.row == 0;
-                            j.t.rotation = Quaternion.Euler(0f, 0f, head ? Mathf.Sin(Now * 4f + j.col) * 4f : 0f);
+                            float br = Mathf.Sin((Now / 1.73f + j.phase) * 2f * Mathf.PI);
+                            float sy = 1f + 0.02f * br, sx = 1f - 0.015f * br;
+                            float sc = baseScale * (1f + 0.4f * punch * punch);
+                            j.t.localScale = new Vector3(sc * sx, sc * sy, 1f);
+                            float halfH = j.sr.sprite != null ? j.sr.sprite.bounds.size.y * 0.5f * sc : 0.5f;
+                            j.idleOffset = new Vector3(0f, (sy - 1f) * halfH, 0f);
+                            j.t.position = cur + j.idleOffset;
+                            float wt = Now - j.wiggleT;
+                            float rot = wt < 0.5f ? Mathf.Sin(wt * 34f) * 9f * (1f - wt / 0.5f) : 0f;   // shake when a tap is refused
+                            j.t.rotation = Quaternion.Euler(0f, 0f, rot);
                         }
                         break;
                     case JState.Flying:
                         {
                             float k = j.flyDur <= 0.001f ? 1f : (Now - j.flyStart) / j.flyDur;
+                            if (j.flyBase <= 0f) j.flyBase = j.t.localScale.x;
                             if (k >= 1f)
                             {
                                 j.t.position = j.flyTo;
+                                j.t.localScale = Vector3.one * j.flyBase;
+                                j.flyBase = 0f;
                                 var cb = j.onArrive;
                                 j.onArrive = null;
                                 if (cb != null) cb(j);
@@ -1164,6 +1182,13 @@ namespace JellyBusters
                                 Vector3 p = Vector3.Lerp(j.flyFrom, j.flyTo, e);
                                 p.y += Mathf.Sin(e * Mathf.PI) * 0.35f;
                                 j.t.position = p;
+                                // stretch in the air, squash on take-off and landing
+                                float air = Mathf.Sin(k * Mathf.PI);
+                                float land = k > 0.82f ? Mathf.Sin((k - 0.82f) / 0.18f * Mathf.PI) : 0f;
+                                float take = k < 0.12f ? Mathf.Sin(k / 0.12f * Mathf.PI) : 0f;
+                                float ysq = 1f + 0.12f * air - 0.14f * land - 0.10f * take;
+                                float xsq = 1f - 0.07f * air + 0.12f * land + 0.08f * take;
+                                j.t.localScale = new Vector3(j.flyBase * xsq, j.flyBase * ysq, 1f);
                             }
                             break;
                         }
@@ -1189,6 +1214,10 @@ namespace JellyBusters
 
         void UpdateBeltJelly(Jelly j, float dt)
         {
+            float pk = Mathf.Clamp01((Now - j.popT) / 0.16f);
+            float inv = (1f - pk) * (1f - pk);
+            j.t.localScale = Vector3.one * j.beltScale * (1f + 0.05f * inv);
+            j.label.main.transform.parent.localScale = Vector3.one * (1f + 0.35f * inv);       // ammo number pops on every shot
             float prev = j.d;
             j.d += BeltSpeed * dt;
             if (j.ammo > 0) FireBetween(j, prev, j.d);
@@ -1212,6 +1241,7 @@ namespace JellyBusters
                     Shoot(j, tx, ty, 0f, wallHit);
                     if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied); else MeltCones(1);
                     j.label.Set(j.ammo.ToString());
+                    j.popT = Now;
                     if (j.ammo <= 0)
                     {
                         j.ammo = 0;
@@ -1316,6 +1346,7 @@ namespace JellyBusters
             j.state = JState.Gone;
             jellies.Remove(j);
             if (j.color >= 0) Burst(j.t.position, Palette.Colors[j.color], 8, 2f, 0.55f, 0.2f);
+            j.t.localScale *= 1.15f;                        // pop, then shrink away
             Shrink(j.t, 0.18f);
             if (wasQueue) MeltIce(1);
         }
