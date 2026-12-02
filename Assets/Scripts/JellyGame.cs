@@ -79,7 +79,7 @@ namespace JellyBusters
 
         // ---- state -------------------------------------------------------------------------------------------
         Camera cam;
-        Material spriteMat;
+        Material spriteMat, cellMat;
         Font font;
         Sprite whiteSprite, cellSprite, circleSprite;
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
@@ -181,11 +181,17 @@ namespace JellyBusters
             // A material asset in Resources (created by JellyTools) guarantees the shader is included in player builds;
             // Shader.Find alone fails in builds when no asset references the shader.
             spriteMat = Resources.Load<Material>("SpriteUnlit");
+            cellMat = Resources.Load<Material>("CellSprite");
             if (spriteMat == null)
             {
                 var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
                 if (sh == null) sh = Shader.Find("Sprites/Default");
                 spriteMat = new Material(sh);
+            }
+            if (cellMat == null)
+            {
+                var csh = Shader.Find("JellyBusters/CellSprite");
+                cellMat = csh != null ? new Material(csh) : spriteMat;
             }
             font = Resources.Load<Font>("Fonts/Lato-Black");
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -247,35 +253,48 @@ namespace JellyBusters
             return Sprite.Create(t, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
         }
 
-        // Cell sprite imitating the original's 3D voxel (VoxelOutline mesh + black outline pass): dark rounded outline (thicker on the
-        // left/bottom), a raised face that is lighter at the top and right, an inner shadow, and a small light streak near the bottom.
+        // Cell sprite: a rounded 3D "pillow" lit per pixel (normals from a height field), imitating the original's lit voxel mesh with its
+        // black outline pass. Texture channels: R = diffuse shade, G = specular, A = coverage (read by the JellyBusters/CellSprite shader).
+        static float CellHeight(float u, float v, out float outline, out float cover)
+        {
+            float px = u - 0.5f, py = v - 0.5f, r = 0.15f;
+            float qx = Mathf.Abs(px) - (0.5f - r), qy = Mathf.Abs(py) - (0.5f - r);
+            float d = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+            cover = Mathf.Clamp01(0.5f - d * 64f);
+            float e = -d;
+            float thick = 0.04f + 0.03f * (1f - u) + 0.035f * (1f - v);
+            outline = Mathf.Clamp01((thick - e) * 64f + 0.5f);
+            float ie = Mathf.Max(0f, e - thick);
+            float t = Mathf.Clamp01(ie / 0.13f);
+            return t * t * (3f - 2f * t) + 0.12f * Mathf.Clamp01(ie / 0.5f);
+        }
+
         static Sprite MakeCellSprite()
         {
-            const int N = 48;
+            const int N = 64;
             var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
+            Vector3 L = new Vector3(-0.45f, 0.6f, 0.65f).normalized;
+            Vector3 H = (L + new Vector3(0, 0, 1)).normalized;
+            const float eps = 1f / N;
             for (int y = 0; y < N; y++)
             {
                 for (int x = 0; x < N; x++)
                 {
                     float u = (x + 0.5f) / N, v = (y + 0.5f) / N;
-                    float px = u - 0.5f, py = v - 0.5f, r = 0.15f;
-                    float qx = Mathf.Abs(px) - (0.5f - r), qy = Mathf.Abs(py) - (0.5f - r);
-                    float d = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
-                    float a = Mathf.Clamp01(0.5f - d * N);
-                    float e = -d;
-                    float thick = 0.045f + 0.035f * (1f - u) + 0.04f * (1f - v);
-                    float sh;
-                    if (e < thick) sh = 0.04f;
-                    else
-                    {
-                        float ie = e - thick;
-                        sh = 0.78f + 0.14f * v;
-                        if (ie < 0.07f) sh *= 0.72f + 0.28f * (ie / 0.07f);                 // inner shadow
-                        if (ie < 0.08f && (v > 0.72f || u > 0.72f)) sh = Mathf.Min(1f, sh + 0.14f);  // lit top/right rim
-                        float gx = (u - 0.5f) / 0.19f, gy = (v - 0.30f) / 0.045f;
-                        if (gx * gx + gy * gy < 1f) sh = 1f;                                  // light streak
-                    }
-                    t.SetPixel(x, y, new Color(sh, sh, sh, a));
+                    float ol, cv, o2;
+                    float h = CellHeight(u, v, out ol, out cv);
+                    float hx = CellHeight(u + eps, v, out o2, out o2) - CellHeight(u - eps, v, out o2, out o2);
+                    float hy = CellHeight(u, v + eps, out o2, out o2) - CellHeight(u, v - eps, out o2, out o2);
+                    Vector3 n = new Vector3(-hx * 4.6f, -hy * 4.6f, 1f).normalized;
+                    float diff = 0.60f + 0.55f * Vector3.Dot(n, L) * 0.9f;
+                    diff *= 0.9f + 0.1f * v;                                     // slightly darker toward the bottom
+                    diff *= 0.78f + 0.22f * Mathf.Clamp01(h * 1.6f);              // ambient occlusion next to the outline
+                    float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, H)), 26f) * 0.38f;
+                    float gx = (u - 0.5f) / 0.17f, gy = (v - 0.29f) / 0.04f;
+                    if (gx * gx + gy * gy < 1f) spec = Mathf.Max(spec, 0.45f);      // the light streak seen on the original's cells
+                    float shade = Mathf.Lerp(diff, 0.03f, ol);
+                    spec *= 1f - ol;
+                    t.SetPixel(x, y, new Color(Mathf.Clamp01(shade), Mathf.Clamp01(spec), 0f, cv));
                 }
             }
             t.Apply();
@@ -518,6 +537,7 @@ namespace JellyBusters
                     if (c < 0) continue;
                     var tone = 0.93f + 0.14f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;     // original: per-cell tone spread
                     var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize, 8, Palette.Colors[c] * tone);
+                    sr.sharedMaterial = cellMat;
                     cellObjs[y * level.w + x] = sr.gameObject;
                 }
             }
@@ -818,6 +838,7 @@ namespace JellyBusters
                 go.transform.position = pos;
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = cellSprite;
+                sr.sharedMaterial = cellMat;
                 sr.sharedMaterial = spriteMat;
                 sr.sortingOrder = 45;
                 sr.color = col;

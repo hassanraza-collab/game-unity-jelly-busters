@@ -657,13 +657,25 @@ public static class JellyTools
     public static void EnsureMaterials()
     {
         const string path = "Assets/Resources/SpriteUnlit.mat";
-        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
-        var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-        if (sh == null) sh = Shader.Find("Sprites/Default");
-        AssetDatabase.CreateAsset(new Material(sh), path);
+        if (AssetDatabase.LoadAssetAtPath<Material>(path) == null)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            AssetDatabase.CreateAsset(new Material(sh), path);
+            Debug.Log("Created " + path + " with shader " + sh.name);
+        }
+        const string cellPath = "Assets/Resources/CellSprite.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(cellPath) == null)
+        {
+            var csh = Shader.Find("JellyBusters/CellSprite");
+            if (csh == null) { Debug.LogError("CellSprite shader missing"); return; }
+            AssetDatabase.CreateAsset(new Material(csh), cellPath);
+            Debug.Log("Created " + cellPath);
+        }
         AssetDatabase.SaveAssets();
-        Debug.Log("Created " + path + " with shader " + sh.name);
     }
+
+    public static void BatchMakeMaterials() { AssetDatabase.Refresh(); EnsureMaterials(); Debug.Log("MATERIALS DONE"); }
 
     /// <summary>Batch entry point: builds a debug Android APK (IL2CPP, ARM64, portrait) to Builds/JellyBustersClone.apk.</summary>
     public static void BuildAndroid()
@@ -702,7 +714,7 @@ public static class JellyTools
     }
 
     // ---- 3D bake: render the original meshes (copied from the dump) into sprites -----------------------------------------
-    static Texture2D RenderMesh(Mesh mesh, Color[] subColors, Quaternion rot, int size, float spec = 0.8f, float gloss = 40f, float pad = 1.08f, float[] flat = null)
+    static Texture2D RenderMesh(Mesh mesh, Color[] subColors, Quaternion rot, int size, float spec = 0.8f, float gloss = 40f, float pad = 1.08f, float[] flat = null, Vector3? meshScale = null)
     {
         var sh = Shader.Find("Hidden/JellyBake");
         var goCam = new GameObject("bakecam");
@@ -723,9 +735,11 @@ public static class JellyTools
         }
         mr.sharedMaterials = mats;
         go.transform.rotation = rot;
+        Vector3 ms = meshScale ?? Vector3.one;
+        go.transform.localScale = ms;
         var verts = mesh.vertices;
         Vector3 mn = new Vector3(1e9f, 1e9f, 1e9f), mx = new Vector3(-1e9f, -1e9f, -1e9f);
-        for (int vi = 0; vi < verts.Length; vi++) { var w = rot * verts[vi]; mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
+        for (int vi = 0; vi < verts.Length; vi++) { var w = rot * Vector3.Scale(verts[vi], ms); mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
         var b = new Bounds((mn + mx) * 0.5f, mx - mn);
         goCam.transform.position = b.center + new Vector3(0, 0, -10f);
         goCam.transform.rotation = Quaternion.identity;
@@ -779,5 +793,24 @@ public static class JellyTools
         }
         AssetDatabase.Refresh();
         Debug.Log("BAKE3D DONE " + Palette.Count);
+    }
+
+    public static void BatchProbeCube()
+    {
+        AssetDatabase.Refresh();
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/VoxelOutline.asset");
+        Debug.Log("PROBECUBE mesh=" + (m != null) + " subs=" + m.subMeshCount + " b=" + m.bounds);
+        float[] xs = { 0, 90, -90, 180 };
+        var sheet = new Texture2D(256 * 4, 256 * 2, TextureFormat.RGBA32, false);
+        for (int k = 0; k < 2; k++)
+            for (int i = 0; i < xs.Length; i++)
+            {
+                var sc = k == 0 ? Vector3.one : new Vector3(1f, 0.1f, 1f);
+                var t = RenderMesh(m, new[] { new Color(0.9f, 0.2f, 0.1f), Color.black }, Quaternion.Euler(xs[i], 0, 0), 256, 0.5f, 22f, 1.15f, null, sc);
+                sheet.SetPixels(i * 256, (1 - k) * 256, 256, 256, t.GetPixels());
+            }
+        Directory.CreateDirectory("Logs/bake");
+        File.WriteAllBytes("Logs/bake/probe_cube.png", sheet.EncodeToPNG());
+        Debug.Log("PROBECUBE DONE");
     }
 }
