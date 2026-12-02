@@ -20,6 +20,8 @@ namespace JellyBusters
         public Vector3 flyFrom, flyTo;
         public float flyStart, flyDur;
         public Action<Jelly> onArrive;
+        public bool hidden;
+        public float revealT = -10f;
     }
 
     public class Label
@@ -384,6 +386,7 @@ namespace JellyBusters
             p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
             p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
             p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
+            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
             return p;
         }
 
@@ -481,7 +484,7 @@ namespace JellyBusters
                 columns[c] = new List<Jelly>();
                 foreach (var spec in level.columns[c])
                 {
-                    var j = NewJelly(spec.color, spec.ammo, spec.group);
+                    var j = NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
                     j.state = JState.Queue;
                     j.col = c;
                     columns[c].Add(j);
@@ -490,17 +493,30 @@ namespace JellyBusters
             for (int c = 0; c < C; c++) LayoutColumn(c, true);
         }
 
-        Jelly NewJelly(int color, int ammo, int group)
+        Jelly NewJelly(int color, int ammo, int group, bool hidden = false)
         {
-            var j = new Jelly { color = color, ammo = ammo, group = group };
-            var spr = S("Art/Jellies/Jelly_" + color);
+            var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
+            var spr = S("Art/Jellies/Jelly_" + (hidden ? 9 : color));
             var sr = MakeSprite(jellyRoot, spr, Vector3.zero, 0.58f, 20);
             j.sr = sr;
             j.t = sr.transform;
-            j.label = MakeLabel(j.t, ammo.ToString(), 0.12f, Color.white, 21, new Vector3(0, -0.02f, 0));
+            j.label = MakeLabel(j.t, hidden ? "?" : ammo.ToString(), 0.12f, Color.white, 21, new Vector3(0, -0.02f, 0));
             j.t.localScale = Vector3.one * 0.58f;
+            if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
             jellies.Add(j);
             return j;
+        }
+
+        /// <summary>Turns a hidden "?" jelly into its real colour and ammo, with a little pop.</summary>
+        void Reveal(Jelly j)
+        {
+            if (!j.hidden) return;
+            j.hidden = false;
+            j.sr.sprite = S("Art/Jellies/Jelly_" + j.color);
+            j.sr.color = Color.white;
+            j.label.Set(j.ammo.ToString());
+            j.revealT = Now;
+            Play("Pop", 0.5f);
         }
 
         void LayoutColumn(int c, bool snap)
@@ -515,8 +531,10 @@ namespace JellyBusters
                 j.home = new Vector3(x, QueueY0 - r * RowSpacing, 0);
                 bool vis = r < VisibleRows;
                 j.t.gameObject.SetActive(vis);
+                if (r == 0 && j.hidden) Reveal(j);
                 float a = r == 0 ? 1f : 0.55f;
-                j.sr.color = new Color(1, 1, 1, a);
+                if (j.hidden) a = 1f; // mystery jellies stay bright so they stand out in the queue
+                j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(1, 1, 1, a);
                 j.label.SetColor(new Color(1, 1, 1, a));
                 if (snap) j.t.position = j.home;
             }
@@ -765,6 +783,11 @@ namespace JellyBusters
                     case JState.Queue:
                     case JState.Holder:
                         j.t.position = Vector3.Lerp(j.t.position, j.home, 1f - Mathf.Exp(-14f * dt));
+                        {
+                            float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
+                            float baseScale = j.state == JState.Holder ? 0.52f : 0.58f;
+                            j.t.localScale = Vector3.one * baseScale * (1f + 0.4f * punch * punch);
+                        }
                         break;
                     case JState.Flying:
                         {
@@ -941,6 +964,7 @@ namespace JellyBusters
 
         void UsePropeller(Jelly j)
         {
+            Reveal(j);
             var targets = new List<Vector2Int>();
             for (int y = 0; y < level.h; y++)
                 for (int x = 0; x < level.w; x++)
@@ -966,6 +990,7 @@ namespace JellyBusters
 
         void UseClaw(Jelly j)
         {
+            Reveal(j);
             var unit = UnitOf(j);
             if (TrySend(unit, true)) { stock[1]--; Play("ClawIn"); EndMode(); }
         }
@@ -1069,6 +1094,7 @@ namespace JellyBusters
         public Vector3 JellyHome(int col, int row) { return columns[col][row].home; }
         public int ColumnCount(int col) { return columns[col].Count; }
         public int CellsLeft { get { return grid.remaining; } }
+        public int HiddenCount { get { int n = 0; foreach (var j in jellies) if (j.hidden) n++; return n; } }
         public int LevelNumber { get { return levelNum; } }
         public int HolderCap { get { return holderCap; } }
         public int BeltCount { get { return BeltUsed(); } }

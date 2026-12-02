@@ -12,6 +12,7 @@ namespace JellyBusters
         public int columns = 3;
         public int pairs = 0;
         public int scrambleSwaps = 0;
+        public int hidden = 0;
         public int seed = 1;
     }
 
@@ -102,7 +103,24 @@ namespace JellyBusters
             // guarantee the un-scrambled order is used as a fallback
             int st;
             if (best == null || !Solve(best, out st)) best = Assemble(cells, W, H, seq, C, p);
+            MarkHidden(best, p.hidden, rng);
             return best;
+        }
+
+        /// <summary>Marks jellies as hidden "?" jellies: never a starting front jelly, never part of a linked group.</summary>
+        static void MarkHidden(LevelData L, int count, System.Random rng)
+        {
+            int tries = 0;
+            while (count > 0 && tries++ < 200)
+            {
+                int c = rng.Next(L.columns.Length);
+                var col = L.columns[c];
+                if (col.Count < 3) continue;
+                int r = rng.Next(1, Mathf.Min(col.Count, 7));
+                if (col[r].hidden || col[r].group >= 0) continue;
+                col[r].hidden = true;
+                count--;
+            }
         }
 
         static LevelData Assemble(int[] cells, int W, int H, List<JellySpec> seq, int C, LevelParams p)

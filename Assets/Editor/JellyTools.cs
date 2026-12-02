@@ -78,6 +78,7 @@ public static class JellyTools
             p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
             p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
             p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
+            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
             var tex = pics[(n - 1) % pics.Length];
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var L = LevelGenerator.FromTexture(tex, p);
@@ -188,6 +189,34 @@ public static class JellyTools
         run(0.5f);
         check("win popup button loads the next level", g.LevelNumber == 2 && g.gstate == JellyGame.GState.Playing);
         Debug.Log("TAPTEST DONE fails=" + fails);
+    }
+
+    /// <summary>Hidden "?" jellies: present, never at the start front, revealed when they reach the front, level still winnable.</summary>
+    public static void BatchHiddenTest()
+    {
+        int level = int.Parse(System.Environment.GetEnvironmentVariable("JELLY_LEVEL") ?? "15");
+        PlayerPrefs.SetInt("level", level);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("HIDDENTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        int hidden0 = g.HiddenCount;
+        check("level " + level + " has hidden jellies (" + hidden0 + ")", hidden0 > 0);
+        const float dt = 1f / 30f;
+        Capture(g.Cam, "Logs/shots/hidden_start.png");
+        g.auto = true;
+        int minHidden = hidden0;
+        bool shotRevealed = false;
+        for (float t = 0; t < 1500f && g.gstate == JellyGame.GState.Playing; t += dt)
+        {
+            g.Tick(dt);
+            if (g.HiddenCount < minHidden) { minHidden = g.HiddenCount; if (!shotRevealed) { shotRevealed = true; Capture(g.Cam, "Logs/shots/hidden_revealed.png"); } }
+        }
+        check("hidden jellies get revealed before the end", minHidden < hidden0);
+        check("level still won with hidden jellies", g.gstate == JellyGame.GState.Won);
+        Debug.Log("HIDDENTEST DONE fails=" + fails + " " + g.DebugState());
     }
 
     static void Capture(Camera cam, string path)
