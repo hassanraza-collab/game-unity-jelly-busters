@@ -472,6 +472,46 @@ public static class JellyTools
         Debug.Log("BLOCKERTEST DONE fails=" + fails);
     }
 
+    /// <summary>Cone (locked queue): locks a column front until N picture cells are destroyed.</summary>
+    public static void BatchConeTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        PlayerPrefs.SetInt("level", 45);
+        const float dt = 1f / 20f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("CONETEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        check("level 45 has a cone", g.ConeCount >= 1);
+        int sum0 = g.ConeCounterSum;
+        Capture(g.Cam, "Logs/shots/cone_start.png");
+
+        int lockedCol = -1;
+        for (int c = 0; c < 5; c++) if (g.QueueLength(c) > 0 && g.HeadIsCone(c)) { lockedCol = c; break; }
+        if (lockedCol >= 0)
+        {
+            int belt0 = g.BeltCount;
+            g.TapWorld(g.QueueHomePos(lockedCol, 0));
+            runUntil(() => false, 0.3f);
+            check("tapping a locked column front does nothing", g.BeltCount == belt0 && g.HeadIsCone(lockedCol));
+        }
+        else check("a column starts locked", false);
+
+        g.auto = true;
+        bool counted = runUntil(() => g.ConeCounterSum < sum0, 600f);
+        check("destroyed cells count the cone down (" + sum0 + " -> " + g.ConeCounterSum + ")", counted);
+        Capture(g.Cam, "Logs/shots/cone_mid.png");
+        bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3500f);
+        check("level with a cone is won by the bot", won);
+        Debug.Log("CONETEST DONE fails=" + fails);
+    }
+
     static void Capture(Camera cam, string path)
     {
         var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);

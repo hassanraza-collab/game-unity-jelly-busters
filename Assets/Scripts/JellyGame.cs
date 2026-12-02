@@ -23,6 +23,7 @@ namespace JellyBusters
         public bool hidden;
         public int order = 1000000;   // position in the generated solution (solver tie-break)
         public int ice;               // > 0: this is an ice block with that many jellies left to melt
+        public int cone;              // > 0: this is a cone locking the column until that many picture cells are destroyed
         public float revealT = -10f;
     }
 
@@ -458,7 +459,7 @@ namespace JellyBusters
                 columns[c] = new List<Jelly>();
                 foreach (var spec in level.columns[c])
                 {
-                    var j = spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    var j = spec.cone > 0 ? NewCone(spec.cone) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
                     j.order = spec.order;
                     j.state = JState.Queue;
                     j.col = c;
@@ -480,6 +481,44 @@ namespace JellyBusters
             if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
             jellies.Add(j);
             return j;
+        }
+
+        Jelly NewCone(int counter)
+        {
+            var j = new Jelly { color = 0, ammo = 0, group = -1, cone = counter };
+            var sr = MakeSprite(jellyRoot, S(counter % 2 == 0 ? "Art/UI/Cone_Red" : "Art/UI/Cone_Green"), Vector3.zero, 1.0f, 20);
+            j.sr = sr;
+            j.t = sr.transform;
+            j.label = MakeLabel(j.t, counter.ToString(), 0.09f, Color.white, 21, new Vector3(0, -0.2f, 0));
+            jellies.Add(j);
+            return j;
+        }
+
+        /// <summary>Destroyed picture cells count down every cone; at 0 the cone disappears and the column opens.</summary>
+        void MeltCones(int n)
+        {
+            if (n <= 0) return;
+            for (int c = 0; c < columns.Length; c++)
+            {
+                bool changed = false;
+                for (int i = columns[c].Count - 1; i >= 0; i--)
+                {
+                    var j = columns[c][i];
+                    if (j.cone <= 0) continue;
+                    j.cone -= n;
+                    if (j.cone <= 0)
+                    {
+                        columns[c].RemoveAt(i);
+                        j.state = JState.Gone;
+                        jellies.Remove(j);
+                        Shrink(j.t, 0.3f);
+                        Play("Pop", 0.6f);
+                        changed = true;
+                    }
+                    else j.label.Set(j.cone.ToString());
+                }
+                if (changed) LayoutColumn(c, false);
+            }
         }
 
         Jelly NewIce(int counter)
@@ -729,6 +768,7 @@ namespace JellyBusters
         void OnJellyTapped(Jelly j)
         {
             if (j.ice > 0) { Toast("Frozen! It melts as jellies leave the queue"); return; }
+            if (j.cone > 0) { Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
             if (mode == Mode.Claw) { UseClaw(j); return; }
             if (j.state == JState.Queue && j.row != 0)
@@ -888,7 +928,7 @@ namespace JellyBusters
                     j.ammo--;
                     bool wallHit = grid.lastWall >= 0;
                     Shoot(j, tx, ty, 0f, wallHit);
-                    if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied);
+                    if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied); else MeltCones(1);
                     j.label.Set(j.ammo.ToString());
                     if (j.ammo <= 0)
                     {
@@ -1116,7 +1156,7 @@ namespace JellyBusters
 
         void UsePropeller(Jelly j)
         {
-            if (j.ice > 0) { Toast("Ice cannot be picked"); return; }
+            if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
             Reveal(j);
             var targets = new List<Vector2Int>();
             for (int y = 0; y < level.h; y++)
@@ -1134,6 +1174,7 @@ namespace JellyBusters
                 Shoot(j, t.x, t.y, 0.05f + i * 0.025f);
             }
             j.ammo -= n;
+            MeltCones(n);
             j.label.Set(j.ammo.ToString());
             stock[0]--;
             Play("ClawIn");
@@ -1143,7 +1184,7 @@ namespace JellyBusters
 
         void UseClaw(Jelly j)
         {
-            if (j.ice > 0) { Toast("Ice cannot be picked"); return; }
+            if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
             Reveal(j);
             var unit = UnitOf(j);
             if (TrySend(unit, true)) { stock[1]--; Play("ClawIn"); EndMode(); }
@@ -1158,7 +1199,7 @@ namespace JellyBusters
             for (int c = 0; c < columns.Length; c++)
             {
                 cols[c] = new List<int[]>();
-                foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order });
+                foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order, j.cone });
             }
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
@@ -1254,7 +1295,7 @@ namespace JellyBusters
         }
 
         // ---- deadlock: nothing can reach the remaining cells ----------------------------------------------------------
-        bool Available(Jelly m) { return (m.state == JState.Queue && m.row == 0 && m.ice <= 0) || m.state == JState.Holder; }
+        bool Available(Jelly m) { return (m.state == JState.Queue && m.row == 0 && m.ice <= 0 && m.cone <= 0) || m.state == JState.Holder; }
 
         bool UnitHits(List<Jelly> unit)
         {
@@ -1269,7 +1310,7 @@ namespace JellyBusters
             // 1. any jelly (or linked group) that can be tapped now and would hit something
             foreach (var j in jellies)
             {
-                if (j.ice > 0 || !Available(j)) continue;
+                if (j.ice > 0 || j.cone > 0 || !Available(j)) continue;
                 var u = UnitOf(j);
                 bool ok = true;
                 foreach (var m in u) if (!Available(m)) ok = false;
@@ -1282,7 +1323,7 @@ namespace JellyBusters
             if (stock[0] > 0)
                 foreach (var j in jellies)
                 {
-                    if (j.ice > 0 || j.ammo <= 0 || (j.state != JState.Queue && j.state != JState.Holder)) continue;
+                    if (j.ice > 0 || j.cone > 0 || j.ammo <= 0 || (j.state != JState.Queue && j.state != JState.Holder)) continue;
                     for (int y = 0; y < level.h; y++)
                         for (int x = 0; x < level.w; x++)
                             if (grid.c[y * level.w + x] == j.color && !grid.Covered(x, y)) return false;
@@ -1607,6 +1648,9 @@ namespace JellyBusters
         public Vector3 HintTargetPos(int i) { return hintTargets[i].t.position; }
         public int WallCount { get { return wallViews.Count; } }
         public int WallHpTotal { get { int n = 0; for (int k = 0; k < grid.walls.Length; k++) if (grid.wallHp[k] > 0) n += grid.wallHp[k]; return n; } }
+        public int ConeCount { get { int n = 0; foreach (var j in jellies) if (j.cone > 0) n++; return n; } }
+        public int ConeCounterSum { get { int n = 0; foreach (var j in jellies) if (j.cone > 0) n += j.cone; return n; } }
+        public bool HeadIsCone(int col) { return columns[col].Count > 0 && columns[col][0].cone > 0; }
         public int IceCount { get { int n = 0; foreach (var j in jellies) if (j.ice > 0) n++; return n; } }
         public int IceCounterSum { get { int n = 0; foreach (var j in jellies) if (j.ice > 0) n += j.ice; return n; } }
         public bool HeadIsIce(int col) { return columns[col].Count > 0 && columns[col][0].ice > 0; }

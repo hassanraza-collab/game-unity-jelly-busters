@@ -11,12 +11,14 @@ namespace JellyBusters
         public bool hidden;
         /// <summary>> 0 means this queue slot is an ice block that melts after this many jellies leave the queue.</summary>
         public int ice;
+        /// <summary>> 0 means this queue slot is a cone that locks the column until that many picture cells have been destroyed.</summary>
+        public int cone;
         /// <summary>Position in the generated solution sequence (used by the solver as a tie-break).</summary>
         public int order = 1000000;
 
         public JellySpec Clone()
         {
-            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, order = order };
+            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, cone = cone, order = order };
         }
     }
 

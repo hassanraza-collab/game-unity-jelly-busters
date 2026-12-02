@@ -15,6 +15,7 @@ namespace JellyBusters
         public int hidden = 0;
         public int walls = 0;
         public int ice = 0;
+        public int cones = 0;
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
         /// <summary>Length of the campaign. After it the game continues endlessly at the hardest settings.</summary>
@@ -34,6 +35,7 @@ namespace JellyBusters
             // design choice: the intro levels of the blockers seen in the Level 500 video are not known
             p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 60, 4);
             p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 70, 4);
+            p.cones = n < 40 ? 0 : Mathf.Min(1 + (n - 40) / 80, 3);   // design choice (intro level unknown)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -158,6 +160,7 @@ namespace JellyBusters
             int st;
             if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; }
             PlaceIce(best, p.ice, rng);
+            PlaceCones(best, p.cones, rng);
             MarkHidden(best, p.hidden, rng);
             return best;
         }
@@ -196,6 +199,25 @@ namespace JellyBusters
                 list.Add(new WallSpec { x = x, y = y, w = w, h = h, hp = hp });
             }
             return list;
+        }
+
+        /// <summary>Puts cones at the front of queue columns; a cone is only kept if the level stays solvable.</summary>
+        static void PlaceCones(LevelData L, int count, System.Random rng)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    int c = rng.Next(L.columns.Length);
+                    var col = L.columns[c];
+                    if (col.Count < 3 || (col.Count > 0 && col[0].cone > 0)) continue;
+                    int n = Mathf.Max(20, rng.Next(40, 140) - attempt * 30);
+                    col.Insert(0, new JellySpec { cone = n });
+                    int st;
+                    if (Solve(L, out st, 2500)) break;
+                    col.RemoveAt(0);
+                }
+            }
         }
 
         /// <summary>Inserts ice blocks into queue columns (never at the front); an ice block is only kept if the level stays solvable.</summary>
@@ -348,7 +370,7 @@ namespace JellyBusters
         }
 
         // ---- depth-first solver: verifies a level is winnable (also usable as a hint engine) ---------------------
-        class SJ { public int color, ammo, group, ice, order; }
+        class SJ { public int color, ammo, group, ice, cone, order; }
 
         class St
         {
@@ -362,7 +384,7 @@ namespace JellyBusters
                 for (int c = 0; c < cols.Length; c++)
                 {
                     n.cols[c] = new List<SJ>(cols[c].Count);
-                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, order = m.order });
+                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, cone = m.cone, order = m.order });
                 }
                 foreach (var m in holder) n.holder.Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, order = m.order });
                 return n;
@@ -398,7 +420,7 @@ namespace JellyBusters
             for (int c = 0; c < cols.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000 });
+                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0 });
             }
             foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2], order = m.Length > 4 ? m[4] : 1000000 });
             nodes = 0;
@@ -442,7 +464,7 @@ namespace JellyBusters
             for (int c = 0; c < L.columns.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, order = s.order });
+                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, cone = s.cone, order = s.order });
             }
             nodes = 0;
             bool ok = Dfs(st, 0, L.holderSlots);
@@ -482,7 +504,7 @@ namespace JellyBusters
             {
                 if (s.cols[c].Count == 0) continue;
                 var head = s.cols[c][0];
-                if (head.ice > 0) continue;            // frozen: cannot be tapped yet
+                if (head.ice > 0 || head.cone > 0) continue;   // frozen / locked: cannot be tapped yet
                 var colsOf = new List<int>();
                 if (head.group < 0) colsOf.Add(c);
                 else
@@ -552,6 +574,7 @@ namespace JellyBusters
             var members = new List<SJ>();
             foreach (int col in c.queueCols) members.Add(s.cols[col][0]);
             foreach (int i in c.holderIdx) members.Add(s.holder[i]);
+            int remainingBefore = s.g.remaining;
             if (members.Count == 1) members[0].ammo -= s.g.SimLap(members[0].color, members[0].ammo);
             else
             {
@@ -573,6 +596,11 @@ namespace JellyBusters
                 foreach (var m in s.holder) if (m.group == gr && m.ammo > 0) spent = false;
                 if (spent) s.holder.RemoveAll(m => m.group == gr);
             }
+            int destroyed = remainingBefore - s.g.remaining;
+            if (destroyed > 0)
+                foreach (var col in s.cols)
+                    for (int i = col.Count - 1; i >= 0; i--)
+                        if (col[i].cone > 0 && (col[i].cone -= destroyed) <= 0) col.RemoveAt(i);
             return s.holder.Count <= cap;
         }
     }

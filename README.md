@@ -67,10 +67,12 @@ the 5 chain colours and pair white/black are in the same file for later use). Je
   (1 ammo = 1 HP). The picture beneath is reachable once the wall is gone. Propeller ignores covered cells.
 - **Ice** (level 16+): a queue slot with a counter; it melts as jellies leave the queue (-1 per jelly) and a frozen head cannot be tapped.
 - **No Moves Left**: if no jelly (or booster) can reach any remaining cell, the level fails (the original has per-blocker deadlock checks).
-- Weight, Cone, Locked Jelly, Cupcake tray are NOT built: only their fail-screen art is known, not their rules.
+- **Cone / locked queue** (level 40+): a cone sits at the front of a queue column and locks it until N picture cells have been destroyed (counter on the cone).
+  INFERRED from the original's code (`DestroyCells` unlock condition, `LockedQueueCone`, `QueueLockCreator`) and its fail-screen art; the exact rule is not verified.
+- Weight, Locked Jelly, Cupcake tray, Crate are NOT built: their rules/visuals are unknown (see Catalogue/REFERENCE.md, 'Blocker research round 2').
 - The solver simulates linked pairs exactly as played (`BeltGeometry` + `BoardGrid.SimGroupLap`), and pairs are generated jointly,
   so generated levels stay winnable. Verified: levels 1-60 solvable; generation median ~0.4 s, worst ~0.8 s.
-- Test: `BatchBlockerTest`.
+- Tests: `BatchBlockerTest`, `BatchConeTest`.
 
 ## Not built yet
 Shop/coin sinks, Weight/Cone/Locked/Cupcake blockers, level map, pre-boosters, more sound/particle polish.
