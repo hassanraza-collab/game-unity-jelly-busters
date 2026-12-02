@@ -1,0 +1,507 @@
+fileFormatVersion: 2
+guid: 247fe1570b9640445ba9d2a5396ad28a
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 4401449830400526744
+    second: Pic_Reward_512_Booster_Claw_0
+  - first:
+      213: 3495919635513621582
+    second: Pic_Reward_512_Booster_Claw_1
+  - first:
+      213: 8699521901893395211
+    second: Pic_Reward_512_Booster_Claw_2
+  - first:
+      213: -3093040580017530902
+    second: Pic_Reward_512_Booster_Claw_3
+  - first:
+      213: -5323262883450355312
+    second: Pic_Reward_512_Booster_Claw_4
+  - first:
+      213: -1200271772708400536
+    second: Pic_Reward_512_Booster_Claw_5
+  - first:
+      213: -1080194571883383950
+    second: Pic_Reward_512_Booster_Claw_6
+  - first:
+      213: 4933465143140367440
+    second: Pic_Reward_512_Booster_Claw_7
+  - first:
+      213: 3682701622763026108
+    second: Pic_Reward_512_Booster_Claw_8
+  - first:
+      213: -1916015095240828035
+    second: Pic_Reward_512_Booster_Claw_9
+  - first:
+      213: -7684646471263291962
+    second: Pic_Reward_512_Booster_Claw_10
+  - first:
+      213: 1623663337345953606
+    second: Pic_Reward_512_Booster_Claw_11
+  - first:
+      213: 3724910382174055534
+    second: Pic_Reward_512_Booster_Claw_12
+  - first:
+      213: -8275215824245661676
+    second: Pic_Reward_512_Booster_Claw_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 1
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_0
+      rect:
+        serializedVersion: 2
+        x: 18
+        y: 8
+        width: 359
+        height: 404
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8990ab50d47151d30800000000000000
+      internalID: 4401449830400526744
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_1
+      rect:
+        serializedVersion: 2
+        x: 23
+        y: 214
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e4c3a16e260048030800000000000000
+      internalID: 3495919635513621582
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_2
+      rect:
+        serializedVersion: 2
+        x: 389
+        y: 209
+        width: 7
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b032616e319eab870800000000000000
+      internalID: 8699521901893395211
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_3
+      rect:
+        serializedVersion: 2
+        x: 18
+        y: 144
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ae7df28eaff4315d0800000000000000
+      internalID: -3093040580017530902
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_4
+      rect:
+        serializedVersion: 2
+        x: 394
+        y: 128
+        width: 7
+        height: 63
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0918be18c98ff16b0800000000000000
+      internalID: -5323262883450355312
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_5
+      rect:
+        serializedVersion: 2
+        x: 29
+        y: 109
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 86299c99e27c75fe0800000000000000
+      internalID: -1200271772708400536
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_6
+      rect:
+        serializedVersion: 2
+        x: 384
+        y: 109
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 273f59e82c06201f0800000000000000
+      internalID: -1080194571883383950
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_7
+      rect:
+        serializedVersion: 2
+        x: 379
+        y: 99
+        width: 7
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 05c37a8b860377440800000000000000
+      internalID: 4933465143140367440
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_8
+      rect:
+        serializedVersion: 2
+        x: 99
+        y: 19
+        width: 12
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cb67b863d959b1330800000000000000
+      internalID: 3682701622763026108
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_9
+      rect:
+        serializedVersion: 2
+        x: 241
+        y: 21
+        width: 10
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d7b52ef1c62f865e0800000000000000
+      internalID: -1916015095240828035
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_10
+      rect:
+        serializedVersion: 2
+        x: 314
+        y: 24
+        width: 12
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6c574e7dfb6aa5590800000000000000
+      internalID: -7684646471263291962
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_11
+      rect:
+        serializedVersion: 2
+        x: 122
+        y: 8
+        width: 9
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 64fa459e339688610800000000000000
+      internalID: 1623663337345953606
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_12
+      rect:
+        serializedVersion: 2
+        x: 299
+        y: 13
+        width: 8
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e6c26a5d14a81b330800000000000000
+      internalID: 3724910382174055534
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Pic_Reward_512_Booster_Claw_13
+      rect:
+        serializedVersion: 2
+        x: 274
+        y: 5
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 41065244d07882d80800000000000000
+      internalID: -8275215824245661676
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      Pic_Reward_512_Booster_Claw_0: 4401449830400526744
+      Pic_Reward_512_Booster_Claw_1: 3495919635513621582
+      Pic_Reward_512_Booster_Claw_10: -7684646471263291962
+      Pic_Reward_512_Booster_Claw_11: 1623663337345953606
+      Pic_Reward_512_Booster_Claw_12: 3724910382174055534
+      Pic_Reward_512_Booster_Claw_13: -8275215824245661676
+      Pic_Reward_512_Booster_Claw_2: 8699521901893395211
+      Pic_Reward_512_Booster_Claw_3: -3093040580017530902
+      Pic_Reward_512_Booster_Claw_4: -5323262883450355312
+      Pic_Reward_512_Booster_Claw_5: -1200271772708400536
+      Pic_Reward_512_Booster_Claw_6: -1080194571883383950
+      Pic_Reward_512_Booster_Claw_7: 4933465143140367440
+      Pic_Reward_512_Booster_Claw_8: 3682701622763026108
+      Pic_Reward_512_Booster_Claw_9: -1916015095240828035
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

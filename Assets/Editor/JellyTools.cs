@@ -1,0 +1,216 @@
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using JellyBusters;
+
+public class ArtImporter : AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.Contains("/Resources/Art/") && !assetPath.Contains("/Resources/Pictures/")) return;
+        var ti = (TextureImporter)assetImporter;
+        ti.textureType = TextureImporterType.Sprite;
+        ti.spriteImportMode = SpriteImportMode.Single;
+        ti.spritePixelsPerUnit = 100;
+        ti.mipmapEnabled = false;
+        ti.alphaIsTransparency = true;
+        ti.npotScale = TextureImporterNPOTScale.None;
+        if (assetPath.Contains("/Pictures/"))
+        {
+            ti.isReadable = true;
+            ti.textureCompression = TextureImporterCompression.Uncompressed;
+        }
+    }
+}
+
+public static class JellyTools
+{
+    [MenuItem("Jelly/Bake Jelly Sprites")]
+    public static void Bake()
+    {
+        string dir = "Assets/Resources/Art/Jellies";
+        byte[] bytes = File.ReadAllBytes(dir + "/Shooter_Red.png");
+        for (int i = 0; i < Palette.Count; i++)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            tex.LoadImage(bytes);
+            Color32[] px = tex.GetPixels32();
+            float th, ts, tv;
+            Color.RGBToHSV(Palette.Colors[i], out th, out ts, out tv);
+            for (int k = 0; k < px.Length; k++)
+            {
+                float h, s, v;
+                Color.RGBToHSV(px[k], out h, out s, out v);
+                float ns = Mathf.Clamp01(s * ts);
+                float nv = Mathf.Clamp01(v * (tv / 0.93f));
+                Color c = Color.HSVToRGB(th, ns, nv);
+                px[k] = new Color32((byte)(c.r * 255f), (byte)(c.g * 255f), (byte)(c.b * 255f), px[k].a);
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            File.WriteAllBytes(dir + "/Jelly_" + i + ".png", tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+        AssetDatabase.Refresh();
+        Debug.Log("Baked " + Palette.Count + " jelly sprites");
+    }
+
+    /// <summary>Batch entry point: reimport art with sprite settings, then bake jelly sprites.</summary>
+    public static void BatchSetup()
+    {
+        ReimportArt();
+        Bake();
+        ReimportArt();
+        Debug.Log("BatchSetup done");
+    }
+
+    /// <summary>Batch entry point: generate levels 1..N from the pictures and check the greedy bot can solve them.</summary>
+    public static void BatchVerifyLevels()
+    {
+        var pics = Resources.LoadAll<Texture2D>("Pictures");
+        System.Array.Sort(pics, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+        int fails = 0;
+        for (int n = 1; n <= 40; n++)
+        {
+            var p = new LevelParams { id = n, seed = n * 7919 + 13 };
+            p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
+            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(9, 6 + (n - 24) / 8);
+            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
+            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
+            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
+            var tex = pics[(n - 1) % pics.Length];
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var L = LevelGenerator.FromTexture(tex, p);
+            int steps;
+            bool ok = LevelGenerator.Solve(L, out steps);
+            int jel = 0;
+            foreach (var c in L.columns) jel += c.Count;
+            if (!ok) fails++;
+            Debug.Log(string.Format("LEVEL {0}: {1}x{2} pic={3} jellies={4} cols={5} solvable={6} steps={7} {8}ms",
+                n, L.w, L.h, tex.name, jel, L.columns.Length, ok, steps, sw.ElapsedMilliseconds));
+        }
+        Debug.Log("VERIFY DONE fails=" + fails);
+    }
+
+    /// <summary>
+    /// Batch playtest: runs the game headless with the auto-player. Env vars:
+    /// JELLY_LEVEL (default 1), JELLY_SECONDS (default 300), JELLY_SHOTS (comma separated seconds), JELLY_OUT (folder).
+    /// </summary>
+    public static void BatchPlaytest()
+    {
+        int level = int.Parse(System.Environment.GetEnvironmentVariable("JELLY_LEVEL") ?? "1");
+        float seconds = float.Parse(System.Environment.GetEnvironmentVariable("JELLY_SECONDS") ?? "300");
+        string shotsEnv = System.Environment.GetEnvironmentVariable("JELLY_SHOTS") ?? "2,30";
+        string outDir = System.Environment.GetEnvironmentVariable("JELLY_OUT") ?? "Logs";
+        Directory.CreateDirectory(outDir);
+        var shots = new System.Collections.Generic.List<float>();
+        foreach (var s in shotsEnv.Split(',')) if (s.Length > 0) shots.Add(float.Parse(s));
+
+        PlayerPrefs.SetInt("level", level);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        g.auto = true;
+
+        const float dt = 1f / 30f;
+        float t = 0f, endAt = -1f;
+        int nextShot = 0;
+        float nextLog = 0f;
+        while (t < seconds)
+        {
+            g.Tick(dt);
+            t += dt;
+            while (nextShot < shots.Count && t >= shots[nextShot])
+            {
+                Capture(g.Cam, string.Format("{0}/shot_L{1}_{2:000}s.png", outDir, level, Mathf.RoundToInt(shots[nextShot])));
+                nextShot++;
+            }
+            if (t >= nextLog) { Debug.Log(string.Format("PLAYTEST t={0:0} {1}", t, g.DebugState())); nextLog += 10f; }
+            if (g.gstate != JellyGame.GState.Playing && endAt < 0f) endAt = t + 2f;
+            if (endAt >= 0f && t >= endAt) break;
+        }
+        Capture(g.Cam, string.Format("{0}/shot_L{1}_end.png", outDir, level));
+        Debug.Log(string.Format("PLAYTEST RESULT level={0} t={1:0}s {2}", level, t, g.DebugState()));
+    }
+
+    /// <summary>Batch test of the player-facing tap paths: queue tap, propeller, claw, +1 slot, win popup -> next level.</summary>
+    public static void BatchTapTest()
+    {
+        PlayerPrefs.SetInt("level", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("TAPTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        int cells0 = g.CellsLeft;
+        // 1. tap the front jelly of column 0 -> goes onto the belt
+        g.TapWorld(g.JellyHome(0, 0));
+        run(0.2f);
+        check("tap queue head puts a jelly on the belt", g.BeltCount == 1);
+        // 2. tapping a non-front jelly is refused
+        int before = g.BeltCount;
+        g.TapWorld(g.JellyHome(1, 1));
+        run(0.1f);
+        check("non-front jelly is refused", g.BeltCount == before);
+        run(20f);
+        check("belt jelly fired cells", g.CellsLeft < cells0);
+
+        // 3. propeller: booster button, then a front jelly
+        int propBefore = g.StockOf(0);
+        int cellsBeforeProp = g.CellsLeft;
+        g.TapWorld(JellyGame.BoosterPos(0));
+        g.TapWorld(g.JellyHome(1, 0));
+        run(3f);
+        check("propeller removes cells and uses stock", g.CellsLeft < cellsBeforeProp && g.StockOf(0) == propBefore - 1);
+
+        // 4. claw: booster button, then a deeper jelly
+        int clawBefore = g.StockOf(1);
+        g.TapWorld(JellyGame.BoosterPos(1));
+        g.TapWorld(g.JellyHome(0, Mathf.Min(2, g.ColumnCount(0) - 1)));
+        run(0.3f);
+        check("claw sends a deep jelly and uses stock", g.StockOf(1) == clawBefore - 1 && g.BeltCount >= 1);
+
+        // 5. +1 holder slot
+        g.TapWorld(JellyGame.BoosterPos(3));
+        check("+1 booster adds a holder slot", g.HolderCap == 6);
+
+        // 6. let the bot finish, then tap the win popup button
+        g.auto = true;
+        run(300f);
+        check("level is won", g.gstate == JellyGame.GState.Won);
+        run(2f);
+        g.TapWorld(JellyGame.PopupButtonPos);
+        run(0.5f);
+        check("win popup button loads the next level", g.LevelNumber == 2 && g.gstate == JellyGame.GState.Playing);
+        Debug.Log("TAPTEST DONE fails=" + fails);
+    }
+
+    static void Capture(Camera cam, string path)
+    {
+        var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(540, 960, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, 540, 960), 0, 0);
+        tex.Apply();
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        cam.targetTexture = null;
+        RenderTexture.active = null;
+        Object.DestroyImmediate(rt);
+        Object.DestroyImmediate(tex);
+    }
+
+    [MenuItem("Jelly/Reimport Art")]
+    public static void ReimportArt()
+    {
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources" }))
+            AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+        Debug.Log("Reimported art");
+    }
+}
