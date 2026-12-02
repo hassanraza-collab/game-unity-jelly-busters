@@ -578,6 +578,35 @@ public static class JellyTools
         Debug.Log("PRETEST DONE fails=" + fails);
     }
 
+    /// <summary>Bubble Streak (level 27+) and Level Chest (every 5 wins).</summary>
+    public static void BatchMetaTest()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 27);
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("METATEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        int c0 = g.CoinsNow;
+        string r1 = g.DebugWinForTest(10);                       // below level 27: no streak
+        check("below level 27 a win gives 30 coins and no streak (" + r1 + ")", r1.StartsWith("30|0|") && g.Streak == 0 && g.ChestProgress == 1);
+        string r2 = g.DebugWinForTest(27);
+        check("level 27 starts the streak: 30 + 10 bonus (" + r2 + ")", r2.StartsWith("40|1|") && g.Streak == 1);
+        string r3 = g.DebugWinForTest(28);
+        check("second consecutive win: bonus 20 (" + r3 + ")", r3.StartsWith("50|2|") && g.Streak == 2);
+        string r4 = g.DebugWinForTest(29);                       // 4th win overall
+        string r5 = g.DebugWinForTest(30);                       // 5th win overall: chest opens
+        check("the 5th win opens the chest: +100 coins (" + r5 + ")", r5.EndsWith("|True") && int.Parse(r5.Split('|')[0]) == 30 + 40 + 100 && g.ChestProgress == 0);
+        check("chest also gives a booster of each (stock 4 each)", g.StockOf(0) == 4 && g.StockOf(1) == 4 && g.StockOf(2) == 4);
+        check("coins accumulated", g.CoinsNow > c0 + 300);
+        g.DebugLoseLifeForTest();
+        check("losing a life resets the streak", g.Streak == 0);
+        string r6 = g.DebugWinForTest(31);
+        check("a new streak starts again at 1 (" + r6 + ")", r6.StartsWith("40|1|"));
+        Debug.Log("METATEST DONE fails=" + fails);
+    }
+
     static void Capture(Camera cam, string path)
     {
         var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);

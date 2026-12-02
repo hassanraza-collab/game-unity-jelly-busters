@@ -44,6 +44,14 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## Meta: Bubble Streak and Level Chest (design choices on the original's skeleton)
+- **Bubble Streak** (from level 27, which the original's level card confirms): consecutive wins build a streak worth +10 coins per step (capped at 5 steps);
+  losing a life (failed or quit level) resets it. The original's code has `GenericBubbleStreakConfig.UnlockLevel`, a streak counter and a streak
+  panel on the fail screen; the reward values are remote data we do not have.
+- **Level Chest**: every 5 wins opens a chest: +100 coins and one of each booster. The original has `ILevelChestService.GetCurrentProgressRatio()` and per-level
+  `LevelChestReward { level, gifts }`; the real ratio and gifts are unknown.
+- The win popup shows the streak, chest progress and the total to claim; the lobby shows streak and chest progress. Test: `BatchMetaTest`.
+
 ## Pre-boosters (unlock at levels 17 / 20 / 23 - from the original's level card)
 Level card ("Select pre-boosters") appears before levels >= 17 (lobby Play, level-card Restart, and after claiming a win):
 - **Firework** (L17): an item placed in the holder; tap it to blast the 6x6 area with the most remaining cells (walls protect what is under them).

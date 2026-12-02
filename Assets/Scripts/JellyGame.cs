@@ -125,7 +125,7 @@ namespace JellyBusters
         readonly List<GameObject> hintRings = new List<GameObject>();
         float hintUntil;
 
-        Label coinLabel, levelLabel, hintLabel;
+        Label coinLabel, levelLabel, hintLabel, lobbyMetaLabel;
         List<Btn> hudButtons = new List<Btn>();
         List<Btn> popupButtons = new List<Btn>();
         Btn propBtn, clawBtn, mergerBtn, slotBtn;
@@ -1370,7 +1370,7 @@ namespace JellyBusters
 
         void ShowDeadlock()
         {
-            Action lose = () => { Lives.Lose(); ShowLevelCard(); };
+            Action lose = () => { LoseLife(); ShowLevelCard(); };
             OpenPopup("No Moves Left!", "No jelly can reach the remaining cells.", lose,
                 new PopBtn { text = "Continue", act = lose });
         }
@@ -1506,6 +1506,57 @@ namespace JellyBusters
             Vanish(fw);
         }
 
+        // ---- meta: Bubble Streak (from level 27) and Level Chest (design choices built on the original's skeleton) ----------
+        public const int StreakUnlock = 27;      // [V] level card says "Bubble Streak unlocks at level 27"
+        public const int ChestEvery = 5;         // [I] the original has GetCurrentProgressRatio(); the ratio is unknown
+
+        public int Streak { get { return PlayerPrefs.GetInt("streak", 0); } }
+        public int ChestProgress { get { return PlayerPrefs.GetInt("chest", 0); } }
+
+        class WinReward { public int coins, streakBonus, streak; public bool chest; }
+
+        /// <summary>Updates streak / chest state for a won level and returns what to show.</summary>
+        WinReward ApplyWinMeta(int level)
+        {
+            var r = new WinReward { coins = 30 };
+            if (level >= StreakUnlock)
+            {
+                int st = Streak + 1;
+                PlayerPrefs.SetInt("streak", st);
+                r.streak = st;
+                r.streakBonus = Mathf.Min(st, 5) * 10;
+                r.coins += r.streakBonus;
+                Play("StreakBurst", 0.6f);
+            }
+            int ch = ChestProgress + 1;
+            if (ch >= ChestEvery)
+            {
+                ch = 0;
+                r.chest = true;
+                r.coins += 100;
+                for (int i = 0; i < 4; i++) if (i != 2 || true) stock[i] += 1;   // one of every booster
+                Play("Chest", 0.7f);
+            }
+            PlayerPrefs.SetInt("chest", ch);
+            return r;
+        }
+
+        /// <summary>Losing a life (failed or quit level) also breaks the win streak.</summary>
+        void LoseLife()
+        {
+            Lives.Lose();
+            if (Streak > 0) { PlayerPrefs.SetInt("streak", 0); Play("StreakReset", 0.6f); }
+        }
+
+        string WinSummary(WinReward r)
+        {
+            string t = "Level " + levelNum + " cleared!";
+            if (r.streak > 0) t += "   Streak x" + r.streak + " (+" + r.streakBonus + ")";
+            if (r.chest) t += "   CHEST OPENED! +100 and a booster of each";
+            else t += "   Chest " + ChestProgress + "/" + ChestEvery;
+            return t;
+        }
+
         void Win()
         {
             gstate = GState.Won;
@@ -1515,13 +1566,14 @@ namespace JellyBusters
 
         void ShowWin()
         {
-            OpenPopup(Praise[UnityEngine.Random.Range(0, Praise.Length)], "Level " + levelNum + " cleared!", null,
+            var r = ApplyWinMeta(levelNum);
+            OpenPopup(Praise[UnityEngine.Random.Range(0, Praise.Length)], WinSummary(r), null,
                 new PopBtn
                 {
-                    text = "Claim 30",
+                    text = "Claim " + r.coins,
                     act = () =>
                     {
-                        coins += 30;
+                        coins += r.coins;
                         PlayerPrefs.SetInt("coins", coins);
                         Play("Coin");
                         if (levelNum >= PreUnlock[0] && levelNum % 3 == 0) SetPreStock(levelNum / 3 % 3, PreStock(levelNum / 3 % 3) + 1);
@@ -1564,7 +1616,7 @@ namespace JellyBusters
 
         void ShowAreYouSure()
         {
-            OpenPopup("Are You Sure?", "You will lose a life!", () => { Lives.Lose(); ShowLevelCard(); },
+            OpenPopup("Are You Sure?", "You will lose a life!", () => { LoseLife(); ShowLevelCard(); },
                 new PopBtn { text = "Play On  " + PlayOnCost, act = PlayOn });
         }
 
@@ -1611,7 +1663,7 @@ namespace JellyBusters
             if (gstate != GState.Playing) return;
             OpenPopup("Paused", "Leaving the level costs a life", ClearPopup,
                 new PopBtn { text = "Resume", act = ClearPopup },
-                new PopBtn { text = "Quit", act = () => { Lives.Lose(); ShowLobby(); }, sprite = S("Art/UI/Lobby_PlayButton_Red") });
+                new PopBtn { text = "Quit", act = () => { LoseLife(); ShowLobby(); }, sprite = S("Art/UI/Lobby_PlayButton_Red") });
         }
 
         void ShowNoLives()
@@ -1706,6 +1758,7 @@ namespace JellyBusters
             // level + play
             lobbyLevelLabel = MakeLabel(lobbyRoot, "Level 1", 0.09f, Color.white, 10, new Vector3(0, 0.1f, 0));
             lobbyLivesLabel = MakeLabel(lobbyRoot, "", 0.045f, Color.white, 10, new Vector3(0, -0.75f, 0));
+            lobbyMetaLabel = MakeLabel(lobbyRoot, "", 0.04f, new Color(1f, 0.95f, 0.6f), 10, new Vector3(0, -0.35f, 0));
             var play = MakeSprite(lobbyRoot, S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, -2.5f, 0), 1.5f, 30);
             MakeLabel(lobbyRoot, "PLAY", 0.11f, Color.white, 31, new Vector3(0, -2.55f, 0));
             lobbyButtons.Add(new Btn { sr = play, act = OnPlayPressed, go = play.gameObject });
@@ -1772,6 +1825,7 @@ namespace JellyBusters
             int sec = Lives.SecondsToNext;
             lobbyTimerLabel.Set(lives >= Lives.Max ? "FULL" : Lives.Format(sec));
             lobbyLivesLabel.Set(lives > 0 ? "" : "No lives left!");
+            lobbyMetaLabel.Set((levelNum >= StreakUnlock ? "Streak " + Streak + "   |   " : "") + "Chest " + ChestProgress + "/" + ChestEvery);
             int[] stockIdx = { 0, 1, 2, 3 };
             for (int i = 0; i < lobbyBoosterLabels.Count; i++) lobbyBoosterLabels[i].Set("x" + stock[stockIdx[i]]);
         }
@@ -1828,6 +1882,9 @@ namespace JellyBusters
         public int JokerCount { get { int n = 0; foreach (var j in jellies) if (j.color == BoardGrid.JOKER && j.state != JState.Gone) n++; return n; } }
         public Vector3 HolderItemPos(bool firework) { foreach (var j in jellies) if (j.state == JState.Holder && (j.firework == firework) && (firework || j.color == BoardGrid.JOKER)) return j.home; return Vector3.zero; }
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
+        public int CoinsNow { get { return coins; } }
+        public string DebugWinForTest(int level) { var r = ApplyWinMeta(level); coins += r.coins; return r.coins + "|" + r.streak + "|" + r.chest; }
+        public void DebugLoseLifeForTest() { LoseLife(); }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
