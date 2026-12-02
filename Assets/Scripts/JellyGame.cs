@@ -184,8 +184,7 @@ namespace JellyBusters
             var mc = Clip("InLevelMusic");
             if (mc != null && Application.isPlaying) { music.clip = mc; music.loop = true; music.volume = 0.25f; music.mute = !soundOn; music.Play(); }
 
-            pictures = Resources.LoadAll<Texture2D>("Pictures");
-            Array.Sort(pictures, (a, b) => string.Compare(a.name, b.name, StringComparison.Ordinal));
+            pictures = PictureLibrary.Load();
 
             BuildPath();
             BuildStaticScene();
@@ -375,7 +374,7 @@ namespace JellyBusters
             ClearLevel();
 
             var p = ParamsFor(levelNum);
-            Texture2D tex = pictures.Length > 0 ? pictures[(levelNum - 1) % pictures.Length] : null;
+            Texture2D tex = PictureLibrary.For(levelNum);
             level = LevelGenerator.FromTexture(tex, p);
             grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
 
@@ -1310,7 +1309,7 @@ namespace JellyBusters
         {
             gstate = GState.Won;
             Play("Win");
-            Schedule(0.7f, ShowWin);
+            Schedule(0.7f, (levelNum == LevelParams.MaxLevel && PlayerPrefs.GetInt("allclear", 0) == 0) ? (Action)ShowAllClear : ShowWin);
         }
 
         void ShowWin()
@@ -1323,6 +1322,23 @@ namespace JellyBusters
                     {
                         coins += 30;
                         PlayerPrefs.SetInt("coins", coins);
+                        Play("Coin");
+                        LoadLevel(levelNum + 1);
+                    }
+                });
+        }
+
+        void ShowAllClear()
+        {
+            OpenPopup("ALL CLEAR!", "You finished all " + LevelParams.MaxLevel + " levels!\nThe game now continues endlessly.", null,
+                new PopBtn
+                {
+                    text = "Claim 500",
+                    act = () =>
+                    {
+                        coins += 500;
+                        PlayerPrefs.SetInt("coins", coins);
+                        PlayerPrefs.SetInt("allclear", 1);
                         Play("Coin");
                         LoadLevel(levelNum + 1);
                     }
@@ -1547,7 +1563,7 @@ namespace JellyBusters
         void RefreshLobby()
         {
             lobbyCoinLabel.Set(coins.ToString());
-            lobbyLevelLabel.Set("Level " + levelNum);
+            lobbyLevelLabel.Set(levelNum > LevelParams.MaxLevel ? "Level " + levelNum + "  (endless)" : "Level " + levelNum + " / " + LevelParams.MaxLevel);
             int lives = Lives.Count;
             for (int i = 0; i < lobbyHearts.Count; i++)
                 lobbyHearts[i].sprite = S(i < lives ? "Art/UI/Heart_Icon" : "Art/UI/Heart_Icon_Off");
@@ -1598,6 +1614,7 @@ namespace JellyBusters
         public int QueueLength(int col) { return columns[col].Count; }
         public bool IceAt(int col, int row) { return columns[col].Count > row && columns[col][row].ice > 0; }
         public void DebugRemoveAllJellies() { for (int i = jellies.Count - 1; i >= 0; i--) Kill(jellies[i].t.gameObject); jellies.Clear(); for (int c = 0; c < columns.Length; c++) columns[c].Clear(); for (int i = 0; i < holder.Length; i++) holder[i] = null; belt.Clear(); }
+        public int PictureCount { get { return pictures != null ? pictures.Length : 0; } }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }

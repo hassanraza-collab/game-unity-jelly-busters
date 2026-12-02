@@ -17,21 +17,55 @@ namespace JellyBusters
         public int ice = 0;
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
+        /// <summary>Length of the campaign. After it the game continues endlessly at the hardest settings.</summary>
+        public const int MaxLevel = 500;
+
         public static LevelParams For(int n)
         {
             var p = new LevelParams { id = n, seed = n * 7919 + 13 };
+            int k = n;
+            n = Mathf.Min(n, MaxLevel);   // difficulty stops growing at the end of the campaign
             p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
-            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(9, 6 + (n - 24) / 8);
-            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
-            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
-            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
-            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
+            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(10, 6 + (n - 24) / 20);
+            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : n <= 120 ? 4 : 5;
+            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 25, 6);
+            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n / 2, 40);
+            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 30, 8);
             // design choice: the intro levels of the blockers seen in the Level 500 video are not known
-            p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 8, 3);
-            p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 10, 3);
+            p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 60, 4);
+            p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 70, 4);
+            p.seed = k * 7919 + 13;
+            p.id = k;
             return p;
         }
         public int seed = 1;
+    }
+
+    /// <summary>The ordered list of source pictures: name-sorted, then shuffled (fixed seed) after the first five so similar icons are not adjacent.</summary>
+    public static class PictureLibrary
+    {
+        static Texture2D[] cache;
+
+        public static Texture2D[] Load()
+        {
+            if (cache != null && cache.Length > 0 && cache[0] != null) return cache;
+            var pics = Resources.LoadAll<Texture2D>("Pictures");
+            System.Array.Sort(pics, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+            var rnd = new System.Random(2026);
+            for (int i = pics.Length - 1; i > 5; i--)
+            {
+                int j = rnd.Next(5, i + 1);
+                var t = pics[i]; pics[i] = pics[j]; pics[j] = t;
+            }
+            cache = pics;
+            return cache;
+        }
+
+        public static Texture2D For(int level)
+        {
+            var p = Load();
+            return p.Length == 0 ? null : p[(level - 1) % p.Length];
+        }
     }
 
     /// <summary>Turns a picture into a solvable level: quantised pixel grid + ordered jelly queue.</summary>

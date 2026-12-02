@@ -44,6 +44,13 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## Levels: 500 + endless
+- Campaign = 500 levels (`LevelParams.MaxLevel`). Finishing level 500 pays an ALL CLEAR bonus (500 coins, once), then the game continues
+  endlessly (Level 501, 502, ...) at the hardest settings; there is no reset.
+- Levels are generated from 207 source pictures (`Assets/Resources/Pictures`, shuffled with a fixed seed, so each picture is reused ~2.4x
+  at different sizes / colour counts / queues). Verified: levels 1-505 all solvable (`BatchVerifyLevels`); generation median ~0.44 s, worst ~1.0 s.
+- Difficulty ramps slowly over the 500 levels (more colours, columns 2->3->4->5, more pairs, hidden jellies, brick walls, ice).
+
 ## Hint, polish
 - **Hint button** (top bar): the DFS solver picks the next move and the jelly (or linked pair) glows for 8 s. Free in this prototype
   (the original Zen Match charged 50 coins for hints; Jelly Busters' hint behaviour is not documented).

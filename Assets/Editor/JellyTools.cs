@@ -67,10 +67,10 @@ public static class JellyTools
     /// <summary>Batch entry point: generate levels 1..N from the pictures and check the greedy bot can solve them.</summary>
     public static void BatchVerifyLevels()
     {
-        var pics = Resources.LoadAll<Texture2D>("Pictures");
-        System.Array.Sort(pics, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
+        var pics = PictureLibrary.Load();
+        Debug.Log("PICTURES " + pics.Length);
         int fails = 0;
-        for (int n = 1; n <= 60; n++)
+        for (int n = 1; n <= LevelParams.MaxLevel + 5; n++)
         {
             var p = LevelParams.For(n);
             var tex = pics[(n - 1) % pics.Length];
