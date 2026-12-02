@@ -26,10 +26,10 @@ Shader "Hidden/JellyBake"
                 float3 L = normalize(float3(-0.38, 0.6, -0.7));
                 float3 V = float3(0,0,-1);
                 float d = saturate(dot(n, L));
-                float3 c = _Color.rgb * (0.30 + 0.85 * d);
+                float3 c = _Color.rgb * (0.22 + 0.95 * d);
                 float3 H = normalize(L + V);
                 float s = pow(saturate(dot(n, H)), _Gloss) * _Spec;
-                float rim = pow(1.0 - saturate(dot(n, V)), 2.5) * 0.30;
+                float rim = pow(1.0 - saturate(dot(n, V)), 2.5) * 0.08;
                 c += s.xxx + _Color.rgb * rim;
                 c = lerp(c, _Color.rgb, _Flat);
                 return fixed4(c, 1);

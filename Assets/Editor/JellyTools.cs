@@ -753,6 +753,7 @@ public static class JellyTools
     }
 
     // ---- 3D bake: render the original meshes (copied from the dump) into sprites -----------------------------------------
+    static float[] bakeBlend;   // optional blendshape weights for the next RenderMesh calls
     static Texture2D RenderMesh(Mesh mesh, Color[] subColors, Quaternion rot, int size, float spec = 0.8f, float gloss = 40f, float pad = 1.08f, float[] flat = null, Vector3? meshScale = null)
     {
         var sh = Shader.Find("Hidden/JellyBake");
@@ -761,8 +762,16 @@ public static class JellyTools
         cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0, 0, 0, 0);
         cam.nearClipPlane = 0.01f; cam.farClipPlane = 50f;
         var go = new GameObject("bakemesh");
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
+        Renderer mr;
+        if (bakeBlend != null && mesh.blendShapeCount > 0)
+        {
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.sharedMesh = mesh;
+            for (int bi = 0; bi < bakeBlend.Length && bi < mesh.blendShapeCount; bi++) smr.SetBlendShapeWeight(bi, bakeBlend[bi]);
+            smr.updateWhenOffscreen = true;
+            mr = smr;
+        }
+        else { go.AddComponent<MeshFilter>().sharedMesh = mesh; mr = go.AddComponent<MeshRenderer>(); }
         var mats = new Material[mesh.subMeshCount];
         for (int i = 0; i < mats.Length; i++)
         {
@@ -821,7 +830,7 @@ public static class JellyTools
         AssetDatabase.Refresh();
         var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Resources/Meshes/ShooterDemon.asset");
         if (m == null) { Debug.LogError("BAKE3D mesh missing"); return; }
-        var rot = Quaternion.Euler(-52f, 0f, 0f);
+        var rot = Quaternion.Euler(-38f, 0f, 0f);
         for (int i = 0; i < Palette.Count; i++)
         {
             Color c = Palette.Colors[i];
@@ -1033,4 +1042,26 @@ public static class JellyTools
         capW = 540; capH = 960;
         Debug.Log("LAYOUT DONE belt=" + g.BeltCount);
     }
+
+    public static void BatchProbeTop()
+    {
+        AssetDatabase.Refresh();
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Resources/Meshes/ShooterDemon.asset");
+        Debug.Log("PROBETOP shapes=" + m.blendShapeCount);
+        float[][] ws = { new float[] { 0, 50, 0 }, new float[] { 0, 50, 0 }, new float[] { 0, 50, 0 }, new float[] { 0, 50, 0 } };
+        float[] tilts = { -44f, -34f };
+        var sheet = new Texture2D(256 * 4, 512, TextureFormat.RGBA32, false);
+        for (int ti = 0; ti < 2; ti++)
+            for (int i = 0; i < ws.Length; i++)
+            {
+                bakeBlend = ws[i];
+                var t = RenderMesh(m, new[] { new Color(0.75f, 0.6f, 0.05f), new Color(1f, 0.82f, 0.1f), Color.black }, Quaternion.Euler(tilts[ti] + i * -2f, i < 2 ? 0f : 180f, 0), 256, 0.5f, 22f, 1.1f);
+                sheet.SetPixels(i * 256, (1 - ti) * 256, 256, 256, t.GetPixels());
+            }
+        bakeBlend = null;
+        Directory.CreateDirectory("Logs/bake");
+        File.WriteAllBytes("Logs/bake/probe_top.png", sheet.EncodeToPNG());
+        Debug.Log("PROBETOP DONE");
+    }
+
 }

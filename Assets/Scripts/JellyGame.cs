@@ -37,9 +37,18 @@ namespace JellyBusters
     public class Label
     {
         public TextMesh main, shadow;
-        public void Set(string s) { main.text = s; shadow.text = s; }
-        public void SetColor(Color c) { main.color = c; var s = shadow.color; s.a = c.a; shadow.color = s; }
-        public void SetOrder(int o) { shadow.GetComponent<MeshRenderer>().sortingOrder = o; main.GetComponent<MeshRenderer>().sortingOrder = o + 1; }
+        public TextMesh[] ring;      // optional outline copies
+        public void Set(string s) { main.text = s; shadow.text = s; if (ring != null) foreach (var r in ring) r.text = s; }
+        public void SetColor(Color c)
+        {
+            main.color = c; var s = shadow.color; s.a = c.a; shadow.color = s;
+            if (ring != null) foreach (var r in ring) { var rc = r.color; rc.a = c.a; r.color = rc; }
+        }
+        public void SetOrder(int o)
+        {
+            shadow.GetComponent<MeshRenderer>().sortingOrder = o; main.GetComponent<MeshRenderer>().sortingOrder = o + 1;
+            if (ring != null) foreach (var r in ring) r.GetComponent<MeshRenderer>().sortingOrder = o;
+        }
     }
 
     public class Btn
@@ -380,6 +389,26 @@ namespace JellyBusters
             sr.sortingOrder = order;
             sr.color = col ?? Color.white;
             return sr;
+        }
+
+        // number like the real game: white, bold, thick dark outline all round
+        Label MakeOutlinedLabel(Transform parent, string text, float size, int order, Vector3 pos)
+        {
+            var root = new GameObject("label");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = pos;
+            var l = new Label();
+            float o = size * 0.42f;
+            var ring = new List<TextMesh>();
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f;
+                ring.Add(MakeText(root.transform, text, size, new Color(0.04f, 0.03f, 0.05f, 1f), order, new Vector3(Mathf.Cos(a) * o, Mathf.Sin(a) * o, 0.01f)));
+            }
+            l.ring = ring.ToArray();
+            l.shadow = ring[6];
+            l.main = MakeText(root.transform, text, size, Color.white, order + 1, Vector3.zero);
+            return l;
         }
 
         Label MakeLabel(Transform parent, string text, float size, Color col, int order, Vector3 pos)
@@ -725,7 +754,7 @@ namespace JellyBusters
         }
 
         // the baked sprite was rendered from the same mesh at this tilt and fit (see JellyTools.BatchBake3D)
-        static readonly Quaternion MeshTilt = Quaternion.Euler(-52f, 0f, 0f);
+        static readonly Quaternion MeshTilt = Quaternion.Euler(-38f, 0f, 0f);   // matches the real jellies (horns up, chin down)
         const float BakeSize = 1.77f, BakePad = 1.16f;
 
         void AttachMesh(Jelly j)
@@ -784,7 +813,7 @@ namespace JellyBusters
             var sr = MakeSprite(jellyRoot, spr, Vector3.zero, JellyQueueScale, 20);
             j.sr = sr;
             j.t = sr.transform;
-            j.label = MakeLabel(j.t, hidden ? "?" : ammo.ToString(), 0.12f, Color.white, 21, new Vector3(0, -0.02f, 0));
+            j.label = MakeOutlinedLabel(j.t, hidden ? "?" : ammo.ToString(), 0.095f, 21, new Vector3(0, 0.02f, 0));   // real: smaller, outlined
             j.t.localScale = Vector3.one * JellyQueueScale;
             if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
             if (Use3DJellies && color != BoardGrid.JOKER) AttachMesh(j);
@@ -1380,7 +1409,7 @@ namespace JellyBusters
                 for (int x = 0; x < W; x++)
                 {
                     float u = (x + 0.5f) / W, v = (y + 0.5f) / H;
-                    float half = 0.5f * Mathf.Lerp(1f, 0.42f, Mathf.SmoothStep(0.0f, 0.45f, u)) * (1f + 0.25f * Mathf.SmoothStep(0.82f, 1f, u) * Mathf.SmoothStep(1f, 0.9f, u));
+                    float half = 0.5f * Mathf.Lerp(0.45f, 1f, Mathf.SmoothStep(0.3f, 0.95f, u));   // real: thin at the jelly, flared 'hand' where the arms meet
                     float dy = Mathf.Abs(v - 0.5f);
                     float e = (half - dy) * H;                         // pixels inside the edge
                     float capL = u * W, capR = (1f - u) * W;
@@ -1470,7 +1499,7 @@ namespace JellyBusters
                     if ((v.mid - target).sqrMagnitude > 1.5f) { v.mid = target; v.midVel = Vector3.zero; }
                     float dist = Vector3.Distance(pa, pb);
                     float s = Mathf.Min(sa, sb);
-                    float hgt = 0.40f * s * ArmThickness(dist);
+                    float hgt = 0.5f * s * ArmThickness(dist);
                     int order = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 2;
                     PlaceArm(v.oa, pa, v.mid, hgt + 0.05f * s, 0.18f * s, order);
                     PlaceArm(v.ob, pb, v.mid, hgt + 0.05f * s, 0.18f * s, order);
