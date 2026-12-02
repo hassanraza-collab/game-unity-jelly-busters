@@ -23,6 +23,7 @@ namespace JellyBusters
         public bool hidden;
         public int order = 1000000;   // position in the generated solution (solver tie-break)
         public int ice;               // > 0: this is an ice block with that many jellies left to melt
+        public bool firework;         // Firework pre-booster item sitting in the holder
         public int cone;              // > 0: this is a cone locking the column until that many picture cells are destroyed
         public float revealT = -10f;
     }
@@ -118,7 +119,7 @@ namespace JellyBusters
         int[] stock = { 3, 3, 3, 1 }; // propeller, claw, merger(unused), +1
         public bool auto;
         float autoTimer;
-        float lastPop, lastShoot, deadlockCheckAt;
+        float lastPop, lastShoot, deadlockCheckAt, cleanupAt;
         bool soundOn = true;
         Label soundLabel;
         readonly List<GameObject> hintRings = new List<GameObject>();
@@ -472,7 +473,7 @@ namespace JellyBusters
         Jelly NewJelly(int color, int ammo, int group, bool hidden = false)
         {
             var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
-            var spr = S("Art/Jellies/Jelly_" + (hidden ? Palette.White : color));
+            var spr = S(color == BoardGrid.JOKER ? "Art/Jellies/Shooter_Joker" : "Art/Jellies/Jelly_" + (hidden ? Palette.White : color));
             var sr = MakeSprite(jellyRoot, spr, Vector3.zero, 0.58f, 20);
             j.sr = sr;
             j.t = sr.transform;
@@ -660,6 +661,11 @@ namespace JellyBusters
             UpdateHint();
             if (Now > toastUntil && mode == Mode.None && hintLabel.main.text.Length > 0 && !hintHeld) Hint("");
             if (gstate == GState.Playing && grid != null && grid.remaining == 0 && bullets.Count == 0) Win();
+            if (gstate == GState.Playing && CurrentScreen == GameScreen.Game && grid != null && Now >= cleanupAt)
+            {
+                cleanupAt = Now + 0.5f;
+                CleanupObsolete();
+            }
             if (gstate == GState.Playing && CurrentScreen == GameScreen.Game && grid != null && grid.remaining > 0 && Now >= deadlockCheckAt)
             {
                 deadlockCheckAt = Now + 1f;
@@ -767,6 +773,7 @@ namespace JellyBusters
 
         void OnJellyTapped(Jelly j)
         {
+            if (j.firework) { UseFirework(j); return; }
             if (j.ice > 0) { Toast("Frozen! It melts as jellies leave the queue"); return; }
             if (j.cone > 0) { Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
@@ -966,7 +973,7 @@ namespace JellyBusters
             sr.sprite = circleSprite;
             sr.sharedMaterial = spriteMat;
             sr.sortingOrder = 40;
-            sr.color = Color.Lerp(Palette.Colors[j.color], Color.white, 0.35f);
+            sr.color = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.35f);
             go.transform.localScale = Vector3.one * (cellSize * 1.6f);
             var b = new Bullet { t = go.transform, from = j.t.position, to = CellPos(tx, ty), start = Now + delay, dur = 0.10f, cell = cell };
             go.SetActive(delay <= 0f);
@@ -1079,7 +1086,7 @@ namespace JellyBusters
             for (int i = 0; i < holderCap; i++)
             {
                 var j = holder[i];
-                if (j == null) continue;
+                if (j == null || j.firework) continue;
                 if (j.ammo <= 0) return true;                 // spent jellies are cleaned up
                 if (!seen.Add(j.color)) return true;
             }
@@ -1095,13 +1102,13 @@ namespace JellyBusters
             for (int i = 0; i < holderCap; i++)
             {
                 var j = holder[i];
-                if (j == null) continue;
+                if (j == null || j.firework) continue;
                 j.group = -1;
             }
             for (int i = 0; i < holderCap; i++)
             {
                 var j = holder[i];
-                if (j == null || j.ammo > 0) continue;
+                if (j == null || j.firework || j.ammo > 0) continue;
                 holder[i] = null;
                 j.state = JState.Gone;
                 jellies.Remove(j);
@@ -1113,7 +1120,7 @@ namespace JellyBusters
             for (int i = 0; i < holderCap; i++)
             {
                 var j = holder[i];
-                if (j == null) continue;
+                if (j == null || j.firework) continue;
                 List<Jelly> l;
                 if (!byColor.TryGetValue(j.color, out l)) { l = new List<Jelly>(); byColor[j.color] = l; }
                 l.Add(j);
@@ -1156,7 +1163,7 @@ namespace JellyBusters
 
         void UsePropeller(Jelly j)
         {
-            if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
+            if (j.ice > 0 || j.cone > 0 || j.firework) { Toast("That cannot be picked"); return; }
             Reveal(j);
             var targets = new List<Vector2Int>();
             for (int y = 0; y < level.h; y++)
@@ -1204,7 +1211,7 @@ namespace JellyBusters
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
             for (int i = 0; i < holderCap; i++)
-                if (holder[i] != null) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order }); }
+                if (holder[i] != null && !holder[i].firework) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order }); }
 
             LevelGenerator.Move mv;
             if (!LevelGenerator.PlanNext(grid, cols, hv, holderCap, out mv, budget, fallbackBest)) return false;
@@ -1295,6 +1302,27 @@ namespace JellyBusters
         }
 
         // ---- deadlock: nothing can reach the remaining cells ----------------------------------------------------------
+        /// <summary>
+        /// Design choice: a jelly in the queue or holder whose colour has no cells left anywhere can never fire again, so it dissolves
+        /// (otherwise Firework / Joker / Propeller could leave useless jellies that clog the holder). Generated levels never trigger this
+        /// on their own, because every generated jelly is used up.
+        /// </summary>
+        public static bool DisableObsoleteCleanup;   // tests that place debug jellies of arbitrary colours switch this off
+
+        void CleanupObsolete()
+        {
+            if (DisableObsoleteCleanup) return;
+            var alive = new bool[Palette.Count];
+            foreach (int v in grid.c) if (v >= 0) alive[v] = true;
+            for (int i = jellies.Count - 1; i >= 0; i--)
+            {
+                var j = jellies[i];
+                if (j.ice > 0 || j.cone > 0 || j.firework || j.group >= 0 || j.color < 0) continue;
+                if (j.state != JState.Queue && j.state != JState.Holder) continue;
+                if (!alive[j.color]) Vanish(j);
+            }
+        }
+
         bool Available(Jelly m) { return (m.state == JState.Queue && m.row == 0 && m.ice <= 0 && m.cone <= 0) || m.state == JState.Holder; }
 
         bool UnitHits(List<Jelly> unit)
@@ -1307,6 +1335,7 @@ namespace JellyBusters
 
         bool IsDeadlocked()
         {
+            foreach (var f in jellies) if (f.firework && f.state == JState.Holder) return false;
             // 1. any jelly (or linked group) that can be tapped now and would hit something
             foreach (var j in jellies)
             {
@@ -1346,6 +1375,137 @@ namespace JellyBusters
                 new PopBtn { text = "Continue", act = lose });
         }
 
+        // ---- pre-boosters (unlock at levels 17 / 20 / 23; effects INFERRED from the original's code names) ----------------
+        static readonly int[] PreUnlock = { 17, 20, 23 };
+        static readonly string[] PreName = { "Firework", "Joker", "Extra Slot" };
+        static readonly string[] PreSprite = { "Art/UI/Pre_Firework", "Art/UI/Pre_Joker", "Art/UI/Pre_Skateboard" };
+        readonly bool[] preSel = new bool[3];
+        int preLevel;
+
+        int PreStock(int i) { return PlayerPrefs.GetInt("pre" + i, 3); }
+        void SetPreStock(int i, int v) { PlayerPrefs.SetInt("pre" + i, Mathf.Max(0, v)); }
+
+        /// <summary>Opens the level card with pre-booster slots when any are unlocked, otherwise starts the level.</summary>
+        void GoToLevel(int n)
+        {
+            for (int i = 0; i < 3; i++) preSel[i] = false;
+            if (n >= PreUnlock[0]) ShowPreCard(n);
+            else if (CurrentScreen == GameScreen.Game) LoadLevel(n);
+            else StartLevel(n);
+        }
+
+        void ShowPreCard(int n)
+        {
+            preLevel = n;
+            ClearPopup();
+            var dim = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.7f));
+            dim.transform.localScale = new Vector3(40f, 40f, 1f);
+            var panel = MakeSprite(popupRoot, whiteSprite, new Vector3(0, 1.0f, 0), 1f, 201, new Color(0.13f, 0.28f, 0.75f, 1f));
+            panel.transform.localScale = new Vector3(7.4f, 6.2f, 1f);
+            MakeLabel(popupRoot, "Level " + n, 0.1f, new Color(1f, 0.85f, 0.2f), 203, new Vector3(0, 3.6f, 0));
+            MakeLabel(popupRoot, "Select pre-boosters", 0.05f, Color.white, 203, new Vector3(0, 2.8f, 0));
+            for (int i = 0; i < 3; i++)
+            {
+                float x = -2.4f + i * 2.4f;
+                bool unlocked = n >= PreUnlock[i];
+                var ring = MakeSprite(popupRoot, circleSprite, new Vector3(x, 1.5f, 0), 4.4f, 202, new Color(1f, 0.95f, 0.3f, preSel[i] ? 0.9f : 0f));
+                var spr = MakeSprite(popupRoot, S(PreSprite[i]), new Vector3(x, 1.5f, 0), 0.40f, 203, unlocked ? Color.white : new Color(1, 1, 1, 0.35f));
+                MakeLabel(popupRoot, unlocked ? PreName[i] : "Level " + PreUnlock[i], 0.04f, Color.white, 204, new Vector3(x, 0.35f, 0));
+                if (unlocked) MakeLabel(popupRoot, "x" + PreStock(i), 0.045f, new Color(1f, 0.85f, 0.2f), 204, new Vector3(x, -0.25f, 0));
+                int idx = i;
+                popupButtons.Add(new Btn { sr = spr, go = spr.gameObject, act = () =>
+                {
+                    if (n < PreUnlock[idx]) { Toast("Unlocks at level " + PreUnlock[idx]); return; }
+                    if (!preSel[idx] && PreStock(idx) <= 0) { Toast("None left"); return; }
+                    preSel[idx] = !preSel[idx];
+                    ShowPreCard(n);
+                } });
+            }
+            var play = MakeSprite(popupRoot, S("Art/UI/Lobby_PlayButton_Green"), new Vector3(0, -1.5f, 0), 0.75f, 202);
+            MakeLabel(popupRoot, "Play", 0.07f, Color.white, 204, new Vector3(0, -1.53f, 0));
+            popupButtons.Add(new Btn { sr = play, go = play.gameObject, act = () =>
+            {
+                ClearPopup();
+                if (CurrentScreen == GameScreen.Game) LoadLevel(n); else StartLevel(n);
+                ApplyPreBoosters();
+            } });
+        }
+
+        void ApplyPreBoosters()
+        {
+            if (preSel[2] && PreStock(2) > 0)
+            {
+                SetPreStock(2, PreStock(2) - 1);
+                holderCap = Mathf.Min(7, holderCap + 1);
+                LayoutHolderSlots();
+            }
+            if (preSel[1] && PreStock(1) > 0)
+            {
+                SetPreStock(1, PreStock(1) - 1);
+                var j = NewJelly(BoardGrid.JOKER, 30, -1);
+                PlaceInHolder(j);
+            }
+            if (preSel[0] && PreStock(0) > 0)
+            {
+                SetPreStock(0, PreStock(0) - 1);
+                var j = NewJelly(0, 0, -1);
+                j.firework = true;
+                j.sr.sprite = S("Art/UI/Pre_Firework");
+                j.t.localScale = Vector3.one * 0.30f;
+                j.label.Set("");
+                PlaceInHolder(j);
+            }
+            for (int i = 0; i < 3; i++) preSel[i] = false;
+        }
+
+        void PlaceInHolder(Jelly j)
+        {
+            for (int i = 0; i < holderCap; i++)
+            {
+                if (holder[i] != null) continue;
+                holder[i] = j;
+                j.state = JState.Holder;
+                j.slot = i;
+                j.home = HolderPos(i);
+                j.t.position = j.home;
+                if (!j.firework) j.t.localScale = Vector3.one * 0.52f;
+                return;
+            }
+        }
+
+        /// <summary>Firework: blasts the 6x6 area that holds the most remaining cells (walls protect what is under them).</summary>
+        void UseFirework(Jelly fw)
+        {
+            const int A = 6;
+            int bestX = 0, bestY = 0, best = -1;
+            for (int y0 = 0; y0 + A <= level.h; y0++)
+                for (int x0 = 0; x0 + A <= level.w; x0++)
+                {
+                    int n = 0;
+                    for (int y = y0; y < y0 + A; y++)
+                        for (int x = x0; x < x0 + A; x++)
+                            if (grid.c[y * level.w + x] >= 0 && !grid.Covered(x, y)) n++;
+                    if (n > best) { best = n; bestX = x0; bestY = y0; }
+                }
+            if (best <= 0) { Toast("Nothing to blast"); return; }
+            int destroyed = 0, k = 0;
+            for (int y = bestY; y < bestY + A; y++)
+                for (int x = bestX; x < bestX + A; x++)
+                {
+                    int i = y * level.w + x;
+                    if (grid.c[i] < 0 || grid.Covered(x, y)) continue;
+                    grid.c[i] = -1;
+                    grid.remaining--;
+                    destroyed++;
+                    var cell = cellObjs[i];
+                    cellObjs[i] = null;
+                    if (cell != null) Shrink(cell.transform, 0.2f + 0.02f * (k++ % 12));
+                }
+            MeltCones(destroyed);
+            Play("ClawIn");
+            Vanish(fw);
+        }
+
         void Win()
         {
             gstate = GState.Won;
@@ -1364,7 +1524,8 @@ namespace JellyBusters
                         coins += 30;
                         PlayerPrefs.SetInt("coins", coins);
                         Play("Coin");
-                        LoadLevel(levelNum + 1);
+                        if (levelNum >= PreUnlock[0] && levelNum % 3 == 0) SetPreStock(levelNum / 3 % 3, PreStock(levelNum / 3 % 3) + 1);
+                        GoToLevel(levelNum + 1);
                     }
                 });
         }
@@ -1410,7 +1571,7 @@ namespace JellyBusters
         void ShowLevelCard()
         {
             var buttons = new List<PopBtn>();
-            if (Lives.Count > 0) buttons.Add(new PopBtn { text = "Restart", act = () => LoadLevel(levelNum) });
+            if (Lives.Count > 0) buttons.Add(new PopBtn { text = "Restart", act = () => GoToLevel(levelNum) });
             else buttons.Add(new PopBtn { text = "Get Lives", act = ShowNoLives });
             OpenPopup("Level " + levelNum, "Lives left: " + Lives.Count + "/" + Lives.Max, ShowLobby, buttons.ToArray());
         }
@@ -1598,7 +1759,7 @@ namespace JellyBusters
         void OnPlayPressed()
         {
             if (Lives.Count <= 0) { ShowNoLives(); return; }
-            StartLevel(levelNum);
+            GoToLevel(levelNum);
         }
 
         void RefreshLobby()
@@ -1659,6 +1820,14 @@ namespace JellyBusters
         public bool IceAt(int col, int row) { return columns[col].Count > row && columns[col][row].ice > 0; }
         public void DebugRemoveAllJellies() { for (int i = jellies.Count - 1; i >= 0; i--) Kill(jellies[i].t.gameObject); jellies.Clear(); for (int c = 0; c < columns.Length; c++) columns[c].Clear(); for (int i = 0; i < holder.Length; i++) holder[i] = null; belt.Clear(); }
         public int PictureCount { get { return pictures != null ? pictures.Length : 0; } }
+        public static Vector3 PreSlotPos(int i) { return new Vector3(-2.4f + i * 2.4f, 1.5f, 0f); }
+        public static Vector3 PrePlayPos { get { return new Vector3(0f, -1.5f, 0f); } }
+        public int PreStockOf(int i) { return PreStock(i); }
+        public void SetPreStockForTest(int i, int v) { SetPreStock(i, v); }
+        public int FireworkCount { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Holder) n++; return n; } }
+        public int JokerCount { get { int n = 0; foreach (var j in jellies) if (j.color == BoardGrid.JOKER && j.state != JState.Gone) n++; return n; } }
+        public Vector3 HolderItemPos(bool firework) { foreach (var j in jellies) if (j.state == JState.Holder && (j.firework == firework) && (firework || j.color == BoardGrid.JOKER)) return j.home; return Vector3.zero; }
+        public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }

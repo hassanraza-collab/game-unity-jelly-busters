@@ -216,6 +216,7 @@ public static class JellyTools
     /// <summary>Lives + lobby + fail flow + pause, all driven through simulated taps.</summary>
     public static void BatchLobbyTest()
     {
+        JellyGame.DisableObsoleteCleanup = true;
         PlayerPrefs.DeleteAll();
         System.DateTime fake = new System.DateTime(2026, 12, 2, 12, 0, 0, System.DateTimeKind.Utc);
         Lives.Clock = () => fake;
@@ -305,6 +306,7 @@ public static class JellyTools
     /// <summary>Merger booster: same-colour holder jellies merge (ammo added), spent ones are cleaned up, gaps close.</summary>
     public static void BatchMergerTest()
     {
+        JellyGame.DisableObsoleteCleanup = true;
         PlayerPrefs.DeleteAll();
         PlayerPrefs.SetInt("level", 1);
         JellyGame.AspectOverride = 9f / 16f;
@@ -510,6 +512,70 @@ public static class JellyTools
         bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3500f);
         check("level with a cone is won by the bot", won);
         Debug.Log("CONETEST DONE fails=" + fails);
+    }
+
+    /// <summary>Pre-boosters from level 17: level card, Firework (area blast), Joker (wildcard jelly), Extra Slot.</summary>
+    public static void BatchPreBoosterTest()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 17);
+        JellyGame.AspectOverride = 9f / 16f;
+        const float dt = 1f / 20f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("PRETEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.startInLobby = true;
+        g.Init();
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+
+        g.TapWorld(JellyGame.LobbyPlayPos);
+        check("Play at level 17 opens the pre-booster card", g.PopupOpen && g.CurrentScreen == JellyGame.GameScreen.Lobby);
+        Capture(g.Cam, "Logs/shots/precard.png");
+        g.TapWorld(JellyGame.PreSlotPos(0));          // firework (unlocked at 17)
+        g.TapWorld(JellyGame.PreSlotPos(1));          // joker is locked until 20: must stay unselected
+        g.TapWorld(JellyGame.PrePlayPos);
+        run(0.3f);
+        check("level starts and the firework (only) is in the holder", g.CurrentScreen == JellyGame.GameScreen.Game && g.FireworkCount == 1 && g.JokerCount == 0);
+        check("firework stock used (3 -> 2), locked joker untouched", g.PreStockOf(0) == 2 && g.PreStockOf(1) == 3);
+        Capture(g.Cam, "Logs/shots/pre_start.png");
+
+        int cells0 = g.CellsLeft;
+        g.TapWorld(g.HolderItemPos(true));
+        run(1f);
+        check("firework destroys an area of cells (" + cells0 + " -> " + g.CellsLeft + ")", g.CellsLeft < cells0 - 5 && g.FireworkCount == 0);
+
+        // a later level unlocks all three
+        g.DebugGoToLevelForTest(23);
+        g.TapWorld(JellyGame.PreSlotPos(1)); g.TapWorld(JellyGame.PreSlotPos(2));
+        g.TapWorld(JellyGame.PrePlayPos);
+        run(0.3f);
+        check("joker is in the holder and the holder has an extra slot", g.JokerCount == 1 && g.HolderCap == 6);
+        int c1 = g.CellsLeft;
+        g.TapWorld(g.HolderItemPos(false));            // joker
+        bool hit = runUntil(() => g.CellsLeft < c1, 60f);
+        check("joker jelly destroys cells of any colour", hit);
+
+        // fresh run: joker + extra slot selected but unused; the bot should still win (the solver treats the joker as a spare unit)
+        UnityEngine.Object.DestroyImmediate(g.gameObject);
+        PlayerPrefs.SetInt("level", 23);
+        g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.startInLobby = true;
+        g.Init();
+        g.SetPreStockForTest(1, 3); g.SetPreStockForTest(2, 3);
+        g.TapWorld(JellyGame.LobbyPlayPos);
+        g.TapWorld(JellyGame.PreSlotPos(1)); g.TapWorld(JellyGame.PreSlotPos(2));
+        g.TapWorld(JellyGame.PrePlayPos);
+        check("second run: joker in holder and 6 slots", g.JokerCount == 1 && g.HolderCap == 6);
+        g.auto = true;
+        bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3500f);
+        Debug.Log("PREDBG end: " + g.DebugState() + " jokers=" + g.JokerCount);
+        check("level with pre-boosters selected is still won by the bot", won);
+        Debug.Log("PRETEST DONE fails=" + fails);
     }
 
     static void Capture(Camera cam, string path)

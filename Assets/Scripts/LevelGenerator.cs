@@ -206,7 +206,7 @@ namespace JellyBusters
         {
             for (int k = 0; k < count; k++)
             {
-                for (int attempt = 0; attempt < 4; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     int c = rng.Next(L.columns.Length);
                     var col = L.columns[c];
@@ -214,7 +214,7 @@ namespace JellyBusters
                     int n = Mathf.Max(20, rng.Next(40, 140) - attempt * 30);
                     col.Insert(0, new JellySpec { cone = n });
                     int st;
-                    if (Solve(L, out st, 2500)) break;
+                    if (Solve(L, out st, 1200)) break;
                     col.RemoveAt(0);
                 }
             }
@@ -225,7 +225,7 @@ namespace JellyBusters
         {
             for (int k = 0; k < count; k++)
             {
-                for (int attempt = 0; attempt < 4; attempt++)
+                for (int attempt = 0; attempt < 3; attempt++)
                 {
                     int c = rng.Next(L.columns.Length);
                     var col = L.columns[c];
@@ -234,7 +234,7 @@ namespace JellyBusters
                     int n = Mathf.Max(2, rng.Next(3, 9) - attempt / 3);
                     col.Insert(r, new JellySpec { ice = n });
                     int st;
-                    if (Solve(L, out st, 2500)) break;
+                    if (Solve(L, out st, 1200)) break;
                     col.RemoveAt(r);
                 }
             }

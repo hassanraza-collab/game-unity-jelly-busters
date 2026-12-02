@@ -44,6 +44,16 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## Pre-boosters (unlock at levels 17 / 20 / 23 - from the original's level card)
+Level card ("Select pre-boosters") appears before levels >= 17 (lobby Play, level-card Restart, and after claiming a win):
+- **Firework** (L17): an item placed in the holder; tap it to blast the 6x6 area with the most remaining cells (walls protect what is under them).
+- **Joker** (L20): a wildcard jelly (30 ammo) placed in the holder; its shots destroy the first cell in line whatever the colour.
+- **Extra Slot** (L23): +1 holder slot for the level.
+Effects are INFERRED from the original's names (`FireworkComponent`/`areaStartX`, `JokerComponent`, `PixelFightExtraTrayPreBoosterController`);
+the original's localised descriptions are blank in the dump. Stock: 3 each, +1 of a rotating type every third win from level 17.
+Design choice: a queued jelly whose colour has no cells left dissolves (prevents softlocks after Firework/Joker/Propeller).
+Tests: `BatchPreBoosterTest`.
+
 ## Palette
 The 28 picture colours are the original game's (`PixelFightGroupsColorConfiguration.asset`, extracted to `Catalogue/data/palette.json`;
 the 5 chain colours and pair white/black are in the same file for later use). Jelly sprites `Jelly_0..27` are baked from them.

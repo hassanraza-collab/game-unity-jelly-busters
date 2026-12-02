@@ -14,6 +14,8 @@ namespace JellyBusters
     public class BoardGrid
     {
         public const int WALL = -3;
+        /// <summary>Colour id of the Joker pre-booster jelly: its shots destroy the first cell in line whatever its colour.</summary>
+        public const int JOKER = -2;
 
         public readonly int W, H;
         public readonly int[] c;
@@ -126,7 +128,7 @@ namespace JellyBusters
                 lastWallDied = wallHp[k] <= 0;
                 return true;
             }
-            if (v == color)
+            if (v == color || (color == JOKER && v >= 0))
             {
                 c[ty * W + tx] = -1;
                 remaining--;
