@@ -42,7 +42,7 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Pause: Resume or Quit (quitting costs a life - inferred). Win: Claim 30 coins and the next level starts.
 - Lobby: lives + timer, coins, Play, booster stock. The title is drawn from letters (the original logo is not in the dump).
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
-- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest` (see `Assets/Editor/JellyTools.cs`).
+- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
 ## Hint, polish
 - **Hint button** (top bar): the DFS solver picks the next move and the jelly (or linked pair) glows for 8 s. Free in this prototype
@@ -51,5 +51,15 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Sound toggle in the lobby (saved), shoot sound, front-row jellies wiggle, hint text no longer overlaps the belt.
 - Test: `BatchHintTest` (a simulated player following only the hint wins levels 5 and 12).
 
+## Blockers (from the Level 500 video and the dump; see Catalogue/REFERENCE.md)
+- **Brick walls** (level 13+): rectangles on the picture with an HP number. Any jelly colour that fires at a wall damages it
+  (1 ammo = 1 HP). The picture beneath is reachable once the wall is gone. Propeller ignores covered cells.
+- **Ice** (level 16+): a queue slot with a counter; it melts as jellies leave the queue (-1 per jelly) and a frozen head cannot be tapped.
+- **No Moves Left**: if no jelly (or booster) can reach any remaining cell, the level fails (the original has per-blocker deadlock checks).
+- Weight, Cone, Locked Jelly, Cupcake tray are NOT built: only their fail-screen art is known, not their rules.
+- The solver simulates linked pairs exactly as played (`BeltGeometry` + `BoardGrid.SimGroupLap`), and pairs are generated jointly,
+  so generated levels stay winnable. Verified: levels 1-60 solvable; generation median ~0.4 s, worst ~0.8 s.
+- Test: `BatchBlockerTest`.
+
 ## Not built yet
-Shop/coin sinks, blockers, level map, pre-boosters, more sound/particle polish.
+Shop/coin sinks, Weight/Cone/Locked/Cupcake blockers, level map, pre-boosters, more sound/particle polish.

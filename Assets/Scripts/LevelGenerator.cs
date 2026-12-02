@@ -13,6 +13,24 @@ namespace JellyBusters
         public int pairs = 0;
         public int scrambleSwaps = 0;
         public int hidden = 0;
+        public int walls = 0;
+        public int ice = 0;
+
+        /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
+        public static LevelParams For(int n)
+        {
+            var p = new LevelParams { id = n, seed = n * 7919 + 13 };
+            p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
+            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(9, 6 + (n - 24) / 8);
+            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
+            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
+            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
+            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
+            // design choice: the intro levels of the blockers seen in the Level 500 video are not known
+            p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 8, 3);
+            p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 10, 3);
+            return p;
+        }
         public int seed = 1;
     }
 
@@ -83,26 +101,29 @@ namespace JellyBusters
         /// <summary>Builds queue columns for an existing colour grid.</summary>
         public static LevelData Build(int[] cells, int W, int H, LevelParams p, System.Random rng)
         {
-            var sim = new BoardGrid(W, H, cells);
-            List<JellySpec> seq = BuildSequence(sim, rng);
-
+            var wallSpecs = PlaceWalls(W, H, p.walls, rng);
+            var sim = new BoardGrid(W, H, cells, wallSpecs);
             int C = Mathf.Max(1, p.columns);
-            AssignPairs(seq, C, p.pairs, rng);
+            List<JellySpec> seq = BuildSequence(sim, rng, C, p.pairs);
+            for (int oi = 0; oi < seq.Count; oi++) seq[oi].order = oi;
+
 
             LevelData best = null;
             int swaps = p.scrambleSwaps;
-            for (int attempt = 0; attempt < 6; attempt++)
+            for (int attempt = 0; attempt < 3; attempt++)
             {
                 var L = Assemble(cells, W, H, seq, C, p);
+                L.walls = wallSpecs;
                 if (swaps > 0) Scramble(L, swaps, rng);
                 int steps;
-                if (Solve(L, out steps, 6000)) { best = L; break; }
+                if (Solve(L, out steps, 2500)) { best = L; break; }
                 swaps /= 2;
-                if (attempt == 5 || best == null) best = best ?? L;
+                if (best == null) best = L;
             }
             // guarantee the un-scrambled order is used as a fallback
             int st;
-            if (best == null || !Solve(best, out st, 6000)) best = Assemble(cells, W, H, seq, C, p);
+            if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; }
+            PlaceIce(best, p.ice, rng);
             MarkHidden(best, p.hidden, rng);
             return best;
         }
@@ -117,9 +138,49 @@ namespace JellyBusters
                 var col = L.columns[c];
                 if (col.Count < 3) continue;
                 int r = rng.Next(1, Mathf.Min(col.Count, 7));
-                if (col[r].hidden || col[r].group >= 0) continue;
+                if (col[r].hidden || col[r].group >= 0 || col[r].ice > 0) continue;
                 col[r].hidden = true;
                 count--;
+            }
+        }
+
+        static List<WallSpec> PlaceWalls(int W, int H, int count, System.Random rng)
+        {
+            var list = new List<WallSpec>();
+            int tries = 0;
+            while (list.Count < count && tries++ < 100)
+            {
+                int w = rng.Next(5, Mathf.Max(6, Mathf.Min(10, W / 3 + 1)));
+                int h = rng.Next(4, Mathf.Max(5, Mathf.Min(8, H / 4 + 1)));
+                int x = rng.Next(0, Mathf.Max(1, W - w));
+                int y = rng.Next(0, Mathf.Max(1, H - h));
+                bool overlap = false;
+                foreach (var o in list)
+                    if (x < o.x + o.w + 1 && o.x < x + w + 1 && y < o.y + o.h + 1 && o.y < y + h + 1) overlap = true;
+                if (overlap) continue;
+                int hp = Mathf.Max(20, Mathf.RoundToInt(w * h / 5f) * 5);
+                list.Add(new WallSpec { x = x, y = y, w = w, h = h, hp = hp });
+            }
+            return list;
+        }
+
+        /// <summary>Inserts ice blocks into queue columns (never at the front); an ice block is only kept if the level stays solvable.</summary>
+        static void PlaceIce(LevelData L, int count, System.Random rng)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    int c = rng.Next(L.columns.Length);
+                    var col = L.columns[c];
+                    if (col.Count < 4) continue;
+                    int r = rng.Next(1, Mathf.Min(col.Count - 1, 5));
+                    int n = Mathf.Max(2, rng.Next(3, 9) - attempt / 3);
+                    col.Insert(r, new JellySpec { ice = n });
+                    int st;
+                    if (Solve(L, out st, 2500)) break;
+                    col.RemoveAt(r);
+                }
             }
         }
 
@@ -149,32 +210,70 @@ namespace JellyBusters
         }
 
         // ---- queue sequence (guarantees a solvable order) ---------------------------------------------------
-        static List<JellySpec> BuildSequence(BoardGrid g, System.Random rng)
+        static List<KeyValuePair<int, int>> ColourOptions(BoardGrid g)
+        {
+            var opts = new List<KeyValuePair<int, int>>(); // colour, hits in one lap
+            var present = new bool[Palette.Count];
+            foreach (int v in g.c) if (v >= 0) present[v] = true;
+            for (int col = 0; col < Palette.Count; col++)
+            {
+                if (!present[col]) continue;
+                var tmp = g.Clone();
+                int hits = tmp.SimLap(col, 100000);
+                if (hits > 0) opts.Add(new KeyValuePair<int, int>(col, hits));
+            }
+            opts.Sort((a, b) => b.Value.CompareTo(a.Value));
+            return opts;
+        }
+
+        static int PickAmmo(int hits, System.Random rng)
+        {
+            if (hits <= 12) return hits;
+            int maxK = Mathf.Min(5, hits / 10);
+            return rng.Next(1, maxK + 1) * 10;
+        }
+
+        /// <summary>
+        /// Builds the jelly sequence by simulating play on the grid. Linked pairs are generated jointly
+        /// (both jellies ride the belt together, so they are simulated together with SimGroupLap), which keeps
+        /// the sequence exactly consistent with how the game plays them.
+        /// </summary>
+        static List<JellySpec> BuildSequence(BoardGrid g, System.Random rng, int columns, int pairs)
         {
             var seq = new List<JellySpec>();
-            int guard = 0;
+            int guard = 0, nextGroup = 0;
             while (g.remaining > 0 && guard++ < 4000)
             {
-                var opts = new List<KeyValuePair<int, int>>(); // color, hits
-                for (int col = 0; col < Palette.Count; col++)
-                {
-                    var tmp = g.Clone();
-                    int hits = tmp.SimLap(col, 100000);
-                    if (hits > 0) opts.Add(new KeyValuePair<int, int>(col, hits));
-                }
+                var opts = ColourOptions(g);
                 if (opts.Count == 0) break;
-                opts.Sort((a, b) => b.Value.CompareTo(a.Value));
-                int top = Mathf.Min(3, opts.Count);
-                var chosen = opts[rng.Next(top)];
-                int h = chosen.Value;
-                int ammo;
-                if (h <= 12) ammo = h;
-                else
+
+                // linked pair?
+                if (pairs > 0 && columns >= 2 && seq.Count % columns != columns - 1
+                    && rng.NextDouble() < (double)pairs / Mathf.Max(4, g.remaining / 25))
                 {
-                    int maxK = Mathf.Min(5, h / 10);
-                    ammo = rng.Next(1, maxK + 1) * 10;
+                    bool made = false;
+                    for (int tries = 0; tries < 6 && !made; tries++)
+                    {
+                        var o1 = opts[rng.Next(Mathf.Min(3, opts.Count))];
+                        var o2 = opts[rng.Next(Mathf.Min(3, opts.Count))];
+                        int a1 = PickAmmo(o1.Value, rng), a2 = PickAmmo(o2.Value, rng);
+                        var tmp = g.Clone();
+                        int[] hh = tmp.SimGroupLap(new[] { o1.Key, o2.Key }, new[] { a1, a2 });
+                        if (hh[0] > 0 && hh[1] > 0)
+                        {
+                            g.SimGroupLap(new[] { o1.Key, o2.Key }, new[] { hh[0], hh[1] });
+                            seq.Add(new JellySpec { color = o1.Key, ammo = hh[0], group = nextGroup });
+                            seq.Add(new JellySpec { color = o2.Key, ammo = hh[1], group = nextGroup });
+                            nextGroup++;
+                            pairs--;
+                            made = true;
+                        }
+                    }
+                    if (made) continue;
                 }
-                int done = g.SimLap(chosen.Key, ammo);
+
+                var chosen = opts[rng.Next(Mathf.Min(3, opts.Count))];
+                int done = g.SimLap(chosen.Key, PickAmmo(chosen.Value, rng));
                 seq.Add(new JellySpec { color = chosen.Key, ammo = done });
             }
             return seq;
@@ -215,7 +314,7 @@ namespace JellyBusters
         }
 
         // ---- depth-first solver: verifies a level is winnable (also usable as a hint engine) ---------------------
-        class SJ { public int color, ammo, group; }
+        class SJ { public int color, ammo, group, ice, order; }
 
         class St
         {
@@ -229,9 +328,9 @@ namespace JellyBusters
                 for (int c = 0; c < cols.Length; c++)
                 {
                     n.cols[c] = new List<SJ>(cols[c].Count);
-                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group });
+                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, order = m.order });
                 }
-                foreach (var m in holder) n.holder.Add(new SJ { color = m.color, ammo = m.ammo, group = m.group });
+                foreach (var m in holder) n.holder.Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, order = m.order });
                 return n;
             }
         }
@@ -242,7 +341,11 @@ namespace JellyBusters
             public int[] holderIdx;
             public int hits;
             public bool efficient;
+            public int order;
         }
+
+        public static bool LastUsedFallback;
+        public static int LastNodes { get { return nodes; } }
 
         public struct Move
         {
@@ -261,16 +364,18 @@ namespace JellyBusters
             for (int c = 0; c < cols.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2] });
+                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000 });
             }
-            foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2] });
+            foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2], order = m.Length > 4 ? m[4] : 1000000 });
             nodes = 0;
+            LastUsedFallback = false;
             move = default(Move);
             var cands = Candidates(st);
             if (cands.Count == 0) return false;
             cands.Sort((a, b) =>
             {
                 if (a.efficient != b.efficient) return a.efficient ? -1 : 1;
+                if (a.efficient && a.order != b.order) return a.order.CompareTo(b.order);
                 return b.hits.CompareTo(a.hits);
             });
             for (int i = 0; i < Mathf.Min(cands.Count, 4); i++)
@@ -285,6 +390,7 @@ namespace JellyBusters
             }
             if (fallbackBest)
             {
+                LastUsedFallback = true;
                 move = new Move { queueCols = cands[0].queueCols, holderIdx = cands[0].holderIdx };
                 return true;
             }
@@ -297,12 +403,12 @@ namespace JellyBusters
         public static bool Solve(LevelData L, out int steps, int budget = 40000)
         {
             maxNodes = budget;
-            var st = new St { g = new BoardGrid(L.w, L.h, L.cells), holder = new List<SJ>() };
+            var st = new St { g = new BoardGrid(L.w, L.h, L.cells, L.walls), holder = new List<SJ>() };
             st.cols = new List<SJ>[L.columns.Length];
             for (int c = 0; c < L.columns.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group });
+                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, order = s.order });
             }
             nodes = 0;
             bool ok = Dfs(st, 0, L.holderSlots);
@@ -319,6 +425,7 @@ namespace JellyBusters
             cands.Sort((a, b) =>
             {
                 if (a.efficient != b.efficient) return a.efficient ? -1 : 1;
+                if (a.efficient && a.order != b.order) return a.order.CompareTo(b.order);
                 return b.hits.CompareTo(a.hits);
             });
             int tryN = Mathf.Min(cands.Count, depth < 40 ? 3 : 2);
@@ -341,6 +448,7 @@ namespace JellyBusters
             {
                 if (s.cols[c].Count == 0) continue;
                 var head = s.cols[c][0];
+                if (head.ice > 0) continue;            // frozen: cannot be tapped yet
                 var colsOf = new List<int>();
                 if (head.group < 0) colsOf.Add(c);
                 else
@@ -381,9 +489,28 @@ namespace JellyBusters
         {
             var tmp = s.g.Clone();
             int hits = 0, ammo = 0;
-            foreach (var m in members) { hits += tmp.SimLap(m.color, m.ammo); ammo += m.ammo; }
+            foreach (var m in members) ammo += m.ammo;
+            if (members.Count == 1) hits = tmp.SimLap(members[0].color, members[0].ammo);
+            else
+            {
+                var cols = new int[members.Count];
+                var amm = new int[members.Count];
+                for (int k = 0; k < members.Count; k++) { cols[k] = members[k].color; amm[k] = members[k].ammo; }
+                foreach (int h in tmp.SimGroupLap(cols, amm)) hits += h;
+            }
             if (hits <= 0) return;
-            list.Add(new Cand { queueCols = qc, holderIdx = hi, hits = hits, efficient = hits == ammo });
+            int ord = int.MaxValue;
+            foreach (var m in members) if (m.order < ord) ord = m.order;
+            list.Add(new Cand { queueCols = qc, holderIdx = hi, hits = hits, efficient = hits == ammo, order = ord });
+        }
+
+        /// <summary>Each jelly that leaves the queue counts 1 off every ice block; at 0 the ice melts away.</summary>
+        static void MeltIce(St s, int removed)
+        {
+            if (removed <= 0) return;
+            foreach (var col in s.cols)
+                for (int i = col.Count - 1; i >= 0; i--)
+                    if (col[i].ice > 0 && (col[i].ice -= removed) <= 0) col.RemoveAt(i);
         }
 
         static bool Apply(St s, Cand c, int cap)
@@ -391,8 +518,17 @@ namespace JellyBusters
             var members = new List<SJ>();
             foreach (int col in c.queueCols) members.Add(s.cols[col][0]);
             foreach (int i in c.holderIdx) members.Add(s.holder[i]);
-            foreach (var m in members) m.ammo -= s.g.SimLap(m.color, m.ammo);
+            if (members.Count == 1) members[0].ammo -= s.g.SimLap(members[0].color, members[0].ammo);
+            else
+            {
+                var cols = new int[members.Count];
+                var amm = new int[members.Count];
+                for (int k = 0; k < members.Count; k++) { cols[k] = members[k].color; amm[k] = members[k].ammo; }
+                int[] hh = s.g.SimGroupLap(cols, amm);
+                for (int k = 0; k < members.Count; k++) members[k].ammo -= hh[k];
+            }
             foreach (int col in c.queueCols) s.cols[col].RemoveAt(0);
+            MeltIce(s, c.queueCols.Length);
             foreach (var m in members) s.holder.Remove(m);
             foreach (var m in members) if (m.ammo > 0 || m.group >= 0) s.holder.Add(m);
             var groups = new HashSet<int>();

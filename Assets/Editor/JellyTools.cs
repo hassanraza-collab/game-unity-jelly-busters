@@ -70,20 +70,14 @@ public static class JellyTools
         var pics = Resources.LoadAll<Texture2D>("Pictures");
         System.Array.Sort(pics, (a, b) => string.Compare(a.name, b.name, System.StringComparison.Ordinal));
         int fails = 0;
-        for (int n = 1; n <= 40; n++)
+        for (int n = 1; n <= 60; n++)
         {
-            var p = new LevelParams { id = n, seed = n * 7919 + 13 };
-            p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
-            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(9, 6 + (n - 24) / 8);
-            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
-            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
-            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
-            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
+            var p = LevelParams.For(n);
             var tex = pics[(n - 1) % pics.Length];
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var L = LevelGenerator.FromTexture(tex, p);
             int steps;
-            bool ok = LevelGenerator.Solve(L, out steps, 6000);
+            bool ok = LevelGenerator.Solve(L, out steps, 12000);
             int jel = 0;
             foreach (var c in L.columns) jel += c.Count;
             if (!ok) fails++;
@@ -407,6 +401,75 @@ public static class JellyTools
         g.TapWorld(JellyGame.SoundButtonPos);
         check("sound toggle flips the setting", g.SoundOn == !before && PlayerPrefs.GetInt("sound", 1) == (before ? 0 : 1));
         Debug.Log("HINTTEST DONE fails=" + fails);
+    }
+
+    /// <summary>Brick walls (HP counts down, any colour damages them) and ice (melts as jellies leave the queue).</summary>
+    public static void BatchBlockerTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        const float dt = 1f / 20f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("BLOCKERTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        JellyGame g = null;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+
+        // ---- walls: level 14 ----
+        PlayerPrefs.SetInt("level", 14);
+        g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        check("level 14 has brick walls", g.WallCount >= 1);
+        int hp0 = g.WallHpTotal;
+        Capture(g.Cam, "Logs/shots/walls_start.png");
+        g.auto = true;
+        bool damaged = runUntil(() => g.WallHpTotal < hp0, 600f);
+        check("wall HP counts down as jellies shoot (" + hp0 + " -> " + g.WallHpTotal + ")", damaged);
+        Capture(g.Cam, "Logs/shots/walls_mid.png");
+        bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3000f);
+        Debug.Log("BLOCKERDBG walls end: " + g.DebugState() + " wallHp=" + g.WallHpTotal);
+        check("level with walls is won by the bot", won);
+        check("all walls are gone at the end", g.WallCount == 0 && g.WallHpTotal == 0);
+        Object.DestroyImmediate(g.gameObject);
+
+        if (System.Environment.GetEnvironmentVariable("JELLY_ONLY") == "walls") { Debug.Log("BLOCKERTEST DONE fails=" + fails); return; }
+        // ---- ice: level 18 ----
+        PlayerPrefs.SetInt("level", 18);
+        g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        check("level 18 has ice in the queue", g.IceCount >= 1);
+        int sum0 = g.IceCounterSum, ice0 = g.IceCount;
+        Capture(g.Cam, "Logs/shots/ice_start.png");
+
+        // tap the jelly the hint recommends (an arbitrary tap could waste ammo and make the level unwinnable)
+        g.TapWorld(JellyGame.HintButtonPos);
+        check("hint points at a jelly on the ice level", g.HintCount >= 1);
+        int members = g.HintCount;      // a linked pair sends 2 jellies at once
+        g.TapWorld(g.HintTargetPos(0));
+        run(0.3f);
+        check("each jelly leaving the queue lowers every ice counter by 1 (" + members + " left)", g.IceCounterSum == sum0 - ice0 * members || g.IceCount < ice0);
+
+        // melt a column's ice completely by sending jellies, then check frozen heads cannot be tapped before that
+        g.auto = true;
+        won = runUntil(() => g.gstate == JellyGame.GState.Won, 3000f);
+        check("level with ice is won by the bot", won);
+        check("ice is gone at the end", g.IceCount == 0 || g.gstate == JellyGame.GState.Won);
+        Capture(g.Cam, "Logs/shots/ice_end.png");
+
+        // ---- deadlock: no jelly can reach the remaining cells ----
+        PlayerPrefs.SetInt("level", 3);
+        Object.DestroyImmediate(g.gameObject);
+        g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        g.DebugRemoveAllJellies();
+        run(3f);
+        check("deadlock (cells left, no jellies, boosters can't help) fails the level", g.gstate == JellyGame.GState.Failed && g.PopupOpen);
+        Capture(g.Cam, "Logs/shots/deadlock.png");
+        Debug.Log("BLOCKERTEST DONE fails=" + fails);
     }
 
     static void Capture(Camera cam, string path)

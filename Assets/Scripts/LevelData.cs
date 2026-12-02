@@ -9,15 +9,26 @@ namespace JellyBusters
         public int ammo;
         public int group = -1;
         public bool hidden;
+        /// <summary>> 0 means this queue slot is an ice block that melts after this many jellies leave the queue.</summary>
+        public int ice;
+        /// <summary>Position in the generated solution sequence (used by the solver as a tie-break).</summary>
+        public int order = 1000000;
 
         public JellySpec Clone()
         {
-            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden };
+            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, order = order };
         }
+    }
+
+    /// <summary>A brick wall overlay on the picture: rectangle (x, y = bottom-left cell) with hit points.</summary>
+    public class WallSpec
+    {
+        public int x, y, w, h, hp;
     }
 
     public class LevelData
     {
+        public List<WallSpec> walls = new List<WallSpec>();
         public int id;
         public int w, h;
         /// <summary>Palette index per cell, -1 = empty. Index = y * w + x, y = 0 is the bottom row.</summary>

@@ -6,14 +6,28 @@ namespace JellyBusters
     /// The pixel picture plus the "line of fire" rule. Sides: 0 = bottom (fires up), 1 = right (fires left),
     /// 2 = top (fires down), 3 = left (fires right). Pure logic, no Unity objects, so the generator,
     /// solver and game all share exactly the same rules.
+    ///
+    /// Brick walls are overlays on top of picture cells: while a wall has HP left, the first wall cell in a
+    /// line of fire is the target and ANY jelly colour damages it (1 ammo = 1 HP). The cells under the wall
+    /// are untouched and become reachable when the wall is gone.
     /// </summary>
     public class BoardGrid
     {
+        public const int WALL = -3;
+
         public readonly int W, H;
         public readonly int[] c;
         public int remaining;
 
-        public BoardGrid(int w, int h, int[] src)
+        public readonly int[] wallId;      // per cell: index into walls, or -1
+        public readonly int[] wallHp;      // per wall
+        public readonly WallSpec[] walls;
+
+        /// <summary>Set by TryHit: the wall that was damaged (or -1), and whether this hit destroyed it.</summary>
+        public int lastWall = -1;
+        public bool lastWallDied;
+
+        public BoardGrid(int w, int h, int[] src, List<WallSpec> wallSpecs = null)
         {
             W = w;
             H = h;
@@ -21,9 +35,53 @@ namespace JellyBusters
             remaining = 0;
             for (int i = 0; i < c.Length; i++)
                 if (c[i] >= 0) remaining++;
+
+            wallId = new int[w * h];
+            for (int i = 0; i < wallId.Length; i++) wallId[i] = -1;
+            int n = wallSpecs == null ? 0 : wallSpecs.Count;
+            walls = new WallSpec[n];
+            wallHp = new int[n];
+            for (int k = 0; k < n; k++)
+            {
+                var ws = wallSpecs[k];
+                walls[k] = ws;
+                wallHp[k] = ws.hp;
+                for (int y = ws.y; y < ws.y + ws.h && y < h; y++)
+                    for (int x = ws.x; x < ws.x + ws.w && x < w; x++)
+                        wallId[y * w + x] = k;
+            }
         }
 
-        public BoardGrid Clone() { return new BoardGrid(W, H, c); }
+        BoardGrid(BoardGrid o)
+        {
+            W = o.W;
+            H = o.H;
+            c = (int[])o.c.Clone();
+            remaining = o.remaining;
+            wallId = o.wallId;                       // immutable layout, shared
+            walls = o.walls;
+            wallHp = (int[])o.wallHp.Clone();
+        }
+
+        public BoardGrid Clone() { return new BoardGrid(this); }
+
+        public int WallCount { get { return walls.Length; } }
+
+        public bool WallAlive(int k) { return wallHp[k] > 0; }
+
+        public bool Covered(int x, int y)
+        {
+            int k = wallId[y * W + x];
+            return k >= 0 && wallHp[k] > 0;
+        }
+
+        int Eff(int x, int y)
+        {
+            int i = y * W + x;
+            int k = wallId[i];
+            if (k >= 0 && wallHp[k] > 0) return WALL;
+            return c[i];
+        }
 
         public bool FirstInLine(int side, int lane, out int tx, out int ty)
         {
@@ -32,28 +90,43 @@ namespace JellyBusters
             {
                 case 0:
                     for (int y = 0; y < H; y++)
-                        if (c[y * W + lane] >= 0) { tx = lane; ty = y; return true; }
+                        if (Eff(lane, y) != -1) { tx = lane; ty = y; return true; }
                     break;
                 case 1:
                     for (int x = W - 1; x >= 0; x--)
-                        if (c[lane * W + x] >= 0) { tx = x; ty = lane; return true; }
+                        if (Eff(x, lane) != -1) { tx = x; ty = lane; return true; }
                     break;
                 case 2:
                     for (int y = H - 1; y >= 0; y--)
-                        if (c[y * W + lane] >= 0) { tx = lane; ty = y; return true; }
+                        if (Eff(lane, y) != -1) { tx = lane; ty = y; return true; }
                     break;
                 default:
                     for (int x = 0; x < W; x++)
-                        if (c[lane * W + x] >= 0) { tx = x; ty = lane; return true; }
+                        if (Eff(x, lane) != -1) { tx = x; ty = lane; return true; }
                     break;
             }
             return false;
         }
 
-        /// <summary>Removes the first cell in the line of fire when its colour matches.</summary>
+        /// <summary>
+        /// A hit lands on the first cell in the line of fire: a wall (any colour damages it) or a picture cell
+        /// whose colour matches.
+        /// </summary>
         public bool TryHit(int side, int lane, int color, out int tx, out int ty)
         {
-            if (FirstInLine(side, lane, out tx, out ty) && c[ty * W + tx] == color)
+            lastWall = -1;
+            lastWallDied = false;
+            if (!FirstInLine(side, lane, out tx, out ty)) return false;
+            int v = Eff(tx, ty);
+            if (v == WALL)
+            {
+                int k = wallId[ty * W + tx];
+                wallHp[k]--;
+                lastWall = k;
+                lastWallDied = wallHp[k] <= 0;
+                return true;
+            }
+            if (v == color)
             {
                 c[ty * W + tx] = -1;
                 remaining--;
@@ -81,7 +154,7 @@ namespace JellyBusters
             return r;
         }
 
-        /// <summary>Simulates one jelly lap alone on the belt; returns hits (cells removed from this grid).</summary>
+        /// <summary>Simulates one jelly lap alone on the belt; returns hits (cells or wall HP removed from this grid).</summary>
         public int SimLap(int color, int ammo)
         {
             int[] lanes = LapLanes(W, H);
@@ -93,6 +166,38 @@ namespace JellyBusters
                     hits++;
                     ammo--;
                 }
+            }
+            return hits;
+        }
+
+        /// <summary>
+        /// Simulates a linked group riding the belt together: member m enters m * (Speed * EntrySpacing) distance
+        /// behind the first, so members see each other's hits partway through the lap. Returns hits per member.
+        /// </summary>
+        public int[] SimGroupLap(int[] colors, int[] ammos)
+        {
+            int n = colors.Length;
+            var hits = new int[n];
+            var ammo = (int[])ammos.Clone();
+            int[] lanes = LapLanes(W, H);
+            float[] ld = BeltGeometry.LaneDist(W, H);
+            int L = lanes.Length / 2;
+            float gap = BeltGeometry.Speed * BeltGeometry.EntrySpacing;
+            var keys = new float[n * L];
+            var order = new int[n * L];
+            for (int m = 0; m < n; m++)
+                for (int i = 0; i < L; i++)
+                {
+                    keys[m * L + i] = ld[i] + m * gap + m * 1e-4f;   // tiny bias keeps member order stable on ties
+                    order[m * L + i] = m * L + i;
+                }
+            System.Array.Sort(keys, order);
+            int tx, ty;
+            for (int e = 0; e < order.Length; e++)
+            {
+                int m = order[e] / L, i = order[e] % L;
+                if (ammo[m] <= 0) continue;
+                if (TryHit(lanes[2 * i], lanes[2 * i + 1], colors[m], out tx, out ty)) { hits[m]++; ammo[m]--; }
             }
             return hits;
         }

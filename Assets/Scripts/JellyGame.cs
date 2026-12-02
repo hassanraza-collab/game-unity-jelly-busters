@@ -21,6 +21,8 @@ namespace JellyBusters
         public float flyStart, flyDur;
         public Action<Jelly> onArrive;
         public bool hidden;
+        public int order = 1000000;   // position in the generated solution (solver tie-break)
+        public int ice;               // > 0: this is an ice block with that many jellies left to melt
         public float revealT = -10f;
     }
 
@@ -51,11 +53,11 @@ namespace JellyBusters
         public static JellyGame Instance;
 
         // ---- layout ------------------------------------------------------------------------------------------
-        const float FrameScale = 0.5f;
-        static readonly Vector2 FrameCenter = new Vector2(0f, 3.25f);
+        const float FrameScale = BeltGeometry.FrameScale;
+        static readonly Vector2 FrameCenter = BeltGeometry.FrameCenter;
         const float PxW = 0.01f * FrameScale;
-        const float BeltSpeed = 1.9f;
-        const float EntrySpacing = 0.45f;
+        const float BeltSpeed = BeltGeometry.Speed;
+        const float EntrySpacing = BeltGeometry.EntrySpacing;
         const int BeltCapacity = 5;
         const float HolderY = -1.5f;
         const float QueueY0 = -2.85f;
@@ -64,10 +66,7 @@ namespace JellyBusters
         const int VisibleRows = 4;
         const float BoosterY = -7.05f;
 
-        Vector2 P(float px, float py)
-        {
-            return new Vector2(FrameCenter.x + (px - 684f) * PxW, FrameCenter.y + (791.5f - py) * PxW);
-        }
+        Vector2 P(float px, float py) { return BeltGeometry.P(px, py); }
 
         // ---- state -------------------------------------------------------------------------------------------
         Camera cam;
@@ -105,6 +104,8 @@ namespace JellyBusters
         float nextEntry;
         List<Bullet> bullets = new List<Bullet>();
         List<GameObject> holderSlots = new List<GameObject>();
+        class WallView { public Transform t; public Label label; }
+        readonly Dictionary<int, WallView> wallViews = new Dictionary<int, WallView>();
 
         public enum GState { Playing, Won, Failed }
         public GState gstate = GState.Playing;
@@ -116,7 +117,7 @@ namespace JellyBusters
         int[] stock = { 3, 3, 3, 1 }; // propeller, claw, merger(unused), +1
         public bool auto;
         float autoTimer;
-        float lastPop, lastShoot;
+        float lastPop, lastShoot, deadlockCheckAt;
         bool soundOn = true;
         Label soundLabel;
         readonly List<GameObject> hintRings = new List<GameObject>();
@@ -311,37 +312,7 @@ namespace JellyBusters
         }
 
         // ---- static scene (frame, belt path, HUD, boosters) ------------------------------------------------
-        void BuildPath()
-        {
-            path = new BeltPath();
-            float R = 110f, xl = 82f, xr = 1285f, yt = 85f, yb = 1485f, xs = 205f, yg = 1230f;
-            path.Add(P(xs, yb));
-            path.bottomD0 = 0f;
-            path.bottomX0 = P(xs, yb).x;
-            path.Add(P(xr - R, yb));
-            Arc(path, xr - R, yb - R, R, 90f, 0f);
-            path.rightD0 = path.Length;
-            path.rightY0 = P(xr, yb - R).y;
-            path.Add(P(xr, yt + R));
-            Arc(path, xr - R, yt + R, R, 0f, -90f);
-            path.topD0 = path.Length;
-            path.topX0 = P(xr - R, yt).x;
-            path.Add(P(xl + R, yt));
-            Arc(path, xl + R, yt + R, R, -90f, -180f);
-            path.leftD0 = path.Length;
-            path.leftY0 = P(xl, yt + R).y;
-            path.Add(P(xl, yg));
-        }
-
-        void Arc(BeltPath bp, float cx, float cy, float r, float a0, float a1)
-        {
-            const int steps = 10;
-            for (int i = 1; i <= steps; i++)
-            {
-                float a = Mathf.Lerp(a0, a1, i / (float)steps) * Mathf.Deg2Rad;
-                bp.Add(P(cx + r * Mathf.Cos(a), cy + r * Mathf.Sin(a)));
-            }
-        }
+        void BuildPath() { path = BeltGeometry.Path; }
 
         void BuildStaticScene()
         {
@@ -395,17 +366,7 @@ namespace JellyBusters
         }
 
         // ---- levels ------------------------------------------------------------------------------------------
-        LevelParams ParamsFor(int n)
-        {
-            var p = new LevelParams { id = n, seed = n * 7919 + 13 };
-            p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
-            p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(9, 6 + (n - 24) / 8);
-            p.columns = n <= 2 ? 2 : n <= 10 ? 3 : 4;
-            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 4, 4);
-            p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n, 24);
-            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 6, 5);
-            return p;
-        }
+        LevelParams ParamsFor(int n) { return LevelParams.For(n); }
 
         public void LoadLevel(int n)
         {
@@ -416,7 +377,7 @@ namespace JellyBusters
             var p = ParamsFor(levelNum);
             Texture2D tex = pictures.Length > 0 ? pictures[(levelNum - 1) % pictures.Length] : null;
             level = LevelGenerator.FromTexture(tex, p);
-            grid = new BoardGrid(level.w, level.h, level.cells);
+            grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
 
             gstate = GState.Playing;
             mode = Mode.None;
@@ -438,6 +399,7 @@ namespace JellyBusters
             for (int i = fxRoot.childCount - 1; i >= 0; i--) Kill(fxRoot.GetChild(i).gameObject);
             ClearPopup();
             ClearHint();
+            wallViews.Clear();
             jellies.Clear();
             belt.Clear();
             bullets.Clear();
@@ -448,12 +410,10 @@ namespace JellyBusters
         void BuildBoard()
         {
             boardRoot = new GameObject("Board").transform;
-            // grid area (in belt-frame pixels): x 205..1175, y 195..1230
-            Vector2 centre = P(690f, 712.5f);
-            float areaW = 970f * PxW, areaH = 1035f * PxW;
-            cellSize = Mathf.Min(areaW / level.w, areaH / level.h);
-            gridLeft = centre.x - level.w * cellSize * 0.5f;
-            gridBottom = centre.y - level.h * cellSize * 0.5f;
+            var lay = BeltGeometry.GridLayout(level.w, level.h);
+            cellSize = lay.cs;
+            gridLeft = lay.left;
+            gridBottom = lay.bottom;
 
             cellObjs = new GameObject[level.w * level.h];
             for (int y = 0; y < level.h; y++)
@@ -467,23 +427,20 @@ namespace JellyBusters
                 }
             }
 
+            // brick walls (overlays with a hit-point counter)
+            wallViews.Clear();
+            for (int k = 0; k < level.walls.Count; k++)
+            {
+                var ws = level.walls[k];
+                var wsr = MakeSprite(boardRoot, S("Art/UI/Brick_Wall"), new Vector3(gridLeft + (ws.x + ws.w * 0.5f) * cellSize, gridBottom + (ws.y + ws.h * 0.5f) * cellSize, 0), 1f, 9);
+                wsr.transform.localScale = new Vector3(ws.w * cellSize / 2.42f, ws.h * cellSize / 2.84f, 1f);
+                var lab = MakeLabel(boardRoot, ws.hp.ToString(), Mathf.Min(0.09f, ws.h * cellSize * 0.16f), Color.white, 12, wsr.transform.position);
+                wallViews[k] = new WallView { t = wsr.transform, label = lab };
+            }
+
             // lane distances along the belt (same order as BoardGrid.LapLanes)
             lapLanes = BoardGrid.LapLanes(level.w, level.h);
-            int n = lapLanes.Length / 2;
-            laneDist = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                int side = lapLanes[2 * i], lane = lapLanes[2 * i + 1];
-                float cx = gridLeft + (lane + 0.5f) * cellSize;
-                float cy = gridBottom + (lane + 0.5f) * cellSize;
-                switch (side)
-                {
-                    case 0: laneDist[i] = path.bottomD0 + (cx - path.bottomX0); break;
-                    case 1: laneDist[i] = path.rightD0 + (cy - path.rightY0); break;
-                    case 2: laneDist[i] = path.topD0 + (path.topX0 - cx); break;
-                    default: laneDist[i] = path.leftD0 + (path.leftY0 - cy); break;
-                }
-            }
+            laneDist = BeltGeometry.LaneDist(level.w, level.h);
         }
 
         Vector3 CellPos(int x, int y)
@@ -502,7 +459,8 @@ namespace JellyBusters
                 columns[c] = new List<Jelly>();
                 foreach (var spec in level.columns[c])
                 {
-                    var j = NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    var j = spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    j.order = spec.order;
                     j.state = JState.Queue;
                     j.col = c;
                     columns[c].Add(j);
@@ -523,6 +481,44 @@ namespace JellyBusters
             if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
             jellies.Add(j);
             return j;
+        }
+
+        Jelly NewIce(int counter)
+        {
+            var j = new Jelly { color = 0, ammo = 0, group = -1, ice = counter };
+            var sr = MakeSprite(jellyRoot, S("Art/UI/Ice_Cube"), Vector3.zero, 1.0f, 20);
+            j.sr = sr;
+            j.t = sr.transform;
+            j.label = MakeLabel(j.t, counter.ToString(), 0.1f, Color.white, 21, new Vector3(0, 0f, 0));
+            jellies.Add(j);
+            return j;
+        }
+
+        /// <summary>Each jelly that leaves the queue counts 1 off every ice block; at 0 the ice melts away.</summary>
+        void MeltIce(int n)
+        {
+            if (n <= 0) return;
+            for (int c = 0; c < columns.Length; c++)
+            {
+                bool changed = false;
+                for (int i = columns[c].Count - 1; i >= 0; i--)
+                {
+                    var j = columns[c][i];
+                    if (j.ice <= 0) continue;
+                    j.ice -= n;
+                    if (j.ice <= 0)
+                    {
+                        columns[c].RemoveAt(i);
+                        j.state = JState.Gone;
+                        jellies.Remove(j);
+                        Shrink(j.t, 0.3f);
+                        Play("Pop", 0.6f);
+                        changed = true;
+                    }
+                    else j.label.Set(j.ice.ToString());
+                }
+                if (changed) LayoutColumn(c, false);
+            }
         }
 
         /// <summary>Turns a hidden "?" jelly into its real colour and ammo, with a little pop.</summary>
@@ -626,6 +622,11 @@ namespace JellyBusters
             UpdateHint();
             if (Now > toastUntil && mode == Mode.None && hintLabel.main.text.Length > 0 && !hintHeld) Hint("");
             if (gstate == GState.Playing && grid != null && grid.remaining == 0 && bullets.Count == 0) Win();
+            if (gstate == GState.Playing && CurrentScreen == GameScreen.Game && grid != null && grid.remaining > 0 && Now >= deadlockCheckAt)
+            {
+                deadlockCheckAt = Now + 1f;
+                if (BeltUsed() == 0 && bullets.Count == 0 && IsDeadlocked()) Deadlock();
+            }
         }
 
         bool hintHeld;
@@ -728,6 +729,7 @@ namespace JellyBusters
 
         void OnJellyTapped(Jelly j)
         {
+            if (j.ice > 0) { Toast("Frozen! It melts as jellies leave the queue"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
             if (mode == Mode.Claw) { UseClaw(j); return; }
             if (j.state == JState.Queue && j.row != 0)
@@ -745,7 +747,7 @@ namespace JellyBusters
             if (j.group < 0) { u.Add(j); return u; }
             foreach (var m in jellies)
                 if (m.group == j.group && m.state != JState.Gone) u.Add(m);
-            u.Sort((a, b) => a.col.CompareTo(b.col));
+            u.Sort((a, b) => (a.state == JState.Holder ? a.slot : a.col).CompareTo(b.state == JState.Holder ? b.slot : b.col));
             return u;
         }
 
@@ -773,12 +775,14 @@ namespace JellyBusters
         {
             ClearHint();
             Vector3 gate = path.Eval(0f);
+            int leftQueue = 0;
             foreach (var j in unit)
             {
                 if (j.state == JState.Queue)
                 {
                     columns[j.col].Remove(j);
                     LayoutColumn(j.col, false);
+                    leftQueue++;
                 }
                 else if (j.state == JState.Holder) { holder[j.slot] = null; }
                 j.state = JState.Flying;
@@ -794,6 +798,7 @@ namespace JellyBusters
                 j.flyDur = entry - Now;
                 j.onArrive = EnterBelt;
             }
+            MeltIce(leftQueue);
         }
 
         void EnterBelt(Jelly j)
@@ -882,7 +887,9 @@ namespace JellyBusters
                 if (grid.TryHit(lapLanes[2 * i], lapLanes[2 * i + 1], j.color, out tx, out ty))
                 {
                     j.ammo--;
-                    Shoot(j, tx, ty, 0f);
+                    bool wallHit = grid.lastWall >= 0;
+                    Shoot(j, tx, ty, 0f, wallHit);
+                    if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied);
                     j.label.Set(j.ammo.ToString());
                     if (j.ammo <= 0)
                     {
@@ -894,12 +901,26 @@ namespace JellyBusters
             }
         }
 
-        void Shoot(Jelly j, int tx, int ty, float delay)
+        void UpdateWall(int k, bool died)
+        {
+            WallView v;
+            if (!wallViews.TryGetValue(k, out v)) return;
+            if (died)
+            {
+                wallViews.Remove(k);
+                Shrink(v.t, 0.3f);
+                Shrink(v.label.main.transform.parent, 0.3f);
+                Play("Pop", 0.7f);
+            }
+            else v.label.Set(grid.wallHp[k].ToString());
+        }
+
+        void Shoot(Jelly j, int tx, int ty, float delay, bool wallHit = false)
         {
             if (Now - lastShoot > 0.09f) { Play("Shoot", 0.22f); lastShoot = Now; }
             int idx = ty * level.w + tx;
-            var cell = cellObjs[idx];
-            cellObjs[idx] = null;
+            GameObject cell = null;
+            if (!wallHit) { cell = cellObjs[idx]; cellObjs[idx] = null; }
             var go = new GameObject("bullet");
             go.transform.SetParent(fxRoot, false);
             var sr = go.AddComponent<SpriteRenderer>();
@@ -956,12 +977,14 @@ namespace JellyBusters
         void Vanish(Jelly j)
         {
             if (j.state == JState.Gone) return;
+            bool wasQueue = j.state == JState.Queue;
             if (j.state == JState.Queue) { columns[j.col].Remove(j); LayoutColumn(j.col, false); }
             else if (j.state == JState.Holder) holder[j.slot] = null;
             else if (j.state == JState.Belt) belt.Remove(j);
             j.state = JState.Gone;
             jellies.Remove(j);
             Shrink(j.t, 0.18f);
+            if (wasQueue) MeltIce(1);
         }
 
         void OnLapEnd(Jelly j)
@@ -1094,11 +1117,12 @@ namespace JellyBusters
 
         void UsePropeller(Jelly j)
         {
+            if (j.ice > 0) { Toast("Ice cannot be picked"); return; }
             Reveal(j);
             var targets = new List<Vector2Int>();
             for (int y = 0; y < level.h; y++)
                 for (int x = 0; x < level.w; x++)
-                    if (grid.c[y * level.w + x] == j.color) targets.Add(new Vector2Int(x, y));
+                    if (grid.c[y * level.w + x] == j.color && !grid.Covered(x, y)) targets.Add(new Vector2Int(x, y));
             if (targets.Count == 0) { Toast("Nothing of this colour is left"); return; }
             Vector2 c = new Vector2(level.w * 0.5f, level.h * 0.5f);
             targets.Sort((a, b) => (a - c).sqrMagnitude.CompareTo((b - c).sqrMagnitude));
@@ -1120,6 +1144,7 @@ namespace JellyBusters
 
         void UseClaw(Jelly j)
         {
+            if (j.ice > 0) { Toast("Ice cannot be picked"); return; }
             Reveal(j);
             var unit = UnitOf(j);
             if (TrySend(unit, true)) { stock[1]--; Play("ClawIn"); EndMode(); }
@@ -1134,12 +1159,12 @@ namespace JellyBusters
             for (int c = 0; c < columns.Length; c++)
             {
                 cols[c] = new List<int[]>();
-                foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group });
+                foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order });
             }
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
             for (int i = 0; i < holderCap; i++)
-                if (holder[i] != null) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group }); }
+                if (holder[i] != null) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order }); }
 
             LevelGenerator.Move mv;
             if (!LevelGenerator.PlanNext(grid, cols, hv, holderCap, out mv, budget, fallbackBest)) return false;
@@ -1156,7 +1181,12 @@ namespace JellyBusters
             if (BeltUsed() > 0) return;     // play one move at a time, exactly like the solver assumes
 
             List<Jelly> unit;
-            if (PlanLive(out unit, 40000, false)) { TrySend(unit, false); return; }
+            if (PlanLive(out unit, 12000, true))
+            {
+                if (LevelGenerator.LastUsedFallback) Debug.Log("AUTOFALLBACK " + DebugState() + " wallHp=" + (grid.walls.Length > 0 ? WallHpTotal : 0) + " unit=" + unit.Count + " nodes=" + LevelGenerator.LastNodes);
+                TrySend(unit, false);
+                return;
+            }
             // no winning plan from here: try the propeller on a leftover jelly
             foreach (var j in jellies)
             {
@@ -1222,6 +1252,58 @@ namespace JellyBusters
             public string text;
             public Action act;
             public Sprite sprite;
+        }
+
+        // ---- deadlock: nothing can reach the remaining cells ----------------------------------------------------------
+        bool Available(Jelly m) { return (m.state == JState.Queue && m.row == 0 && m.ice <= 0) || m.state == JState.Holder; }
+
+        bool UnitHits(List<Jelly> unit)
+        {
+            var g = grid.Clone();
+            int hits = 0;
+            foreach (var m in unit) hits += g.SimLap(m.color, m.ammo);
+            return hits > 0;
+        }
+
+        bool IsDeadlocked()
+        {
+            // 1. any jelly (or linked group) that can be tapped now and would hit something
+            foreach (var j in jellies)
+            {
+                if (j.ice > 0 || !Available(j)) continue;
+                var u = UnitOf(j);
+                bool ok = true;
+                foreach (var m in u) if (!Available(m)) ok = false;
+                if (ok && u.Count <= BeltCapacity && UnitHits(u)) return false;
+            }
+            // 2. boosters that could still help
+            if (stock[1] > 0)
+                foreach (var j in jellies)
+                    if (j.state == JState.Queue && j.ice <= 0 && UnitHits(UnitOf(j))) return false;
+            if (stock[0] > 0)
+                foreach (var j in jellies)
+                {
+                    if (j.ice > 0 || j.ammo <= 0 || (j.state != JState.Queue && j.state != JState.Holder)) continue;
+                    for (int y = 0; y < level.h; y++)
+                        for (int x = 0; x < level.w; x++)
+                            if (grid.c[y * level.w + x] == j.color && !grid.Covered(x, y)) return false;
+                }
+            if (stock[2] > 0 && HasMergeOptions()) return false;
+            return true;
+        }
+
+        void Deadlock()
+        {
+            gstate = GState.Failed;
+            Play("Fail");
+            Schedule(0.5f, ShowDeadlock);
+        }
+
+        void ShowDeadlock()
+        {
+            Action lose = () => { Lives.Lose(); ShowLevelCard(); };
+            OpenPopup("No Moves Left!", "No jelly can reach the remaining cells.", lose,
+                new PopBtn { text = "Continue", act = lose });
         }
 
         void Win()
@@ -1507,6 +1589,15 @@ namespace JellyBusters
         public bool SoundOn { get { return soundOn; } }
         public int HintCount { get { return hintTargets.Count; } }
         public Vector3 HintTargetPos(int i) { return hintTargets[i].t.position; }
+        public int WallCount { get { return wallViews.Count; } }
+        public int WallHpTotal { get { int n = 0; for (int k = 0; k < grid.walls.Length; k++) if (grid.wallHp[k] > 0) n += grid.wallHp[k]; return n; } }
+        public int IceCount { get { int n = 0; foreach (var j in jellies) if (j.ice > 0) n++; return n; } }
+        public int IceCounterSum { get { int n = 0; foreach (var j in jellies) if (j.ice > 0) n += j.ice; return n; } }
+        public bool HeadIsIce(int col) { return columns[col].Count > 0 && columns[col][0].ice > 0; }
+        public Vector3 QueueHomePos(int col, int row) { return columns[col][row].home; }
+        public int QueueLength(int col) { return columns[col].Count; }
+        public bool IceAt(int col, int row) { return columns[col].Count > row && columns[col][row].ice > 0; }
+        public void DebugRemoveAllJellies() { for (int i = jellies.Count - 1; i >= 0; i--) Kill(jellies[i].t.gameObject); jellies.Clear(); for (int c = 0; c < columns.Length; c++) columns[c].Clear(); for (int i = 0; i < holder.Length; i++) holder[i] = null; belt.Clear(); }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
