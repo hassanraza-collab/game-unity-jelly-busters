@@ -882,10 +882,17 @@ namespace JellyBusters
         void Toast(string s) { Hint(s); toastUntil = Now + 1.6f; }
 
         // ---- input -----------------------------------------------------------------------------------------------
+        float fpsT; int fpsN;
         void Update()
         {
             HandleInput();
             Tick(Time.deltaTime);
+            // development builds log the frame rate every 5 s (read with adb logcat -s Unity)
+            if (Debug.isDebugBuild && !Application.isEditor)
+            {
+                fpsN++; fpsT += Time.unscaledDeltaTime;
+                if (fpsT >= 5f) { Debug.Log("JELLYFPS " + (fpsN / fpsT).ToString("0.0") + " screen=" + CurrentScreen + " jellies=" + jellies.Count + " cells=" + (grid != null ? grid.remaining : 0)); fpsN = 0; fpsT = 0f; }
+            }
         }
 
         public void Tick(float dt)
