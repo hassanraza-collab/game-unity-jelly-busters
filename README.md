@@ -1,0 +1,39 @@
+# Jelly Busters clone (Unity 6000.3.25f1, URP 2D, non-commercial)
+
+Reference game: *Jelly Busters* by Moon Active. Assets come from the exported project in `../ExportedProject`
+(non-commercial use permitted by the owner). Mechanics are documented in `../Catalogue/REFERENCE.md`.
+
+## How the game works (implemented)
+- Pixel picture in the middle, conveyor loop around it, 5-slot holder, queue columns, 4 boosters.
+- Tap the front jelly of a column: it rides the belt (max 5 at once) and fires inward along rows/columns, removing the
+  first cell in its line of fire only if the colour matches (1 ammo per cell).
+- Jellies with ammo left return to the holder; holder full = "Out of Space" (fail).
+- Linked pairs ("Jelly Buddies") move together; a spent partner keeps its slot until the whole group is finished.
+- Boosters: Propeller (jelly shoots its colour anywhere), Claw (take any jelly from the queue), +1 holder slot. Merger is a stub.
+- Levels are generated from pictures (`Assets/Resources/Pictures`) and verified solvable by a depth-first solver.
+
+## Code map (`Assets/Scripts`)
+| File | Role |
+|---|---|
+| `BoardGrid.cs` | grid + line-of-fire rule + lap simulation (shared by game, generator, solver) |
+| `LevelGenerator.cs` | picture -> palette grid -> jelly queue; DFS solver (`Solve`, `PlanNext`) |
+| `JellyGame.cs` | the game: rendering, belt, input, boosters, popups, auto-player; builds everything from code |
+| `BeltPath.cs` | rounded-rectangle conveyor path |
+| `Palette.cs`, `LevelData.cs` | colours, level model |
+
+## Working in batch mode (no Editor needed)
+Run from the project folder; the Editor must NOT have the project open.
+```powershell
+# one-off: import settings + bake the 14 jelly colours
+unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchSetup -logFile Logs/setup.log
+# verify levels 1-40 are solvable
+unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchVerifyLevels -logFile Logs/verify.log
+# scripted tap test (queue, propeller, claw, +1, win popup)
+unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchTapTest -logFile Logs/tap.log
+# headless playtest with screenshots: JELLY_LEVEL, JELLY_SECONDS, JELLY_SHOTS=10,40, JELLY_OUT=<folder>
+unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlaytest -logFile Logs/play.log
+```
+`JellyGame.Tick(dt)` steps the game without Play mode, so playtests and renders run in batch mode.
+
+## Not built yet
+Hidden "?" jellies, Merger booster, lives, shop/coins sinks, blockers, music/sfx polish, hint button, lobby/level map.
