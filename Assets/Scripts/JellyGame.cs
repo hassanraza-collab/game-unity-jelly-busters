@@ -471,7 +471,7 @@ namespace JellyBusters
         Jelly NewJelly(int color, int ammo, int group, bool hidden = false)
         {
             var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
-            var spr = S("Art/Jellies/Jelly_" + (hidden ? 9 : color));
+            var spr = S("Art/Jellies/Jelly_" + (hidden ? Palette.White : color));
             var sr = MakeSprite(jellyRoot, spr, Vector3.zero, 0.58f, 20);
             j.sr = sr;
             j.t = sr.transform;
@@ -1497,7 +1497,7 @@ namespace JellyBusters
             // jelly parade
             for (int i = 0; i < 6; i++)
             {
-                var jr = MakeSprite(lobbyRoot, S("Art/Jellies/Jelly_" + new[] { 0, 1, 2, 3, 4, 5 }[i]), new Vector3(-3.1f + i * 1.24f, 2.2f, 0), 0.55f, 20);
+                var jr = MakeSprite(lobbyRoot, S("Art/Jellies/Jelly_" + Palette.IndexOf(new[] { "01_red", "03_orange", "04_yellow", "21_green", "19_cyan", "15_blue" }[i])), new Vector3(-3.1f + i * 1.24f, 2.2f, 0), 0.55f, 20);
                 lobbyJellies.Add(jr.transform);
             }
 

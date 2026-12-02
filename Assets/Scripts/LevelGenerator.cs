@@ -109,9 +109,9 @@ namespace JellyBusters
             int bg = -1;
             if (anyTransparent)
             {
-                int[] pref = { 12, 4, 13, 9, 8, 3, 1 };
+                int[] pref = { Palette.IndexOf("23_creme"), Palette.IndexOf("19_cyan"), Palette.IndexOf("27_grey"), Palette.IndexOf("28_white"), Palette.IndexOf("07_pink"), Palette.IndexOf("21_green"), Palette.IndexOf("03_orange") };
                 foreach (int c in pref) if (!chosen.Contains(c)) { bg = c; break; }
-                if (bg < 0) bg = 12;
+                if (bg < 0) bg = Palette.IndexOf("23_creme");
                 chosen.Add(bg);
             }
             if (chosen.Count == 0) chosen.Add(0);

@@ -44,6 +44,10 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## Palette
+The 28 picture colours are the original game's (`PixelFightGroupsColorConfiguration.asset`, extracted to `Catalogue/data/palette.json`;
+the 5 chain colours and pair white/black are in the same file for later use). Jelly sprites `Jelly_0..27` are baked from them.
+
 ## Levels: 500 + endless
 - Campaign = 500 levels (`LevelParams.MaxLevel`). Finishing level 500 pays an ALL CLEAR bonus (500 coins, once), then the game continues
   endlessly (Level 501, 502, ...) at the hardest settings; there is no reset.
