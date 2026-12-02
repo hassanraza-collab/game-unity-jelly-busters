@@ -101,14 +101,20 @@ namespace JellyBusters
             var c = Clip(name);
             if (c == null || !Application.isPlaying) return;
             music.clip = c;
-            music.mute = !Enabled;
+            music.mute = !Enabled || !MusicOn;
             music.Play();
         }
 
+        public static bool MusicOn = true;
         public static void SetEnabled(bool on)
         {
             Enabled = on;
-            if (music != null) music.mute = !on;
+            if (music != null) music.mute = !on || !MusicOn;
+        }
+        public static void SetMusicOn(bool on)
+        {
+            MusicOn = on;
+            if (music != null) music.mute = !Enabled || !on;
         }
     }
 }

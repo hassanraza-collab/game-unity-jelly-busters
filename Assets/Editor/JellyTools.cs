@@ -20,6 +20,28 @@ public class ArtImporter : AssetPostprocessor
             ti.isReadable = true;
             ti.textureCompression = TextureImporterCompression.Uncompressed;
         }
+        // popup art from the original: 9-slice borders (left, bottom, right, top in px) and ppu chosen so the borders fit our panels
+        string fn = Path.GetFileNameWithoutExtension(assetPath);
+        Vector4 border; float ppu;
+        if (assetPath.Contains("/Art/Popup/") && PopupSlices(fn, out border, out ppu))
+        {
+            ti.spritePixelsPerUnit = ppu;
+            ti.spriteBorder = border;
+            var st = new TextureImporterSettings();
+            ti.ReadTextureSettings(st);
+            st.spriteMeshType = SpriteMeshType.FullRect;
+            ti.SetTextureSettings(st);
+        }
+    }
+
+    static bool PopupSlices(string n, out Vector4 b, out float ppu)
+    {
+        switch (n)
+        {
+            case "GenericPopups_Base_Generic_BG": b = new Vector4(511, 386, 511, 360); ppu = 190; return true;
+            case "Green_Button": b = new Vector4(38, 85, 39, 71); ppu = 170; return true;
+        }
+        b = Vector4.zero; ppu = 100; return false;
     }
 }
 
@@ -903,5 +925,50 @@ public static class JellyTools
         var hap = new System.Collections.Generic.HashSet<string>(Haptics.Log);
         Debug.Log("FEELTEST events sounds=[" + string.Join(",", snd) + "] haptics=[" + string.Join(",", hap) + "] counts sounds=" + SoundBank.Log.Count + " haptics=" + Haptics.Log.Count);
         Debug.Log("FEELTEST DONE fails=" + fails);
+    }
+
+    /// <summary>Phase 3: renders each screen/flow to Logs/screens for a side-by-side review with docs/reference/screens.</summary>
+    public static void BatchScreensTest()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        JellyGame.ForceFtue = true;
+        Directory.CreateDirectory("Logs/screens");
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("SCREENS " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        run(1.2f);
+        Capture(g.Cam, "Logs/screens/01_level1_tutorial.png");
+        g.DebugShowPause(); run(0.4f);
+        check("pause opens", g.PopupOpen);
+        Capture(g.Cam, "Logs/screens/02_pause.png");
+        g.TapWorld(JellyGame.PopupButtonPosN(0)); run(0.3f);
+        check("continue closes pause", !g.PopupOpen);
+        g.DebugClaw(); run(0.4f);
+        Capture(g.Cam, "Logs/screens/03_claw.png");
+        g.DebugClaw(); run(0.2f);
+        g.DebugFail(); run(1.0f);
+        check("out of space opens", g.PopupOpen);
+        Capture(g.Cam, "Logs/screens/04_out_of_space.png");
+        g.TapWorld(JellyGame.PopupClosePos); run(0.4f);
+        Capture(g.Cam, "Logs/screens/05_are_you_sure.png");
+        g.LoadLevel(2); run(0.6f);
+        g.DebugWin(); run(1.2f);
+        Capture(g.Cam, "Logs/screens/06_win_celebration.png");
+        run(1.6f);
+        check("win popup after the celebration", g.PopupOpen);
+        Capture(g.Cam, "Logs/screens/07_win_popup.png");
+        g.DebugGoToLevelForTest(17); run(0.4f);
+        Capture(g.Cam, "Logs/screens/08_level_popup.png");
+        g.LoadLevel(7); run(1.0f);
+        check("feature unlock popup on level 7", g.PopupOpen);
+        Capture(g.Cam, "Logs/screens/09_feature_unlock.png");
+        JellyGame.ForceFtue = false;
+        Debug.Log("SCREENS DONE fails=" + fails);
     }
 }
