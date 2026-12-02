@@ -90,7 +90,7 @@ namespace JellyBusters
         Mesh jellyMesh;
         public static bool Use3DJellies = true;
         Font font;
-        Sprite whiteSprite, cellSprite, circleSprite;
+        Sprite whiteSprite, cellSprite, circleSprite, trailSprite;
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
         readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
         AudioSource sfx, music;
@@ -212,6 +212,7 @@ namespace JellyBusters
             whiteSprite = MakeWhite();
             cellSprite = MakeCellSprite();
             circleSprite = MakeCircle();
+            trailSprite = MakeTrail();
 
             SoundBank.Init(gameObject);
             SoundBank.SetEnabled(soundOn);
@@ -327,6 +328,27 @@ namespace JellyBusters
             t.Apply();
             t.filterMode = FilterMode.Bilinear;
             return Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+        }
+
+        // tapered streak: full width and opaque at the top (the ball end), thin and transparent at the bottom
+        static Sprite MakeTrail()
+        {
+            const int W = 16, H = 64;
+            var t = new Texture2D(W, H, TextureFormat.RGBA32, false);
+            for (int y = 0; y < H; y++)
+            {
+                float v = (y + 0.5f) / H;
+                float half = 0.5f * Mathf.Lerp(0.15f, 1f, v);
+                for (int x = 0; x < W; x++)
+                {
+                    float u = Mathf.Abs((x + 0.5f) / W - 0.5f);
+                    float a = Mathf.Clamp01((half - u) * W) * Mathf.Pow(v, 1.4f);
+                    t.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            }
+            t.Apply();
+            t.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), H);
         }
 
         static Sprite MakeCircle()
@@ -1536,6 +1558,11 @@ namespace JellyBusters
             if (j.d >= path.Length) { OnLapEnd(j); return; }
             Vector2 p = path.Eval(j.d);
             j.t.position = new Vector3(p.x, p.y, 0);
+            Vector2 tq = path.Eval(Mathf.Min(path.Length, j.d + 0.08f)) - path.Eval(Mathf.Max(0f, j.d - 0.08f));
+            float want = Mathf.Atan2(tq.y, tq.x) * Mathf.Rad2Deg;
+            float cur = j.t.eulerAngles.z;
+            j.t.rotation = Quaternion.Euler(0, 0, Mathf.LerpAngle(cur, want, 1f - Mathf.Exp(-18f * dt)));
+            j.label.main.transform.parent.rotation = Quaternion.identity;   // the ammo number stays upright
         }
 
         void FireBetween(Jelly j, float a, float b)
@@ -1592,16 +1619,17 @@ namespace JellyBusters
             sr.sortingOrder = 41;
             Color bc = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.25f);
             sr.color = bc;
-            go.transform.localScale = Vector3.one * (0.17f / circleSprite.bounds.size.x);   // original bullet: a small ball (scale 0.2)
+            go.transform.localScale = Vector3.one * (0.2f / circleSprite.bounds.size.x);   // original bullet: a small ball (scale 0.2)
             var tgo = new GameObject("trail");
             tgo.transform.SetParent(fxRoot, false);
             var tsr = tgo.AddComponent<SpriteRenderer>();
             tsr.sprite = whiteSprite;
             tsr.sharedMaterial = spriteMat;
             tsr.sortingOrder = 40;
-            tsr.color = new Color(bc.r, bc.g, bc.b, 0.45f);
+            tsr.color = new Color(bc.r, bc.g, bc.b, 0.75f);
+            tsr.sprite = trailSprite;
             Vector3 from = j.t.position, to = CellPos(tx, ty);
-            float dur = GameConfig.BulletTravelTime;          // original: every bullet flies for 0.5 s
+            float dur = Mathf.Clamp(Vector3.Distance(from, to) / GameConfig.BulletSpeed, 0.03f, GameConfig.BulletTravelTime);   // original: 18 u/s, capped at 0.5 s
             var b = new Bullet { t = go.transform, trail = tgo.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
             go.SetActive(delay <= 0f);
             tgo.SetActive(false);
@@ -1631,15 +1659,16 @@ namespace JellyBusters
                     b.t.position = p;
                     if (b.trail != null)
                     {
-                        // trail: 0.25 s of travel behind the ball (original TrailRenderer time 0.25, width 0.2)
-                        Vector3 back = Vector3.Lerp(b.from, b.to, Mathf.Max(0f, k - 0.25f / b.dur));
+                        // trail: a tapered streak behind the ball, up to ~1.2 u (seen on the real game; TrailRenderer width 0.2)
+                        float back01 = Mathf.Max(0f, k - 1.2f / Mathf.Max(0.01f, Vector3.Distance(b.from, b.to)));
+                        Vector3 back = Vector3.Lerp(b.from, b.to, back01);
                         Vector3 d = p - back;
                         if (d.sqrMagnitude > 1e-6f)
                         {
                             if (!b.trail.gameObject.activeSelf) b.trail.gameObject.SetActive(true);
                             b.trail.position = (p + back) * 0.5f;
                             b.trail.rotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
-                            b.trail.localScale = new Vector3(0.11f, d.magnitude, 1f);
+                            b.trail.localScale = new Vector3(0.19f / trailSprite.bounds.size.x, d.magnitude / trailSprite.bounds.size.y, 1f);
                         }
                     }
                 }

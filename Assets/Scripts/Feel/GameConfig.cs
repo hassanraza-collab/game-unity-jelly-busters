@@ -12,7 +12,8 @@ namespace JellyBusters
         public const int BeltTrays = 5;                     // _treadmillTrayCountBase
         public const int HolderCapacity = 5;
         public const int QueueColumnsBase = 3;
-        public const float BulletTravelTime = 0.5f;         // _bulletTravelTime
+        public const float BulletTravelTime = 0.5f;         // _bulletTravelTime (upper bound)
+        public const float BulletSpeed = 18f;               // PixelFightBulletsView _bulletFlySpeed; matches the real game (~1.8 u in 0.09 s)
         public const float EntryGap = 1.25f;                // world units between jellies that enter the belt back to back (measured on the real belt)
 
         // JellyBusters_Voxel_Prefab
