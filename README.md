@@ -44,6 +44,12 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
 - Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest`, `BatchHintTest`, `BatchBlockerTest` (see `Assets/Editor/JellyTools.cs`).
 
+## Android (phone / BlueStacks)
+`unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BuildAndroid` builds a debug APK (IL2CPP, ARM64, portrait, API 24+) to `Builds/JellyBustersClone.apk`
+(package `com.noncommercial.jellybustersclone`; `Builds/` is git-ignored). Unity 6.3 no longer builds x86-64 Android, so the APK is ARM64 only; BlueStacks 5 (Android 9) runs it
+through its ARM translation. The sprite shader is a real asset (`Resources/SpriteUnlit.mat`) so player builds include it.
+Install: `adb connect 127.0.0.1:5555`, then `adb -s 127.0.0.1:5555 install -r Builds/JellyBustersClone.apk` (adb is in the Unity Android SDK `platform-tools`).
+
 ## VFX / audio
 Lightweight particles (no ParticleSystem, so they also run in batch tests): cell bursts, confetti on win, brick-chunk burst + camera shake when a wall breaks,
 melt bursts for ice/cones, sparkle when a jelly vanishes; pop sound pitch varies. Music + sfx from the original (tap, pop, shoot, claw, merger,

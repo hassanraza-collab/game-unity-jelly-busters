@@ -653,6 +653,43 @@ public static class JellyTools
         Object.DestroyImmediate(tex);
     }
 
+    /// <summary>Creates Resources/SpriteUnlit.mat (the 2D unlit sprite shader) so player builds include the shader.</summary>
+    public static void EnsureMaterials()
+    {
+        const string path = "Assets/Resources/SpriteUnlit.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+        var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        AssetDatabase.CreateAsset(new Material(sh), path);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Created " + path + " with shader " + sh.name);
+    }
+
+    /// <summary>Batch entry point: builds a debug Android APK (IL2CPP, ARM64, portrait) to Builds/JellyBustersClone.apk.</summary>
+    public static void BuildAndroid()
+    {
+        EnsureMaterials();
+        PlayerSettings.companyName = "NonCommercial";
+        PlayerSettings.productName = "Jelly Busters Clone";
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.noncommercial.jellybustersclone");
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/SampleScene.unity", true) };
+        Directory.CreateDirectory("Builds");
+        var opts = new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/SampleScene.unity" },
+            locationPathName = "Builds/JellyBustersClone.apk",
+            target = BuildTarget.Android,
+            options = BuildOptions.Development
+        };
+        var report = UnityEditor.BuildPipeline.BuildPlayer(opts);
+        Debug.Log("ANDROIDBUILD result=" + report.summary.result + " size=" + report.summary.totalSize + " errors=" + report.summary.totalErrors);
+        if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
     [MenuItem("Jelly/Reimport Art")]
     public static void ReimportArt()
     {

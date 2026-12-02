@@ -1,0 +1,12 @@
+# ninja log v5
+47	441	8179004450712952	FramePacing/CMakeFiles/swappywrapper.dir/UnitySwappyWrapper.cpp.o	aeffb7fe0fc2266
+443	972	8179004455391208	D:/Projects/Ripped/Jelly/JellyBustersClone/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/Debug/3i4w6a1m/obj/arm64-v8a/libswappywrapper.so	e3e64ab03a006dad
+20	2058	8179004466823196	GameActivity/CMakeFiles/game.dir/UGAInputKeyEvent.cpp.o	b3ae657da3f3ff4f
+10	2064	8179004466842678	GameActivity/CMakeFiles/game.dir/UGAConfiguration.cpp.o	687d171667b17a1f
+27	2081	8179004467080431	GameActivity/CMakeFiles/game.dir/UGAEntry.cpp.o	4743dd7a892b90f
+33	2086	8179004467111069	GameActivity/CMakeFiles/game.dir/UGAInputMotionEvent.cpp.o	d2e7fb7eec7f691b
+6	2113	8179004467364563	GameActivity/CMakeFiles/game.dir/UGADebug.cpp.o	1bc9dbd755820621
+14	2248	8179004468709000	GameActivity/CMakeFiles/game.dir/UGAInput.cpp.o	f40fdb4f1128cfe9
+1	2281	8179004469013328	GameActivity/CMakeFiles/game.dir/UGAApplication.cpp.o	9a954a3d8ec68af1
+39	2300	8179004469231300	GameActivity/CMakeFiles/game.dir/UGASoftKeyboard.cpp.o	f7bd1b98255700c3
+2300	2417	8179004470444306	D:/Projects/Ripped/Jelly/JellyBustersClone/Library/Bee/Android/Prj/IL2CPP/Gradle/unityLibrary/build/intermediates/cxx/Debug/3i4w6a1m/obj/arm64-v8a/libgame.so	99855d3664c6bd0d

@@ -171,9 +171,15 @@ namespace JellyBusters
             float aspect = AspectOverride > 0f ? AspectOverride : (float)Screen.width / Mathf.Max(1, Screen.height);
             cam.orthographicSize = Mathf.Max(8f, 4.7f / Mathf.Max(0.3f, aspect));
 
-            var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
-            if (sh == null) sh = Shader.Find("Sprites/Default");
-            spriteMat = new Material(sh);
+            // A material asset in Resources (created by JellyTools) guarantees the shader is included in player builds;
+            // Shader.Find alone fails in builds when no asset references the shader.
+            spriteMat = Resources.Load<Material>("SpriteUnlit");
+            if (spriteMat == null)
+            {
+                var sh = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+                if (sh == null) sh = Shader.Find("Sprites/Default");
+                spriteMat = new Material(sh);
+            }
             font = Resources.Load<Font>("Fonts/Lato-Black");
             if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
