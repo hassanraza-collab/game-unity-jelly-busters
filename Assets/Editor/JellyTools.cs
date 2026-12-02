@@ -308,6 +308,55 @@ public static class JellyTools
         Debug.Log("LOBBYTEST DONE fails=" + fails);
     }
 
+    /// <summary>Merger booster: same-colour holder jellies merge (ammo added), spent ones are cleaned up, gaps close.</summary>
+    public static void BatchMergerTest()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("MERGERTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        // nothing to merge: distinct colours
+        g.DebugAddHolder(0, 5, -1); g.DebugAddHolder(4, 3, -1); g.DebugAddHolder(3, 2, -1);
+        int stock0 = g.StockOf(2);
+        g.TapWorld(JellyGame.BoosterPos(2));
+        run(0.5f);
+        check("merger with nothing to merge is refused and keeps its stock", g.StockOf(2) == stock0 && g.HolderUsed == 3);
+
+        // merge: add same colours
+        g.DebugAddHolder(0, 7, -1); g.DebugAddHolder(4, 4, -1);
+        check("holder is full of 5 before merging", g.HolderUsed == 5);
+        Capture(g.Cam, "Logs/shots/merger_before.png");
+        g.TapWorld(JellyGame.BoosterPos(2));
+        run(0.15f);
+        Capture(g.Cam, "Logs/shots/merger_during.png");
+        run(1.5f);
+        check("same colours merged into one jelly each", g.HolderCount(0) == 1 && g.HolderCount(4) == 1 && g.HolderCount(3) == 1);
+        check("ammo is added together (5+7=12, 3+4=7)", g.HolderAmmo(0) == 12 && g.HolderAmmo(4) == 7);
+        check("slots are freed (3 jellies left) and stock used", g.HolderUsed == 3 && g.StockOf(2) == stock0 - 1);
+        Capture(g.Cam, "Logs/shots/merger_after.png");
+
+        // linked spent jelly is cleaned up and groups broken
+        g.DebugClearHolder();
+        g.DebugAddHolder(1, 0, 9); g.DebugAddHolder(1, 6, 9); g.DebugAddHolder(2, 4, -1);
+        g.TapWorld(JellyGame.BoosterPos(2));
+        run(1.5f);
+        check("spent jelly removed, remaining linked partner stays", g.HolderUsed == 2 && g.HolderAmmo(1) == 6);
+
+        // still winnable afterwards
+        g.DebugClearHolder();
+        g.auto = true;
+        run(900f);
+        check("level can still be won after using the merger", g.gstate == JellyGame.GState.Won);
+        Debug.Log("MERGERTEST DONE fails=" + fails);
+    }
+
     static void Capture(Camera cam, string path)
     {
         var rt = new RenderTexture(540, 960, 24, RenderTextureFormat.ARGB32);

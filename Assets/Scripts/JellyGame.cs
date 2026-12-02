@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 
 namespace JellyBusters
 {
-    public enum JState { Queue, Holder, Flying, Belt, Gone }
+    public enum JState { Queue, Holder, Flying, Belt, Merging, Gone }
 
     public class Jelly
     {
@@ -122,7 +122,7 @@ namespace JellyBusters
         List<Btn> hudButtons = new List<Btn>();
         List<Btn> popupButtons = new List<Btn>();
         Btn propBtn, clawBtn, mergerBtn, slotBtn;
-        Label propCount, clawCount, slotCount;
+        Label propCount, clawCount, slotCount, mergerCount;
         Texture2D[] pictures;
         bool initialised;
 
@@ -365,10 +365,7 @@ namespace JellyBusters
             // boosters
             propBtn = MakeBooster("Art/UI/Booster_Icon_Propeller", -3.0f, out propCount, () => OnBooster(0));
             clawBtn = MakeBooster("Art/UI/Booster_Icon_Claw", -1.0f, out clawCount, () => OnBooster(1));
-            Label mc;
-            mergerBtn = MakeBooster("Art/UI/Booster_Icon_Merger", 1.0f, out mc, () => Toast("Merger is not built yet"));
-            mergerBtn.sr.color = new Color(1, 1, 1, 0.55f);
-            mc.Set("");
+            mergerBtn = MakeBooster("Art/UI/Booster_Icon_Merger", 1.0f, out mergerCount, () => OnBooster(2));
             slotBtn = MakeBooster("Art/UI/Booster_Icon_Add_Slot", 3.0f, out slotCount, () => OnBooster(3));
         }
 
@@ -586,6 +583,7 @@ namespace JellyBusters
             levelLabel.Set("Level " + levelNum);
             propCount.Set(stock[0].ToString());
             clawCount.Set(stock[1].ToString());
+            mergerCount.Set(stock[2].ToString());
             slotCount.Set(stock[3].ToString());
             propBtn.sr.color = Mode.Propeller == mode ? new Color(1f, 1f, 0.5f) : Color.white;
             clawBtn.sr.color = Mode.Claw == mode ? new Color(1f, 1f, 0.5f) : Color.white;
@@ -832,6 +830,19 @@ namespace JellyBusters
                     case JState.Belt:
                         UpdateBeltJelly(j, dt);
                         break;
+                    case JState.Merging:
+                        {
+                            float k = (Now - j.flyStart) / j.flyDur;
+                            if (k >= 1f) { jellies.Remove(j); Shrink(j.t, 0.12f); j.state = JState.Gone; }
+                            else
+                            {
+                                float e = Mathf.SmoothStep(0f, 1f, k);
+                                Vector3 p = Vector3.Lerp(j.flyFrom, j.flyTo, e);
+                                p.y += Mathf.Sin(e * Mathf.PI) * 0.25f;
+                                j.t.position = p;
+                            }
+                            break;
+                        }
                 }
             }
         }
@@ -961,6 +972,7 @@ namespace JellyBusters
         void OnBooster(int which)
         {
             if (gstate != GState.Playing) return;
+            if (which == 2) { UseMerger(); return; }
             if (which == 3)
             {
                 if (stock[3] <= 0) { Toast("No extra slots left"); return; }
@@ -982,6 +994,88 @@ namespace JellyBusters
         }
 
         void EndMode() { mode = Mode.None; hintHeld = false; Hint(""); RefreshHud(); }
+
+        // ---- Merger: merges same-coloured jellies in the holder (original: ActivateHolderMerge / MergeMachinesByColor) ----
+        bool HasMergeOptions()
+        {
+            var seen = new HashSet<int>();
+            for (int i = 0; i < holderCap; i++)
+            {
+                var j = holder[i];
+                if (j == null) continue;
+                if (j.ammo <= 0) return true;                 // spent jellies are cleaned up
+                if (!seen.Add(j.color)) return true;
+            }
+            return false;
+        }
+
+        void UseMerger()
+        {
+            if (stock[2] <= 0) { Toast("No mergers left"); return; }
+            if (!HasMergeOptions()) { Toast("Nothing to merge in the holder"); return; }
+
+            // 1. linked groups in the holder are broken up, and spent (0 ammo) jellies are removed
+            for (int i = 0; i < holderCap; i++)
+            {
+                var j = holder[i];
+                if (j == null) continue;
+                j.group = -1;
+            }
+            for (int i = 0; i < holderCap; i++)
+            {
+                var j = holder[i];
+                if (j == null || j.ammo > 0) continue;
+                holder[i] = null;
+                j.state = JState.Gone;
+                jellies.Remove(j);
+                Shrink(j.t, 0.18f);
+            }
+
+            // 2. same-colour jellies merge into the one with the most ammo (ammo is added together)
+            var byColor = new Dictionary<int, List<Jelly>>();
+            for (int i = 0; i < holderCap; i++)
+            {
+                var j = holder[i];
+                if (j == null) continue;
+                List<Jelly> l;
+                if (!byColor.TryGetValue(j.color, out l)) { l = new List<Jelly>(); byColor[j.color] = l; }
+                l.Add(j);
+            }
+            foreach (var kv in byColor)
+            {
+                var l = kv.Value;
+                if (l.Count < 2) continue;
+                Jelly target = l[0];
+                foreach (var m in l) if (m.ammo > target.ammo) target = m;
+                foreach (var m in l)
+                {
+                    if (m == target) continue;
+                    target.ammo += m.ammo;
+                    holder[m.slot] = null;
+                    m.state = JState.Merging;
+                    m.flyFrom = m.t.position;
+                    m.flyTo = target.t.position;
+                    m.flyStart = Now;
+                    m.flyDur = 0.35f;
+                }
+                target.label.Set(target.ammo.ToString());
+                target.revealT = Now;     // little pop
+            }
+
+            // 3. close the gaps
+            var kept = new List<Jelly>();
+            for (int i = 0; i < holderCap; i++) if (holder[i] != null) kept.Add(holder[i]);
+            for (int i = 0; i < holder.Length; i++) holder[i] = null;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                holder[i] = kept[i];
+                kept[i].slot = i;
+                kept[i].home = HolderPos(i);
+            }
+            stock[2]--;
+            Play("Merger");
+            RefreshHud();
+        }
 
         void UsePropeller(Jelly j)
         {
@@ -1253,11 +1347,10 @@ namespace JellyBusters
             lobbyButtons.Add(new Btn { sr = play, act = OnPlayPressed, go = play.gameObject });
 
             // booster stock
-            string[] icons = { "Propeller", "Claw", "Add_Slot" };
-            int[] stockIdx = { 0, 1, 3 };
-            for (int i = 0; i < 3; i++)
+            string[] icons = { "Propeller", "Claw", "Merger", "Add_Slot" };
+            for (int i = 0; i < 4; i++)
             {
-                float x = -2.4f + i * 2.4f;
+                float x = -2.7f + i * 1.8f;
                 MakeSprite(lobbyRoot, S("Art/UI/Booster_Button"), new Vector3(x, -5.6f, 0), 0.5f, 30);
                 MakeSprite(lobbyRoot, S("Art/UI/Booster_Icon_" + icons[i]), new Vector3(x, -5.58f, 0), 0.25f, 31);
                 lobbyBoosterLabels.Add(MakeLabel(lobbyRoot, "x3", 0.045f, Color.white, 32, new Vector3(x, -6.4f, 0)));
@@ -1303,7 +1396,7 @@ namespace JellyBusters
             int sec = Lives.SecondsToNext;
             lobbyTimerLabel.Set(lives >= Lives.Max ? "FULL" : Lives.Format(sec));
             lobbyLivesLabel.Set(lives > 0 ? "" : "No lives left!");
-            int[] stockIdx = { 0, 1, 3 };
+            int[] stockIdx = { 0, 1, 2, 3 };
             for (int i = 0; i < lobbyBoosterLabels.Count; i++) lobbyBoosterLabels[i].Set("x" + stock[stockIdx[i]]);
         }
 
@@ -1329,6 +1422,10 @@ namespace JellyBusters
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }
         public string DebugHolder() { var sb = new System.Text.StringBuilder(); for (int i = 0; i < holder.Length; i++) sb.Append(holder[i] == null ? "-" : holder[i].state + "@" + holder[i].home.x.ToString("0.0")).Append(' '); return sb.ToString(); }
+        public int HolderCount(int color) { int n = 0; foreach (var h in holder) if (h != null && h.color == color) n++; return n; }
+        public int HolderAmmo(int color) { int n = 0; foreach (var h in holder) if (h != null && h.color == color) n += h.ammo; return n; }
+        public void DebugAddHolder(int color, int ammo, int group) { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(color, ammo, group); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; j.t.localScale = Vector3.one * 0.52f; return; } }
+        public void DebugClearHolder() { for (int i = 0; i < holder.Length; i++) if (holder[i] != null) { var j = holder[i]; holder[i] = null; jellies.Remove(j); Kill(j.t.gameObject); } }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }

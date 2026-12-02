@@ -9,7 +9,7 @@ Reference game: *Jelly Busters* by Moon Active. Assets come from the exported pr
   first cell in its line of fire only if the colour matches (1 ammo per cell).
 - Jellies with ammo left return to the holder; holder full = "Out of Space" (fail).
 - Linked pairs ("Jelly Buddies") move together; a spent partner keeps its slot until the whole group is finished.
-- Boosters: Propeller (jelly shoots its colour anywhere), Claw (take any jelly from the queue), +1 holder slot. Merger is a stub.
+- Boosters: Propeller (jelly shoots its colour anywhere), Claw (take any jelly from the queue), Merger (merge same-colour jellies in the holder, ammo added, spent ones cleaned up, linked groups broken - target choice inferred), +1 holder slot.
 - Levels are generated from pictures (`Assets/Resources/Pictures`) and verified solvable by a depth-first solver.
 
 ## Code map (`Assets/Scripts`)
@@ -42,7 +42,7 @@ unity run . --editor-version 6000.3.25f1 -- -executeMethod JellyTools.BatchPlayt
 - Pause: Resume or Quit (quitting costs a life - inferred). Win: Claim 30 coins and the next level starts.
 - Lobby: lives + timer, coins, Play, booster stock. The title is drawn from letters (the original logo is not in the dump).
 - Hidden "?" jellies appear from level 9 and reveal when they reach the front of their column (inferred).
-- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest` (see `Assets/Editor/JellyTools.cs`).
+- Tests: `BatchLobbyTest`, `BatchHiddenTest`, `BatchTapTest`, `BatchMergerTest` (see `Assets/Editor/JellyTools.cs`).
 
 ## Not built yet
-Merger booster, shop/coin sinks, blockers, music/sfx polish, hint button, level map, pre-boosters.
+Shop/coin sinks, blockers, music/sfx polish, hint button, level map, pre-boosters.
