@@ -61,12 +61,19 @@ namespace JellyBusters
         const float BeltSpeed = BeltGeometry.Speed;
         const float EntrySpacing = BeltGeometry.EntrySpacing;
         const int BeltCapacity = 5;
-        const float HolderY = -1.5f;
-        const float QueueY0 = -2.85f;
-        const float RowSpacing = 1.08f;
-        const float ColSpacing = 1.42f;
-        const int VisibleRows = 4;
-        const float BoosterY = -7.05f;
+        // Measured on the real game (BlueStacks, 900x1600) and the original Level View prefab: camera ortho size 8.3,
+        // holder slots / queue rows / queue columns all 1.3 apart, holder at y -3.25, first queue row at y -4.5.
+        const float HolderY = -3.25f;
+        const float QueueY0 = -4.5f;
+        const float RowSpacing = 1.3f;
+        const float ColSpacing = 1.3f;
+        const float HolderSpacing = 1.3f;
+        const int VisibleRows = 2;      // the real game shows two rows; the third hides behind the booster bar
+        const float BoosterY = -7.16f;
+        const float BoosterDX = 1.56f;
+        const float HudY = 7.37f;
+        const float JellyQueueScale = 0.72f;
+        const float JellyHolderScale = 0.64f;
 
         Vector2 P(float px, float py) { return BeltGeometry.P(px, py); }
 
@@ -165,11 +172,11 @@ namespace JellyBusters
                 cam = cg.AddComponent<Camera>();
             }
             cam.orthographic = true;
-            cam.backgroundColor = new Color(0.78f, 0.68f, 0.57f);
+            cam.backgroundColor = new Color(0.29f, 0.24f, 0.25f);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.transform.position = new Vector3(0, 0, -10);
             float aspect = AspectOverride > 0f ? AspectOverride : (float)Screen.width / Mathf.Max(1, Screen.height);
-            cam.orthographicSize = Mathf.Max(8f, 4.7f / Mathf.Max(0.3f, aspect));
+            cam.orthographicSize = Mathf.Max(8.3f, 4.67f / Mathf.Max(0.3f, aspect));
 
             // A material asset in Resources (created by JellyTools) guarantees the shader is included in player builds;
             // Shader.Find alone fails in builds when no asset references the shader.
@@ -332,40 +339,100 @@ namespace JellyBusters
             popupRoot = new GameObject("Popup").transform;
             fxRoot = new GameObject("FX").transform;
 
+            // background bands (colours sampled from the real game): dark plum backdrop, lighter floor under the queue, navy booster bar
+            var floor = MakeSprite(root, whiteSprite, new Vector3(0, -6.4f, 0), 1f, 1, new Color(0.40f, 0.35f, 0.36f));
+            floor.transform.localScale = new Vector3(30f, 4.2f, 1f);
+            var floorEdge = MakeSprite(root, whiteSprite, new Vector3(0, -4.3f, 0), 1f, 2, new Color(0.30f, 0.26f, 0.27f));
+            floorEdge.transform.localScale = new Vector3(30f, 0.07f, 1f);
+            var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.6f, 0), 1f, 3, new Color(0.03f, 0.07f, 0.40f));
+            bar.transform.localScale = new Vector3(30f, 1.4f, 1f);
+
             // conveyor frame
             var frame = MakeSprite(root, S("Art/UI/Level_View_Conveyor_IMG"), new Vector3(FrameCenter.x, FrameCenter.y, 0), FrameScale, 5);
+            BuildBeltArrows(root);
+            beltCounter = MakeLabel(root, "5/5", 0.06f, Color.white, 30, new Vector3(-3.03f, -1.62f, 0));
 
-            // HUD
-            MakeSprite(uiRoot, S("Art/UI/Coin_1"), new Vector3(-3.5f, 7.45f, 0), 0.55f, 52);
-            var pill = MakeSprite(uiRoot, whiteSprite, new Vector3(-2.55f, 7.45f, 0), 1f, 50, new Color(0.15f, 0.12f, 0.1f, 0.85f));
-            pill.transform.localScale = new Vector3(1.9f, 0.62f, 1f);
-            coinLabel = MakeLabel(uiRoot, "900", 0.05f, Color.white, 53, new Vector3(-2.45f, 7.45f, 0));
-            var lvl = MakeSprite(uiRoot, whiteSprite, new Vector3(0f, 7.45f, 0), 1f, 50, new Color(0.2f, 0.3f, 0.85f, 1f));
-            lvl.transform.localScale = new Vector3(2.4f, 0.62f, 1f);
-            levelLabel = MakeLabel(uiRoot, "Level 1", 0.05f, Color.white, 53, new Vector3(0f, 7.45f, 0));
-            var pause = MakeSprite(uiRoot, S("Art/UI/Pause_Button_Normal"), new Vector3(3.55f, 7.45f, 0), 0.55f, 52);
+            // HUD (positions measured on the real game)
+            MakePill(uiRoot, new Vector3(-3.3f, HudY, 0), 2.0f, 0.62f, new Color(0.09f, 0.07f, 0.08f, 0.95f), 50);
+            MakeSprite(uiRoot, S("Art/UI/Coin_1"), new Vector3(-4.05f, HudY, 0), 0.62f, 52);
+            coinLabel = MakeLabel(uiRoot, "900", 0.05f, Color.white, 53, new Vector3(-3.0f, HudY, 0));
+            MakePill(uiRoot, new Vector3(0f, HudY, 0), 2.1f, 0.56f, new Color(0.02f, 0.20f, 0.85f, 1f), 50);
+            levelLabel = MakeLabel(uiRoot, "Level 1", 0.05f, Color.white, 53, new Vector3(0f, HudY, 0));
+            var pause = MakeSprite(uiRoot, S("Art/UI/Pause_Button_Normal"), new Vector3(3.94f, HudY, 0), 0.62f, 52);
             AddHudButton(pause, ShowPause);
 
             hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.98f, 0));
-            // hint button (top bar, between the level pill and pause)
-            var hintBg = MakeSprite(uiRoot, S("Art/UI/Booster_Button"), new Vector3(2.15f, 7.45f, 0), 0.34f, 51);
-            MakeLabel(uiRoot, "Hint", 0.04f, Color.white, 54, new Vector3(2.15f, 7.42f, 0));
+            // hint button: our own addition (the original has none); small, between the level pill and pause
+            var hintBg = MakeSprite(uiRoot, S("Art/UI/Booster_Button"), new Vector3(2.55f, HudY, 0), 0.30f, 51);
+            MakeLabel(uiRoot, "Hint", 0.035f, Color.white, 54, new Vector3(2.55f, HudY - 0.03f, 0));
             AddHudButton(hintBg, () => ShowHint());
 
             // boosters
-            propBtn = MakeBooster("Art/UI/Booster_Icon_Propeller", -3.0f, out propCount, () => OnBooster(0));
-            clawBtn = MakeBooster("Art/UI/Booster_Icon_Claw", -1.0f, out clawCount, () => OnBooster(1));
-            mergerBtn = MakeBooster("Art/UI/Booster_Icon_Merger", 1.0f, out mergerCount, () => OnBooster(2));
-            slotBtn = MakeBooster("Art/UI/Booster_Icon_Add_Slot", 3.0f, out slotCount, () => OnBooster(3));
+            propBtn = MakeBooster("Art/UI/Booster_Icon_Propeller", -1.5f * BoosterDX, out propCount, () => OnBooster(0));
+            clawBtn = MakeBooster("Art/UI/Booster_Icon_Claw", -0.5f * BoosterDX, out clawCount, () => OnBooster(1));
+            mergerBtn = MakeBooster("Art/UI/Booster_Icon_Merger", 0.5f * BoosterDX, out mergerCount, () => OnBooster(2));
+            slotBtn = MakeBooster("Art/UI/Booster_Icon_Add_Slot", 1.5f * BoosterDX, out slotCount, () => OnBooster(3));
         }
 
         Btn MakeBooster(string icon, float x, out Label count, Action act)
         {
-            var bg = MakeSprite(uiRoot, S("Art/UI/Booster_Button"), new Vector3(x, BoosterY, 0), 0.62f, 51);
-            MakeSprite(uiRoot, S(icon), new Vector3(x, BoosterY + 0.03f, 0), 0.30f, 52);
-            var badge = MakeSprite(uiRoot, circleSprite, new Vector3(x + 0.52f, BoosterY - 0.45f, 0), 0.55f, 53, new Color(0.95f, 0.3f, 0.25f));
-            count = MakeLabel(uiRoot, "3", 0.04f, Color.white, 54, new Vector3(x + 0.52f, BoosterY - 0.45f, 0));
+            var bs = S("Art/UI/Booster_Button");
+            float sc = 1.2f / bs.bounds.size.x;      // real button is ~1.2 world units wide
+            float k = sc / 0.62f;
+            var bg = MakeSprite(uiRoot, bs, new Vector3(x, BoosterY, 0), sc, 51);
+            MakeSprite(uiRoot, S(icon), new Vector3(x, BoosterY + 0.03f * k, 0), 0.30f * k, 52);
+            var badge = MakeSprite(uiRoot, circleSprite, new Vector3(x + 0.52f * k, BoosterY - 0.45f * k, 0), 0.55f * k, 53, new Color(0.95f, 0.3f, 0.25f));
+            count = MakeLabel(uiRoot, "3", 0.04f, Color.white, 54, new Vector3(x + 0.52f * k, BoosterY - 0.45f * k, 0));
             return AddHudButton(bg, act);
+        }
+
+        // rounded pill = rectangle + two end caps
+        void MakePill(Transform parent, Vector3 pos, float w, float h, Color col, int order)
+        {
+            var mid = MakeSprite(parent, whiteSprite, pos, 1f, order, col);
+            mid.transform.localScale = new Vector3(w - h, h, 1f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var cap = MakeSprite(parent, circleSprite, pos + new Vector3(s * (w - h) * 0.5f, 0, 0), 1f, order, col);
+                cap.transform.localScale = new Vector3(h / cap.sprite.bounds.size.x, h / cap.sprite.bounds.size.y, 1f);
+            }
+        }
+
+        // ---- scrolling chevrons on the belt (original: Level_View_Treadmil_Arrow_IMG, spacing 1.2, scale 0.2) -------------
+        readonly List<Transform> beltArrows = new List<Transform>();
+        Label beltCounter;
+        float arrowPhase;
+        const float ArrowSpacing = 1.2f;
+
+        void BuildBeltArrows(Transform root)
+        {
+            beltArrows.Clear();
+            var spr = S("Art/UI/Level_View_Treadmil_Arrow_IMG");
+            int n = Mathf.RoundToInt(path.Length / ArrowSpacing);
+            for (int i = 0; i < n; i++)
+            {
+                var sr = MakeSprite(root, spr, Vector3.zero, 0.2f, 6, new Color(0.25f, 0.19f, 0.17f, 0.9f));
+                beltArrows.Add(sr.transform);
+            }
+            UpdateBeltArrows(0f);
+        }
+
+        void UpdateBeltArrows(float dt)
+        {
+            if (beltArrows.Count == 0 || path == null) return;
+            arrowPhase = Mathf.Repeat(arrowPhase + BeltSpeed * dt, path.Length);
+            float step = path.Length / beltArrows.Count;
+            for (int i = 0; i < beltArrows.Count; i++)
+            {
+                float d = Mathf.Repeat(arrowPhase + i * step, path.Length);
+                Vector2 p = path.Eval(d);
+                Vector2 q = path.Eval(Mathf.Min(path.Length, d + 0.05f));
+                Vector2 dir = q - p;
+                if (dir.sqrMagnitude < 1e-8f) dir = path.Eval(d) - path.Eval(Mathf.Max(0f, d - 0.05f));
+                float ang = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;   // sprite points up
+                beltArrows[i].position = new Vector3(p.x, p.y, 0);
+                beltArrows[i].rotation = Quaternion.Euler(0, 0, ang);
+            }
         }
 
         Btn AddHudButton(SpriteRenderer sr, Action a)
@@ -485,11 +552,11 @@ namespace JellyBusters
         {
             var j = new Jelly { color = color, ammo = ammo, group = group, hidden = hidden };
             var spr = S(color == BoardGrid.JOKER ? "Art/Jellies/Shooter_Joker" : "Art/Jellies/Jelly_" + (hidden ? Palette.White : color));
-            var sr = MakeSprite(jellyRoot, spr, Vector3.zero, 0.58f, 20);
+            var sr = MakeSprite(jellyRoot, spr, Vector3.zero, JellyQueueScale, 20);
             j.sr = sr;
             j.t = sr.transform;
             j.label = MakeLabel(j.t, hidden ? "?" : ammo.ToString(), 0.12f, Color.white, 21, new Vector3(0, -0.02f, 0));
-            j.t.localScale = Vector3.one * 0.58f;
+            j.t.localScale = Vector3.one * JellyQueueScale;
             if (hidden) j.sr.color = new Color(0.82f, 0.82f, 1f, 1f);
             jellies.Add(j);
             return j;
@@ -585,6 +652,16 @@ namespace JellyBusters
             Play("Pop", 0.5f);
         }
 
+        // Claw view: the original shows the whole queue (5 rows x 3 columns); we pack the rows closer and over the holder.
+        bool clawView;
+        const float ClawY0 = -3.0f, ClawRowSpacing = 0.78f;
+        void SetClawView(bool on)
+        {
+            if (clawView == on) return;
+            clawView = on;
+            if (columns != null) for (int c = 0; c < columns.Length; c++) LayoutColumn(c, false);
+        }
+
         void LayoutColumn(int c, bool snap)
         {
             int C = columns.Length;
@@ -594,11 +671,11 @@ namespace JellyBusters
                 var j = columns[c][r];
                 j.row = r;
                 j.col = c;
-                j.home = new Vector3(x, QueueY0 - r * RowSpacing, 0);
-                bool vis = r < VisibleRows;
+                j.home = new Vector3(x, clawView ? ClawY0 - r * ClawRowSpacing : QueueY0 - r * RowSpacing, 0);
+                bool vis = clawView ? r < 5 : r < VisibleRows;
                 j.t.gameObject.SetActive(vis);
                 if (r == 0 && j.hidden) Reveal(j);
-                float a = r == 0 ? 1f : 0.55f;
+                float a = (r == 0 || clawView) ? 1f : 0.55f;
                 if (j.hidden) a = 1f; // mystery jellies stay bright so they stand out in the queue
                 j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(1, 1, 1, a);
                 j.label.SetColor(new Color(1, 1, 1, a));
@@ -612,7 +689,8 @@ namespace JellyBusters
             holderSlots.Clear();
             for (int i = 0; i < 7; i++)
             {
-                var sr = MakeSprite(holderRoot, S("Art/UI/Level_View_Holder_IMG"), HolderPos(i), 0.42f, 6);
+                var hs = S("Art/UI/Level_View_Holder_IMG");
+                var sr = MakeSprite(holderRoot, hs, HolderPos(i), 1.66f / hs.bounds.size.x, 6, new Color(1f, 0.73f, 0.36f));   // padding: visible slot ~0.93 u; tinted to the real game's orange
                 holderSlots.Add(sr.gameObject);
                 sr.gameObject.SetActive(i < holderCap);
             }
@@ -621,7 +699,7 @@ namespace JellyBusters
 
         Vector3 HolderPos(int i)
         {
-            return new Vector3((i - (holderCap - 1) * 0.5f) * 1.18f, HolderY, 0);
+            return new Vector3((i - (holderCap - 1) * 0.5f) * HolderSpacing, HolderY, 0);
         }
 
         void LayoutHolderSlots()
@@ -669,6 +747,8 @@ namespace JellyBusters
                 UpdateJellies(dt);
                 if (auto) AutoStep(dt);
             }
+            UpdateBeltArrows(dt);
+            if (beltCounter != null) beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
             UpdateBullets();
             UpdateShrinkers();
             UpdateParticles(dt);
@@ -958,7 +1038,7 @@ namespace JellyBusters
                         j.t.position = Vector3.Lerp(j.t.position, j.home, 1f - Mathf.Exp(-14f * dt));
                         {
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
-                            float baseScale = j.state == JState.Holder ? 0.52f : 0.58f;
+                            float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale * (clawView ? 0.8f : 1f);
                             j.t.localScale = Vector3.one * baseScale * (1f + 0.4f * punch * punch);
                             bool head = j.state == JState.Queue && j.row == 0;
                             j.t.rotation = Quaternion.Euler(0f, 0f, head ? Mathf.Sin(Now * 4f + j.col) * 4f : 0f);
@@ -1143,7 +1223,7 @@ namespace JellyBusters
             j.slot = slot;
             j.state = JState.Holder;
             j.home = HolderPos(slot);
-            j.t.localScale = Vector3.one * 0.52f;
+            j.t.localScale = Vector3.one * JellyHolderScale;
             j.sr.sortingOrder = 20;
             j.sr.color = j.ammo > 0 ? Color.white : new Color(1, 1, 1, 0.75f);
         }
@@ -1168,12 +1248,13 @@ namespace JellyBusters
             if (stock[which] <= 0) { Toast("Out of boosters"); return; }
             if (mode == m) { EndMode(); return; }
             mode = m;
+            SetClawView(m == Mode.Claw);
             hintHeld = true;
             Hint(m == Mode.Propeller ? "Propeller: pick a jelly that flies over the edges!" : "Claw: pick any jelly from the queue!");
             RefreshHud();
         }
 
-        void EndMode() { mode = Mode.None; hintHeld = false; Hint(""); RefreshHud(); }
+        void EndMode() { mode = Mode.None; SetClawView(false); hintHeld = false; Hint(""); RefreshHud(); }
 
         // ---- Merger: merges same-coloured jellies in the holder (original: ActivateHolderMerge / MergeMachinesByColor) ----
         bool HasMergeOptions()
@@ -1564,7 +1645,7 @@ namespace JellyBusters
                 j.slot = i;
                 j.home = HolderPos(i);
                 j.t.position = j.home;
-                if (!j.firework) j.t.localScale = Vector3.one * 0.52f;
+                if (!j.firework) j.t.localScale = Vector3.one * JellyHolderScale;
                 return;
             }
         }
@@ -1744,7 +1825,7 @@ namespace JellyBusters
                     j.slot = slot;
                     j.state = JState.Holder;
                     j.home = HolderPos(slot);
-                    j.t.localScale = Vector3.one * 0.52f;
+                    j.t.localScale = Vector3.one * JellyHolderScale;
                     j.sr.sortingOrder = 20;
                 }
                 failedJelly = null;
@@ -1941,7 +2022,7 @@ namespace JellyBusters
 
         // ---- debug hooks (used for scripted verification) -----------------------------------------------------------
         public void TapWorld(Vector3 wp) { OnTap(wp); }
-        public static Vector3 PausePos { get { return new Vector3(3.55f, 7.45f, 0f); } }
+        public static Vector3 PausePos { get { return new Vector3(3.94f, HudY, 0f); } }
         public static Vector3 PopupClosePos { get { return new Vector3(3.1f, 3.3f, 0f); } }
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -2.5f, 0f); } }
         public static Vector3 PopupButtonPosN(int i) { return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
@@ -1951,9 +2032,9 @@ namespace JellyBusters
         public string DebugHolder() { var sb = new System.Text.StringBuilder(); for (int i = 0; i < holder.Length; i++) sb.Append(holder[i] == null ? "-" : holder[i].state + "@" + holder[i].home.x.ToString("0.0")).Append(' '); return sb.ToString(); }
         public int HolderCount(int color) { int n = 0; foreach (var h in holder) if (h != null && h.color == color) n++; return n; }
         public int HolderAmmo(int color) { int n = 0; foreach (var h in holder) if (h != null && h.color == color) n += h.ammo; return n; }
-        public void DebugAddHolder(int color, int ammo, int group) { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(color, ammo, group); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; j.t.localScale = Vector3.one * 0.52f; return; } }
+        public void DebugAddHolder(int color, int ammo, int group) { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(color, ammo, group); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; j.t.localScale = Vector3.one * JellyHolderScale; return; } }
         public void DebugClearHolder() { for (int i = 0; i < holder.Length; i++) if (holder[i] != null) { var j = holder[i]; holder[i] = null; jellies.Remove(j); Kill(j.t.gameObject); } }
-        public static Vector3 HintButtonPos { get { return new Vector3(2.15f, 7.45f, 0f); } }
+        public static Vector3 HintButtonPos { get { return new Vector3(2.55f, HudY, 0f); } }
         public static Vector3 SoundButtonPos { get { return new Vector3(0f, -7.0f, 0f); } }
         public bool SoundOn { get { return soundOn; } }
         public int HintCount { get { return hintTargets.Count; } }
@@ -1994,7 +2075,7 @@ namespace JellyBusters
         public int HolderCap { get { return holderCap; } }
         public int BeltCount { get { return BeltUsed(); } }
         public int StockOf(int i) { return stock[i]; }
-        public static Vector3 BoosterPos(int i) { return new Vector3(-3f + 2f * i, BoosterY, 0f); }
+        public static Vector3 BoosterPos(int i) { return new Vector3((i - 1.5f) * BoosterDX, BoosterY, 0f); }
         public static Vector3 PopupButtonPos { get { return new Vector3(0f, -0.25f, 0f); } }
 
         public string DebugState()
