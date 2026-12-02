@@ -11,7 +11,7 @@ public class ArtImporter : AssetPostprocessor
         var ti = (TextureImporter)assetImporter;
         ti.textureType = TextureImporterType.Sprite;
         ti.spriteImportMode = SpriteImportMode.Single;
-        ti.spritePixelsPerUnit = 100;
+        ti.spritePixelsPerUnit = assetPath.Contains("/Art/Jellies/Jelly_") ? 200 : 100;   // 3D-baked jellies are rendered at 2x
         ti.mipmapEnabled = false;
         ti.alphaIsTransparency = true;
         ti.npotScale = TextureImporterNPOTScale.None;
@@ -699,5 +699,85 @@ public static class JellyTools
         foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources" }))
             AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
         Debug.Log("Reimported art");
+    }
+
+    // ---- 3D bake: render the original meshes (copied from the dump) into sprites -----------------------------------------
+    static Texture2D RenderMesh(Mesh mesh, Color[] subColors, Quaternion rot, int size, float spec = 0.8f, float gloss = 40f, float pad = 1.08f, float[] flat = null)
+    {
+        var sh = Shader.Find("Hidden/JellyBake");
+        var goCam = new GameObject("bakecam");
+        var cam = goCam.AddComponent<Camera>();
+        cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0, 0, 0, 0);
+        cam.nearClipPlane = 0.01f; cam.farClipPlane = 50f;
+        var go = new GameObject("bakemesh");
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        var mats = new Material[mesh.subMeshCount];
+        for (int i = 0; i < mats.Length; i++)
+        {
+            mats[i] = new Material(sh);
+            mats[i].SetColor("_Color", subColors[Mathf.Min(i, subColors.Length - 1)]);
+            mats[i].SetFloat("_Spec", i <= 1 ? spec : 0f);
+            mats[i].SetFloat("_Gloss", gloss);
+            mats[i].SetFloat("_Flat", flat != null && i < flat.Length ? flat[i] : 0f);
+        }
+        mr.sharedMaterials = mats;
+        go.transform.rotation = rot;
+        var verts = mesh.vertices;
+        Vector3 mn = new Vector3(1e9f, 1e9f, 1e9f), mx = new Vector3(-1e9f, -1e9f, -1e9f);
+        for (int vi = 0; vi < verts.Length; vi++) { var w = rot * verts[vi]; mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
+        var b = new Bounds((mn + mx) * 0.5f, mx - mn);
+        goCam.transform.position = b.center + new Vector3(0, 0, -10f);
+        goCam.transform.rotation = Quaternion.identity;
+        cam.orthographicSize = Mathf.Max(b.extents.x, b.extents.y) * pad;
+        var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
+        rt.antiAliasing = 8;
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+        tex.Apply();
+        RenderTexture.active = null;
+        Object.DestroyImmediate(rt); Object.DestroyImmediate(go); Object.DestroyImmediate(goCam);
+        return tex;
+    }
+
+    public static void BatchProbe3D()
+    {
+        AssetDatabase.Refresh();
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/ShooterDemon.asset");
+        Debug.Log("PROBE mesh=" + (m != null) + " subs=" + (m != null ? m.subMeshCount : -1) + " bounds=" + (m != null ? m.bounds.ToString() : ""));
+        if (m == null) return;
+        var cols = new[] { new Color(0.9f, 0.1f, 0.1f), new Color(0.1f, 0.9f, 0.1f), new Color(0.2f, 0.3f, 1f) };
+        float[] xs = { -90, -80, -70, -60, -50, -40, 40, 50, 60, 70, 80, 90 };
+        var sheet = new Texture2D(256 * 6, 256 * 2, TextureFormat.RGBA32, false);
+        for (int i = 0; i < xs.Length; i++)
+        {
+            var t = RenderMesh(m, new[] { new Color(0.1f, 0.15f, 0.7f), new Color(0.1f, 0.2f, 0.9f), Color.black }, Quaternion.Euler(xs[i], 0, 0), 256);
+            sheet.SetPixels((i % 6) * 256, (1 - i / 6) * 256, 256, 256, t.GetPixels());
+        }
+        System.IO.Directory.CreateDirectory("Logs/bake");
+        System.IO.File.WriteAllBytes("Logs/bake/probe_demon.png", sheet.EncodeToPNG());
+        Debug.Log("PROBE DONE");
+    }
+
+    /// <summary>Bakes the 28 jelly colours from the original ShooterDemon mesh (3 submeshes: face, body, outline hull).</summary>
+    public static void BatchBake3D()
+    {
+        AssetDatabase.Refresh();
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art3D/Meshes/ShooterDemon.asset");
+        if (m == null) { Debug.LogError("BAKE3D mesh missing"); return; }
+        var rot = Quaternion.Euler(-52f, 0f, 0f);
+        for (int i = 0; i < Palette.Count; i++)
+        {
+            Color c = Palette.Colors[i];
+            Color eyes = Color.Lerp(c, Color.black, 0.25f);
+            var tex = RenderMesh(m, new[] { eyes, c, new Color(0.02f, 0.02f, 0.03f) }, rot, 354, 0.5f, 22f, 1.16f);
+            File.WriteAllBytes("Assets/Resources/Art/Jellies/Jelly_" + i + ".png", tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+        AssetDatabase.Refresh();
+        Debug.Log("BAKE3D DONE " + Palette.Count);
     }
 }
