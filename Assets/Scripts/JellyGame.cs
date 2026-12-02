@@ -1063,7 +1063,7 @@ namespace JellyBusters
             SyncCubeCounters();
             UpdateBoards();
             RefreshSkateStack();
-            UpdateLinks();
+            UpdateLinks(dt);
             if (beltCounter != null)
             {
                 beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
@@ -1395,7 +1395,8 @@ namespace JellyBusters
         // (the original does it in LateUpdate), so they stretch and follow the jellies everywhere. Thickness follows the
         // original _distanceScaleRanges (<=1 u: 1.0, <=1.5: 0.9, <=3: 0.8, <=5: 0.7). Each arm is shaded in its jelly's colour.
         // The midpoint rides on a soft spring so the arms wobble like jelly when the pair moves.
-        class LinkView { public SpriteRenderer oa, fa, ob, fb; public Vector3 mid, midVel; public bool init; }
+        class LinkView { public SpriteRenderer oa, fa, ob, fb; public MeshRenderer ma, mb; public MaterialPropertyBlock pa, pb; public Vector3 mid, midVel, wob, wobVel, lastTarget, lastVel; public bool init; }
+        Mesh armMesh;
         readonly Dictionary<long, LinkView> links = new Dictionary<long, LinkView>();
         readonly List<long> linkSeen = new List<long>();
         Sprite armSprite, armOutlineSprite;
@@ -1429,6 +1430,44 @@ namespace JellyBusters
             return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0f, 0.5f), W);   // pivot at the root, 1 unit long, 0.5 high
         }
 
+        // The original arm mesh is a trumpet along +x: thin root at x -0.69, flared tip at x -0.09 (y centre 0.48).
+        // Root sits inside the jelly, the flared tip at the shared midpoint; thickness follows the jelly's mesh scale.
+        void PlaceArmMesh(MeshRenderer mr, MaterialPropertyBlock mpb, Jelly j, Vector3 root, Vector3 tip, float thick, int order, float depthBias)
+        {
+            Vector3 d = tip - root;
+            float len = Mathf.Max(0.05f, d.magnitude);
+            Vector3 dir = d.sqrMagnitude > 1e-8f ? d / len : Vector3.right;
+            float k = JellyMeshScale * thick * 1.1f;                       // prefab arm scale 1.1
+            float sx = (len + 0.08f * thick) / 0.6f;                       // tip overlaps the other arm slightly
+            var t = mr.transform;
+            t.rotation = Quaternion.FromToRotation(Vector3.right, dir) * Quaternion.Euler(-38f, 0f, 0f);
+            t.localScale = new Vector3(sx, k, k);
+            t.position = root - t.rotation * Vector3.Scale(new Vector3(-0.69f, 0.48f, 0f), t.localScale);
+            mr.sortingOrder = order;
+            Color c = j.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[j.color];
+            mpb.SetColor("_Color", c);
+            mpb.SetFloat("_Dim", j.sr.color.a < 0.99f ? 0.5f : 1f);
+            mpb.SetFloat("_DepthBias", depthBias);           // arms sit behind the jellies, each arm on its own layer (no z-fighting)
+            mr.SetPropertyBlock(mpb, 0);
+            mpb.SetColor("_Color", new Color(0.02f, 0.02f, 0.03f));
+            mpb.SetFloat("_DepthBias", depthBias + 0.002f);
+            mr.SetPropertyBlock(mpb, 1);
+        }
+
+        float JellyMeshScale
+        {
+            get
+            {
+                if (jellyMeshScale > 0f || jellyMesh == null) return jellyMeshScale > 0f ? jellyMeshScale : 0.5f;
+                Vector3 mn = Vector3.one * 1e9f, mx = -Vector3.one * 1e9f;
+                foreach (var vv in jellyMesh.vertices) { var w = MeshTilt * vv; mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
+                var ext = (mx - mn) * 0.5f;
+                jellyMeshScale = BakeSize / (2f * Mathf.Max(ext.x, ext.y) * BakePad) * JellyQueueScale;
+                return jellyMeshScale;
+            }
+        }
+        float jellyMeshScale = -1f;
+
         static float ArmThickness(float dist)
         {
             if (dist <= 1f) return 1f;
@@ -1438,8 +1477,24 @@ namespace JellyBusters
             return 0.7f;
         }
 
+        MeshRenderer MakeArmMesh()
+        {
+            var go = new GameObject("arm");
+            go.transform.SetParent(jellyRoot, false);
+            go.AddComponent<MeshFilter>().sharedMesh = armMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = new[] { jellyMat, jellyOutlineMat };
+            return mr;
+        }
+
         LinkView MakeLink()
         {
+            if (armMesh == null) armMesh = Resources.Load<Mesh>("Meshes/ConnectionArmMesh");
+            if (armMesh != null && jellyMat != null && Use3DJellies)
+            {
+                var mv = new LinkView { ma = MakeArmMesh(), mb = MakeArmMesh(), pa = new MaterialPropertyBlock(), pb = new MaterialPropertyBlock() };
+                return mv;
+            }
             if (armSprite == null) { armSprite = MakeArmSprite(false); armOutlineSprite = MakeArmSprite(true); }
             var v = new LinkView();
             v.oa = MakeSprite(jellyRoot, armOutlineSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f, 0.22f));
@@ -1460,10 +1515,10 @@ namespace JellyBusters
             r.sortingOrder = order;
         }
 
-        void UpdateLinks()
+        void UpdateLinks(float dt)
         {
             if (jellyRoot == null) return;
-            float dt = Mathf.Min(0.05f, Time.deltaTime > 0f ? Time.deltaTime : 1f / 30f);
+            dt = Mathf.Clamp(dt, 0.0001f, 0.05f);
             linkSeen.Clear();
             var byGroup = new Dictionary<int, List<Jelly>>();
             foreach (var j in jellies)
@@ -1483,22 +1538,36 @@ namespace JellyBusters
                     var a = m[k]; var b = m[k + 1];
                     long key = ((long)kv.Key << 8) | (long)k;
                     LinkView v;
-                    if (!links.TryGetValue(key, out v) || v.fa == null) links[key] = v = MakeLink();
+                    if (!links.TryGetValue(key, out v) || (v.fa == null && v.ma == null)) links[key] = v = MakeLink();
                     linkSeen.Add(key);
                     bool visible = a.t.gameObject.activeInHierarchy && b.t.gameObject.activeInHierarchy;
-                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) r.gameObject.SetActive(visible);
+                    if (v.ma != null) { v.ma.gameObject.SetActive(visible); v.mb.gameObject.SetActive(visible); }
+                    else foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) r.gameObject.SetActive(visible);
                     if (!visible) { v.init = false; continue; }
                     float sa = a.t.localScale.y / JellyQueueScale, sb = b.t.localScale.y / JellyQueueScale;
                     Vector3 pa = a.t.position + new Vector3(0, -0.06f * sa, 0), pb = b.t.position + new Vector3(0, -0.06f * sb, 0);
                     Vector3 target = (pa + pb) * 0.5f;
-                    if (!v.init) { v.mid = target; v.midVel = Vector3.zero; v.init = true; }
-                    // soft spring (jelly wobble), critically under-damped; snaps if the pair teleports
-                    Vector3 acc = (target - v.mid) * 220f - v.midVel * 16f;
-                    v.midVel += acc * dt;
-                    v.mid += v.midVel * dt;
-                    if ((v.mid - target).sqrMagnitude > 1.5f) { v.mid = target; v.midVel = Vector3.zero; }
+                    // midpoint = exact middle plus a small jelly wobble driven only by changes in velocity: at any constant speed
+                    // (including the fast end-of-level loop) the arms stay perfectly straight and smooth, like the real game
+                    if (!v.init) { v.lastTarget = target; v.lastVel = Vector3.zero; v.wob = Vector3.zero; v.wobVel = Vector3.zero; v.init = true; }
+                    Vector3 vel = (target - v.lastTarget) / dt;
+                    Vector3 accel = (vel - v.lastVel) / dt;
+                    if (accel.sqrMagnitude > 1e6f) accel = Vector3.zero;          // teleports (level start, claw) do not wobble
+                    v.lastTarget = target; v.lastVel = vel;
+                    Vector3 wa = -v.wob * 600f - v.wobVel * 30f - accel * 0.6f;
+                    v.wobVel += wa * dt;
+                    v.wob += v.wobVel * dt;
+                    v.wob = Vector3.ClampMagnitude(v.wob, 0.12f);
+                    v.mid = target + v.wob;
                     float dist = Vector3.Distance(pa, pb);
                     float s = Mathf.Min(sa, sb);
+                    if (v.ma != null)
+                    {
+                        int ord = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 1;
+                        PlaceArmMesh(v.ma, v.pa, a, pa, v.mid, s * ArmThickness(dist), ord, 0.02f);
+                        PlaceArmMesh(v.mb, v.pb, b, pb, v.mid, s * ArmThickness(dist), ord, 0.03f);
+                        continue;
+                    }
                     float hgt = 0.5f * s * ArmThickness(dist);
                     int order = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 2;
                     PlaceArm(v.oa, pa, v.mid, hgt + 0.05f * s, 0.18f * s, order);
@@ -1515,7 +1584,7 @@ namespace JellyBusters
                     v.fb.sortingOrder = order + (pa.y < pb.y ? 1 : 2);
                 }
             }
-            if (links.Count != linkSeen.Count)
+            if (links.Count > 0)
             {
                 var dead = new List<long>();
                 foreach (var key in links.Keys) if (!linkSeen.Contains(key)) dead.Add(key);
@@ -1523,6 +1592,8 @@ namespace JellyBusters
                 {
                     var v = links[key];
                     foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) if (r != null) Kill(r.gameObject);
+                    if (v.ma != null) Kill(v.ma.gameObject);
+                    if (v.mb != null) Kill(v.mb.gameObject);
                     links.Remove(key);
                 }
             }
@@ -3088,6 +3159,8 @@ namespace JellyBusters
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public void DebugShowPause() { ShowPause(); }
         public void DebugClosePopup() { ClearPopup(); }
+        public float MaxArmLag { get { float m = 0f; foreach (var v in links.Values) m = Mathf.Max(m, (v.mid - v.lastTarget).magnitude); return m; } }
+        public string DebugLinks() { var sb = new System.Text.StringBuilder(); foreach (var kv in links) sb.Append(kv.Key + ':' + kv.Value.mid.ToString("F2") + ' '); foreach (var j in jellies) if (j.group >= 0) sb.Append(" j" + j.group + '/' + j.state + j.t.position.ToString("F2")); return sb.ToString(); }
         public int ColumnTotal { get { return columns != null ? columns.Length : 0; } }
         public int MaxGroupSize { get { var n = new Dictionary<int, int>(); int best = 0; foreach (var j in jellies) if (j.group >= 0) { int c; n.TryGetValue(j.group, out c); n[j.group] = ++c; if (c > best) best = c; } return best; } }
         public void DebugFail() { Fail(); }

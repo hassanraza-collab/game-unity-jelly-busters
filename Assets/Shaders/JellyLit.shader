@@ -9,6 +9,7 @@ Shader "JellyBusters/JellyLit"
         _Dim ("Dim", Range(0,1)) = 1
         _Spec ("Spec", Float) = 0.5
         _Gloss ("Gloss", Float) = 22
+        _DepthBias ("Depth Bias", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
@@ -23,7 +24,7 @@ Shader "JellyBusters/JellyLit"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "UnityCG.cginc"
-            fixed4 _Color; float _Spec, _Gloss, _Dim;
+            fixed4 _Color; float _Spec, _Gloss, _Dim, _DepthBias;
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct v2f { float4 pos : SV_POSITION; float3 n : TEXCOORD0; };
             v2f vert(appdata v)
@@ -34,7 +35,7 @@ Shader "JellyBusters/JellyLit"
                 float3 vp = UnityObjectToViewPos(v.vertex.xyz);
                 float3 vc = UnityObjectToViewPos(float3(0, 0, 0));
                 float closer = vp.z - vc.z;                 // view space looks down -z: larger z = closer to the camera
-                float ndc = saturate(0.95 - closer * 0.02);
+                float ndc = saturate(0.95 - closer * 0.02 + _DepthBias);   // + bias = further away
                 #if UNITY_REVERSED_Z
                     o.pos.z = (1.0 - ndc) * o.pos.w;
                 #else

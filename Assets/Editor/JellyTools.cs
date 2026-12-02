@@ -987,8 +987,8 @@ public static class JellyTools
         run(0.5f);
         Capture(g.Cam, "Logs/screens/10_buddies_holder.png");
         g.TapWorld(g.HolderJellyPos(0)); run(0.9f);
-        check("tapping one buddy sends both", g.BeltCount == 2);
-        Capture(g.Cam, "Logs/screens/11_buddies_belt.png");
+        check("tapping one buddy sends both", g.BeltCount == 2); float lag = 0f; for (float t = 0; t < 3f; t += dt) { g.Tick(dt); lag = Mathf.Max(lag, g.MaxArmLag); } check("arms stay on the pair while riding the belt (max offset " + lag.ToString("F3") + " u)", lag < 0.13f);
+        Capture(g.Cam, "Logs/screens/11_buddies_belt.png"); Debug.Log("LINKDBG " + g.DebugLinks());
         int chains = 0, lvlChain = -1;
         for (int lv = 31; lv <= 140 && chains == 0; lv += 3) { g.LoadLevel(lv); if (g.MaxGroupSize >= 3) { chains++; lvlChain = lv; } }
         check("3-jelly chains are generated in later levels (first at " + lvlChain + ")", chains > 0);
@@ -1064,4 +1064,20 @@ public static class JellyTools
         Debug.Log("PROBETOP DONE");
     }
 
+
+    public static void BatchProbeArm()
+    {
+        AssetDatabase.Refresh();
+        var m = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Resources/Meshes/ConnectionArmMesh.asset");
+        Debug.Log("PROBEARM subs=" + m.subMeshCount + " v=" + m.vertexCount + " b=" + m.bounds + " bones=" + m.bindposes.Length + " shapes=" + m.blendShapeCount);
+        Vector3[] rots = { new Vector3(-90, 0, 0), new Vector3(-38, 0, 0), new Vector3(0, 0, 0), new Vector3(0, 90, 0) };
+        var sheet = new Texture2D(256 * 4, 256, TextureFormat.RGBA32, false);
+        for (int i = 0; i < rots.Length; i++)
+        {
+            var t = RenderMesh(m, new[] { new Color(0.2f, 0.3f, 0.95f), new Color(0.95f, 0.95f, 0.95f) }, Quaternion.Euler(rots[i]), 256, 0.5f, 22f, 1.1f);
+            sheet.SetPixels(i * 256, 0, 256, 256, t.GetPixels());
+        }
+        File.WriteAllBytes("Logs/bake/probe_arm.png", sheet.EncodeToPNG());
+        Debug.Log("PROBEARM DONE");
+    }
 }
