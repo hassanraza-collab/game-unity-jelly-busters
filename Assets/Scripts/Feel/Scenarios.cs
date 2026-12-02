@@ -95,6 +95,16 @@ namespace JellyBusters
             return pose;
         }
 
+        /// <summary>Samples one axis (0=x,1=y,2=z) of the first track whose path ends with <paramref name="pathEnd"/>.</summary>
+        public static float SampleTrack(AnimClipData c, string pathEnd, string prop, int axis, float time, float fallback = 0f)
+        {
+            if (c == null || c.tracks == null) return fallback;
+            foreach (var tr in c.tracks)
+                if (tr.prop == prop && tr.path.EndsWith(pathEnd) && tr.t != null && tr.t.Length > 0)
+                    return Interp(tr.t, axis == 0 ? tr.x : axis == 1 ? tr.y : tr.z, time);
+            return fallback;
+        }
+
         static float Div(float a, float b) { return Mathf.Abs(b) < 1e-5f ? 1f : a / b; }
     }
 

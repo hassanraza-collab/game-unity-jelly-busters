@@ -26,7 +26,8 @@ namespace JellyBusters
             var p = new LevelParams { id = n, seed = n * 7919 + 13 };
             int k = n;
             n = Mathf.Min(n, MaxLevel);   // difficulty stops growing at the end of the campaign
-            p.width = Mathf.Clamp(20 + (n - 1) * 2, 20, 34);
+            // real early levels are small and quick (30-60 s): pictures start at 16 cells wide and grow to 34 by about level 60
+            p.width = Mathf.Clamp(16 + Mathf.RoundToInt((n - 1) * 0.3f), 16, 34);
             p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(10, 6 + (n - 24) / 20);
             p.columns = n <= 2 ? 2 : n <= 10 ? 3 : n <= 120 ? 4 : 5;
             p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 25, 6);
@@ -204,14 +205,17 @@ namespace JellyBusters
         /// <summary>Puts cones at the front of queue columns; a cone is only kept if the level stays solvable.</summary>
         static void PlaceCones(LevelData L, int count, System.Random rng)
         {
+            int cells = 0;
+            foreach (var v in L.cells) if (v >= 0) cells++;
             for (int k = 0; k < count; k++)
             {
-                for (int attempt = 0; attempt < 2; attempt++)
+                for (int attempt = 0; attempt < 4; attempt++)
                 {
                     int c = rng.Next(L.columns.Length);
                     var col = L.columns[c];
                     if (col.Count < 3 || (col.Count > 0 && col[0].cone > 0)) continue;
-                    int n = Mathf.Max(20, rng.Next(40, 140) - attempt * 30);
+                    // the counter scales with the picture so smaller early pictures can still open the column
+                    int n = Mathf.Max(15, Mathf.RoundToInt(cells * (0.06f + 0.10f * (float)rng.NextDouble()) * (1f - 0.2f * attempt)));
                     col.Insert(0, new JellySpec { cone = n });
                     int st;
                     if (Solve(L, out st, 1200)) break;

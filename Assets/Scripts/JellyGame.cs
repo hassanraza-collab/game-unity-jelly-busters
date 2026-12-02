@@ -47,7 +47,7 @@ namespace JellyBusters
 
     class Bullet
     {
-        public Transform t;
+        public Transform t, trail;
         public Vector3 from, to;
         public float start, dur;
         public GameObject cell;
@@ -209,6 +209,9 @@ namespace JellyBusters
             SoundBank.SetMusic("InLevelMusic");
             AnimLib.Load();
             idleClip = AnimLib.Clip("Shooter_Idle");
+            cellClip = AnimLib.Clip("Cell_Destroy_Animation");
+            takenClip = AnimLib.Clip("Skateboard_Queue_Taken");
+            moveInClip = AnimLib.Clip("Level_View_Move_In");
             scen.OnEvent = OnScenarioEvent;
 
             pictures = PictureLibrary.Load();
@@ -402,6 +405,7 @@ namespace JellyBusters
             BuildGate(root);
             BuildBeltArrows(root);
             beltCounter = MakeLabel(root, "5/5", 0.06f, Color.white, 30, new Vector3(-3.03f, -1.62f, 0));
+            counterBase = beltCounter.main.transform.parent.localPosition;
 
             // HUD (positions measured on the real game)
             MakePill(uiRoot, new Vector3(-3.3f, HudY, 0), 2.0f, 0.62f, new Color(0.09f, 0.07f, 0.08f, 0.95f), 50);
@@ -453,6 +457,8 @@ namespace JellyBusters
         readonly List<Transform> beltArrows = new List<Transform>();
         Label beltCounter;
         float arrowPhase;
+        float counterWarnT = -10f;
+        Vector3 counterBase;
         const float ArrowSpacing = 1.2f;
 
         // The belt gate: a dark skate-producer machine on the left and a small roller with chevrons where boards enter the belt.
@@ -462,6 +468,8 @@ namespace JellyBusters
             if (ps != null)
             {
                 var prod = MakeSprite(root, ps, new Vector3(-6.05f, -0.86f, 0), 5.2f / ps.bounds.size.x, 7);
+                producerT = prod.transform;
+                producerBase = producerT.position;
             }
             MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.95f, 0.78f, new Color(0.93f, 0.50f, 0.14f), 8);
             MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.80f, 0.64f, new Color(0.16f, 0.12f, 0.12f), 9);
@@ -527,6 +535,7 @@ namespace JellyBusters
 
             gstate = GState.Playing;
             scen.Play("Level_Start", this, Now);
+            moveInStart = Now;
             mode = Mode.None;
             holderCap = 5;
             nextEntry = 0f;
@@ -552,7 +561,10 @@ namespace JellyBusters
             jellies.Clear();
             belt.Clear();
             bullets.Clear();
+            cellPops.Clear();
+            dying.Clear();
             holderSlots.Clear();
+            holderWarn.Clear();
             boards.Clear();
             for (int i = 0; i < holder.Length; i++) holder[i] = null;
         }
@@ -703,9 +715,9 @@ namespace JellyBusters
                         columns[c].RemoveAt(i);
                         j.state = JState.Gone;
                         jellies.Remove(j);
-                        Burst(j.t.position, new Color(0.6f, 0.9f, 1f), 12, 2.4f, 0.7f, 0.2f);
+                        Burst(j.t.position, new Color(0.6f, 0.9f, 1f), 12, 2.4f, 0.7f, 0.2f);   // original PS_Ice_Chunks
                         Shrink(j.t, 0.3f);
-                        Play("Pop", 0.6f);
+                        Play("FrozenDestroy");
                         changed = true;
                     }
                     else j.label.Set(j.ice.ToString());
@@ -723,7 +735,7 @@ namespace JellyBusters
             j.sr.color = Color.white;
             j.label.Set(j.ammo.ToString());
             j.revealT = Now;
-            Play("Pop", 0.5f);
+            Play("HiddenDestroy");
         }
 
         // Claw view: the original shows the whole queue (5 rows x 3 columns); we pack the rows closer and over the holder.
@@ -743,6 +755,7 @@ namespace JellyBusters
             for (int r = 0; r < columns[c].Count; r++)
             {
                 var j = columns[c][r];
+                if (!snap && j.row != r && j.state == JState.Queue) scen.Play("Shooter_Queue_Progress", j, Now);
                 j.row = r;
                 j.col = c;
                 j.home = new Vector3(x, clawView ? ClawY0 - r * ClawRowSpacing : QueueY0 - r * RowSpacing, 0);
@@ -766,6 +779,8 @@ namespace JellyBusters
                 var hs = S("Art/UI/Level_View_Holder_IMG");
                 var sr = MakeSprite(holderRoot, hs, HolderPos(i), 1.66f / hs.bounds.size.x, 6, new Color(1f, 0.73f, 0.36f));   // padding: visible slot ~0.93 u; tinted to the real game's orange
                 holderSlots.Add(sr.gameObject);
+                var ws = S("Art/UI/Level_View_Holder_Warning_IMG");
+                if (ws != null) { var w = MakeSprite(sr.transform, ws, Vector3.zero, 1f, 7); w.transform.localPosition = Vector3.zero; w.transform.localScale = Vector3.one * (hs.bounds.size.x / ws.bounds.size.x); w.gameObject.SetActive(false); holderWarn.Add(w); }
                 sr.gameObject.SetActive(i < holderCap);
             }
             LayoutHolderSlots();
@@ -824,8 +839,26 @@ namespace JellyBusters
             }
             UpdateBeltArrows(dt);
             UpdateBoards();
-            if (beltCounter != null) beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
+            if (beltCounter != null)
+            {
+                beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
+                // original Level_View_Warning (0.2 s): the counter pulses to 1.15, turns red and shakes
+                float wt = Now - counterWarnT;
+                var lr = beltCounter.main.transform.parent;
+                if (wt < 0.2f)
+                {
+                    float k = Mathf.Sin(wt / 0.2f * Mathf.PI);
+                    lr.localScale = Vector3.one * (1f + 0.15f * k);
+                    lr.localPosition = counterBase + new Vector3(Mathf.Sin(wt * 90f) * 0.06f * k, 0f, 0f);
+                    beltCounter.SetColor(Color.Lerp(Color.white, new Color(1f, 0.25f, 0.2f), k));
+                }
+                else { lr.localScale = Vector3.one; lr.localPosition = counterBase; beltCounter.SetColor(Color.white); }
+            }
             UpdateBullets();
+            UpdateCellPops();
+            UpdateDying();
+            UpdateHolderWarning();
+            UpdateLevelMove();
             UpdateShrinkers();
             UpdateParticles(dt);
             UpdateHint();
@@ -1060,7 +1093,7 @@ namespace JellyBusters
                 if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); return false; }
                 if (m.state == JState.Flying || m.state == JState.Belt) return false;
             }
-            if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); return false; }
+            if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
             SendUnit(unit);
             return true;
         }
@@ -1095,6 +1128,8 @@ namespace JellyBusters
                 j.onArrive = EnterBelt;
             }
             MeltIce(leftQueue);
+            CompactHolder();
+            takenStart = Now;
         }
 
         void EnterBelt(Jelly j)
@@ -1189,13 +1224,18 @@ namespace JellyBusters
                                 Vector3 p = Vector3.Lerp(j.flyFrom, j.flyTo, e);
                                 p.y += Mathf.Sin(e * Mathf.PI) * 0.35f;
                                 j.t.position = p;
-                                // stretch in the air, squash on take-off and landing
-                                float air = Mathf.Sin(k * Mathf.PI);
-                                float land = k > 0.82f ? Mathf.Sin((k - 0.82f) / 0.18f * Mathf.PI) : 0f;
-                                float take = k < 0.12f ? Mathf.Sin(k / 0.12f * Mathf.PI) : 0f;
-                                float ysq = 1f + 0.18f * air - 0.14f * land - 0.10f * take;
-                                float xsq = 1f - 0.07f * air + 0.12f * land + 0.08f * take;
-                                j.t.localScale = new Vector3(j.flyBase * xsq, j.flyBase * ysq, 1f);
+                                if (scen.IsPlaying(j, "Shooter_To_Conveyor"))
+                                {
+                                    ApplyPose2D(j, scen.Sample(j, Now), j.flyBase, p);
+                                    j.idleOffset = Vector3.zero;
+                                }
+                                else
+                                {
+                                    // returning to the holder: stretch in the air, squash on landing
+                                    float air = Mathf.Sin(k * Mathf.PI);
+                                    float land = k > 0.82f ? Mathf.Sin((k - 0.82f) / 0.18f * Mathf.PI) : 0f;
+                                    j.t.localScale = new Vector3(j.flyBase * (1f - 0.07f * air + 0.12f * land), j.flyBase * (1f + 0.12f * air - 0.14f * land), 1f);
+                                }
                             }
                             break;
                         }
@@ -1243,7 +1283,10 @@ namespace JellyBusters
         {
             float pk = Mathf.Clamp01((Now - j.popT) / 0.16f);
             float inv = (1f - pk) * (1f - pk);
-            j.t.localScale = Vector3.one * j.beltScale * (1f + 0.05f * inv);
+            var bp = scen.Sample(j, Now);
+            float sh = bp.shoot / 100f;                    // original Shooter_Shoot blendshape: squash on every shot
+            float sxs = bp.scale.x * (1f + 0.08f * sh), sys = bp.scale.y * Mathf.Cos(bp.euler.x * Mathf.Deg2Rad) * (1f - 0.1f * sh);
+            j.t.localScale = new Vector3(j.beltScale * sxs, j.beltScale * sys, 1f);
             j.label.main.transform.parent.localScale = Vector3.one * (1f + 0.35f * inv);       // ammo number pops on every shot
             float prev = j.d;
             j.d += BeltSpeed * dt;
@@ -1269,6 +1312,7 @@ namespace JellyBusters
                     if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied); else MeltCones(1);
                     j.label.Set(j.ammo.ToString());
                     j.popT = Now;
+                    if (!scen.IsPlaying(j, "Shooter_Shoot")) scen.Play("Shooter_Shoot", j, Now);
                     if (j.ammo <= 0)
                     {
                         j.ammo = 0;
@@ -1304,18 +1348,24 @@ namespace JellyBusters
             var go = new GameObject("bullet");
             go.transform.SetParent(fxRoot, false);
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = whiteSprite;
+            sr.sprite = circleSprite;
             sr.sharedMaterial = spriteMat;
-            sr.sortingOrder = 40;
-            sr.color = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.6f);
+            sr.sortingOrder = 41;
+            Color bc = j.color == BoardGrid.JOKER ? new Color(1f, 0.92f, 0.45f) : Color.Lerp(Palette.Colors[j.color], Color.white, 0.25f);
+            sr.color = bc;
+            go.transform.localScale = Vector3.one * (0.17f / circleSprite.bounds.size.x);   // original bullet: a small ball (scale 0.2)
+            var tgo = new GameObject("trail");
+            tgo.transform.SetParent(fxRoot, false);
+            var tsr = tgo.AddComponent<SpriteRenderer>();
+            tsr.sprite = whiteSprite;
+            tsr.sharedMaterial = spriteMat;
+            tsr.sortingOrder = 40;
+            tsr.color = new Color(bc.r, bc.g, bc.b, 0.45f);
             Vector3 from = j.t.position, to = CellPos(tx, ty);
-            Vector3 dir = (to - from);
-            float dist = dir.magnitude;
-            go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
-            go.transform.localScale = new Vector3(cellSize * 0.45f, 0.62f, 1f);      // thin tracer rod like the original's bullet + trail
             float dur = GameConfig.BulletTravelTime;          // original: every bullet flies for 0.5 s
-            var b = new Bullet { t = go.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
+            var b = new Bullet { t = go.transform, trail = tgo.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
             go.SetActive(delay <= 0f);
+            tgo.SetActive(false);
             bullets.Add(b);
         }
 
@@ -1333,21 +1383,128 @@ namespace JellyBusters
                 {
                     if (b.cell != null) PopCell(b.cell);
                     Kill(b.t.gameObject);
+                    if (b.trail != null) Kill(b.trail.gameObject);
                     bullets.RemoveAt(i);
                 }
-                else b.t.position = Vector3.Lerp(b.from, b.to, k);
+                else
+                {
+                    Vector3 p = Vector3.Lerp(b.from, b.to, k);
+                    b.t.position = p;
+                    if (b.trail != null)
+                    {
+                        // trail: 0.25 s of travel behind the ball (original TrailRenderer time 0.25, width 0.2)
+                        Vector3 back = Vector3.Lerp(b.from, b.to, Mathf.Max(0f, k - 0.25f / b.dur));
+                        Vector3 d = p - back;
+                        if (d.sqrMagnitude > 1e-6f)
+                        {
+                            if (!b.trail.gameObject.activeSelf) b.trail.gameObject.SetActive(true);
+                            b.trail.position = (p + back) * 0.5f;
+                            b.trail.rotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
+                            b.trail.localScale = new Vector3(0.11f, d.magnitude, 1f);
+                        }
+                    }
+                }
             }
         }
 
         void PopCell(GameObject cell)
         {
-            var csr = cell.GetComponent<SpriteRenderer>();
-            Burst(cell.transform.position, csr != null ? csr.color : Color.white, 4, 1.7f, 0.5f, cellSize * 0.45f);
-            if (Now - lastPop > 0.04f) { Play("Pop", 0.35f); lastPop = Now; }
-            Shrink(cell.transform, 0.12f);
+            // original Cell_Destroy_Animation: scale out to (1.5, 1.2) in 0.033 s, then to 0 by 0.217 s; no particles
+            cellPops.Add(new CellPop { t = cell.transform, s0 = cell.transform.localScale, start = Now });
+            CellPopsPlayed++;
+            Play("Pop", 0.35f);
+            Haptics.Play(HapticType.Selection, Now);      // the original vibrates on bullet hits (PixelFightBulletsView)
+        }
+
+        class CellPop { public Transform t; public Vector3 s0; public float start; }
+        readonly List<CellPop> cellPops = new List<CellPop>();
+        public int CellPopsPlayed;
+        AnimClipData cellClip;
+
+        void UpdateCellPops()
+        {
+            for (int i = cellPops.Count - 1; i >= 0; i--)
+            {
+                var c = cellPops[i];
+                float t = Now - c.start;
+                if (c.t == null || t >= GameConfig.CellDestroyDuration) { if (c.t != null) Kill(c.t.gameObject); cellPops.RemoveAt(i); continue; }
+                var pose = AnimLib.Sample(cellClip, t);
+                c.t.localScale = new Vector3(c.s0.x * pose.scale.x, c.s0.y * pose.scale.z, 1f);
+            }
         }
 
         // ---- spent / lap end -------------------------------------------------------------------------------------
+        class Dying { public Jelly j; public float start; public Vector3 basePos; public float baseScale; }
+        readonly List<Dying> dying = new List<Dying>();
+        bool holderCompactPending;
+
+        void UpdateDying()
+        {
+            for (int i = dying.Count - 1; i >= 0; i--)
+            {
+                var d = dying[i];
+                if (d.j.t == null) { dying.RemoveAt(i); continue; }
+                if (Now - d.start >= 0.4f) { Kill(d.j.t.gameObject); dying.RemoveAt(i); continue; }
+                ApplyPose2D(d.j, scen.Sample(d.j, Now), d.baseScale, d.basePos);
+            }
+        }
+
+        // the real holder closes gaps: jellies slide left when a slot frees (linked pairs keep their order)
+        void CompactHolder()
+        {
+            int w = 0;
+            for (int i = 0; i < holder.Length; i++)
+            {
+                var j = holder[i];
+                if (j == null) continue;
+                if (w != i) { holder[w] = j; holder[i] = null; j.slot = w; j.home = HolderPos(w); }
+                w++;
+            }
+        }
+
+        // holder-full warning: the slots pulse red (original Holder_Warning_On, 0.667 s)
+        readonly List<SpriteRenderer> holderWarn = new List<SpriteRenderer>();
+        void UpdateHolderWarning()
+        {
+            if (holderWarn.Count == 0) return;
+            int used = 0;
+            for (int i = 0; i < holderCap; i++) if (holder[i] != null) used++;
+            bool full = gstate == GState.Playing && used >= holderCap;
+            float a = full ? 0.55f + 0.45f * Mathf.Sin(Now * 2f * Mathf.PI / 0.667f) : 0f;
+            for (int i = 0; i < holderWarn.Count; i++)
+            {
+                if (holderWarn[i] == null) continue;
+                holderWarn[i].gameObject.SetActive(i < holderCap && full);
+                holderWarn[i].color = new Color(1f, 1f, 1f, a);
+            }
+        }
+
+        // level slides in (original Level_View_Move_In, 0.333 s): the camera moves, the HUD stays put
+        AnimClipData moveInClip, takenClip;
+        float moveInStart = -10f, takenStart = -10f;
+        Transform producerT;
+        Vector3 producerBase;
+        void UpdateLevelMove()
+        {
+            float t = Now - moveInStart;
+            float x = 0f;
+            if (moveInClip != null && t < moveInClip.length) x = AnimLib.SampleTrack(moveInClip, "LevelGrid", "pos", 0, t);
+            if (cam != null && CurrentScreen == GameScreen.Game)
+            {
+                var cp = cam.transform.position;
+                cam.transform.position = new Vector3(-x, cp.y, cp.z);
+                uiRoot.position = new Vector3(-x, 0f, 0f);
+                popupRoot.position = new Vector3(-x, 0f, 0f);
+            }
+            // skateboard producer nudge when a board is taken (original Skateboard_Queue_Taken, 0.267 s)
+            if (producerT != null)
+            {
+                float tt = Now - takenStart;
+                float nx = takenClip != null && tt < takenClip.length ? AnimLib.SampleTrack(takenClip, "", "pos", 0, tt) - AnimLib.SampleTrack(takenClip, "", "pos", 0, 0f) : 0f;
+                producerT.position = producerBase + new Vector3(nx * 1.5f, 0f, 0f);
+            }
+        }
+
         void OnSpent(Jelly j)
         {
             if (j.group < 0) { Vanish(j); return; }
@@ -1368,13 +1525,15 @@ namespace JellyBusters
             if (j.state == JState.Gone) return;
             bool wasQueue = j.state == JState.Queue;
             if (j.state == JState.Queue) { columns[j.col].Remove(j); LayoutColumn(j.col, false); }
-            else if (j.state == JState.Holder) holder[j.slot] = null;
+            else if (j.state == JState.Holder) { holder[j.slot] = null; holderCompactPending = true; }
             else if (j.state == JState.Belt) belt.Remove(j);
             j.state = JState.Gone;
             jellies.Remove(j);
-            if (j.color >= 0) Burst(j.t.position, Palette.Colors[j.color], 8, 2f, 0.55f, 0.2f);
-            j.t.localScale *= 1.15f;                        // pop, then shrink away
-            Shrink(j.t, 0.18f);
+            // original Shooter_Destroy: 0.4 s, scale 1 -> 0.64 -> 0, rises and spins (sound + haptic from the scenario)
+            scen.Stop(j);
+            scen.Play("Shooter_Destroy", j, Now);
+            dying.Add(new Dying { j = j, start = Now, basePos = j.t.position - j.idleOffset, baseScale = j.t.localScale.x });
+            if (j.state == JState.Gone && holderCompactPending) { holderCompactPending = false; CompactHolder(); }
             if (wasQueue) MeltIce(1);
         }
 
@@ -1541,7 +1700,7 @@ namespace JellyBusters
             if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
             Reveal(j);
             var unit = UnitOf(j);
-            if (TrySend(unit, true)) { stock[1]--; Play("ClawIn"); EndMode(); }
+            if (TrySend(unit, true)) { stock[1]--; Play("ClawOut"); EndMode(); }
         }
 
         // ---- auto player (also acts as a built-in solver for testing) --------------------------------------------------
@@ -2286,7 +2445,8 @@ namespace JellyBusters
         }
 
         // ---- debug hooks (used for scripted verification) -----------------------------------------------------------
-        public void TapWorld(Vector3 wp) { OnTap(wp); }
+        /// <summary>Test tap in rest-camera world coordinates: finishes the level slide-in first so HUD buttons are where tests expect.</summary>
+        public void TapWorld(Vector3 wp) { if (Now - moveInStart < 0.4f) { moveInStart = -10f; UpdateLevelMove(); } OnTap(wp); }
         public static Vector3 PausePos { get { return new Vector3(3.94f, HudY, 0f); } }
         public static Vector3 PopupClosePos { get { return new Vector3(3.1f, 3.3f, 0f); } }
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }

@@ -628,7 +628,7 @@ public static class JellyTools
             if (g.ParticleCount > maxLive) maxLive = g.ParticleCount;
             if (!shot && g.ParticleCount > 20) { shot = true; Capture(g.Cam, "Logs/shots/vfx_hits.png"); }
         }
-        check("particles spawn when cells are hit (" + g.ParticlesSpawned + " spawned)", g.ParticlesSpawned > 50);
+        check("cells pop with the original destroy animation (" + g.CellPopsPlayed + " pops)", g.CellPopsPlayed > 50);
         check("live particles stay under the cap (max " + maxLive + ")", maxLive <= 400);
         g.auto = false;
         for (float u = 0; u < 60f && g.BeltCount > 0; u += dt) g.Tick(dt);   // let jellies already on the belt finish their lap
