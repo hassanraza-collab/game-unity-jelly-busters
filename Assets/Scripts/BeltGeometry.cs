@@ -10,8 +10,9 @@ namespace JellyBusters
     /// </summary>
     public static class BeltGeometry
     {
-        public const float Speed = 5.0f;            // world units per second (measured twice on the real game: 4.7-5.0 u/s)
-        public const float EntrySpacing = 0.17f;    // seconds between consecutive jellies entering the belt (same ~0.85 u gap as before)
+        /// <summary>World units per second: one lap takes the original's _treadmillLoopDuration (5.1 s).</summary>
+        public static float Speed { get { return Path.Length / GameConfig.BeltLoopSeconds; } }
+        public static float EntrySpacing { get { return GameConfig.EntryGap / Speed; } }   //    // seconds between consecutive jellies entering the belt (same ~0.85 u gap as before)
         public const float FrameScale = 0.529f;       // Level View prefab: 0.96 * 0.551
         public static readonly Vector2 FrameCenter = new Vector2(0f, 2.70f);
         const float PxW = 0.01f * FrameScale;

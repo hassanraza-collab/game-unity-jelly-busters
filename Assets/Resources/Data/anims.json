@@ -1,0 +1,2842 @@
+{
+ "clips": [
+  {
+   "name": "Shooter_Wiggle",
+   "length": 0.5,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.18333,
+      0.33333,
+      0.5
+     ],
+     "x": [
+      0.0,
+      -3.418,
+      1.287,
+      -1.02167,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.05,
+      0.18333,
+      0.33333,
+      0.5
+     ],
+     "x": [
+      50.0,
+      31.15287,
+      59.50645,
+      45.97485,
+      50.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shooter_Queue_Progress",
+   "length": 0.36666667,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.15,
+      0.26667,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0,
+      -5.17333,
+      2.39936,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.15,
+      0.26667,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      1.00869,
+      -8.15,
+      -2.13781,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.423,
+      0.424,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      -0.151,
+      -0.151,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.05,
+      0.15,
+      0.23333,
+      0.3,
+      0.36667
+     ],
+     "x": [
+      50.0,
+      44.92409,
+      55.73508,
+      53.99939,
+      46.82874,
+      50.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.36667
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shooter_To_Conveyor",
+   "length": 0.4,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.01667,
+      0.08333,
+      0.15,
+      0.23333,
+      0.3,
+      0.4
+     ],
+     "x": [
+      0.0,
+      -2.86917,
+      0.61538,
+      -8.02139,
+      -7.98802,
+      -1.46934,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.1,
+      0.18333,
+      0.3,
+      0.4
+     ],
+     "x": [
+      0.0,
+      -2.55366,
+      -16.37543,
+      -28.94595,
+      0.77533,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.11667,
+      0.2,
+      0.26667,
+      0.31667,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0,
+      1.14632,
+      1.04195,
+      1.15,
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25,
+      0.28658,
+      0.3121,
+      0.20439,
+      0.25598,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0,
+      1.14632,
+      1.06658,
+      1.15,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.01667,
+      0.15,
+      0.2,
+      0.28333,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0,
+      4.0,
+      4.0,
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.147,
+      1.0,
+      1.1,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.01667,
+      0.05,
+      0.21667,
+      0.28333,
+      0.35,
+      0.4
+     ],
+     "x": [
+      50.0,
+      9.21,
+      84.92,
+      56.41625,
+      21.34,
+      64.98881,
+      50.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shooter_Destroy",
+   "length": 0.4,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.01667,
+      0.03333,
+      0.05,
+      0.06667,
+      0.08333,
+      0.1,
+      0.11667,
+      0.13333,
+      0.15,
+      0.16667,
+      0.18333,
+      0.2,
+      0.21667,
+      0.23333,
+      0.25,
+      0.26667,
+      0.28333,
+      0.3,
+      0.31667,
+      0.33333,
+      0.35,
+      0.36667,
+      0.38333,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      -0.5107,
+      -1.94596,
+      -4.19277,
+      -7.16967,
+      -10.81726,
+      -15.09262,
+      -19.96545,
+      -25.41591,
+      -31.43317,
+      -38.01459,
+      -45.1656,
+      -52.89999,
+      -61.24071,
+      -70.22157,
+      -79.88934,
+      -90.30791,
+      -101.56454,
+      -113.77934,
+      -127.12216,
+      -141.843,
+      -158.33286,
+      -177.26291,
+      -199.97414,
+      -230.10774
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.7098
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.15,
+      0.3,
+      0.4
+     ],
+     "x": [
+      1.0,
+      0.98743,
+      0.64311,
+      0.0
+     ],
+     "y": [
+      1.0,
+      0.98743,
+      0.65334,
+      0.0
+     ],
+     "z": [
+      1.0,
+      0.98743,
+      0.65802,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      2.61094
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      0.63761
+     ],
+     "y": [
+      0.25,
+      0.22765
+     ],
+     "z": [
+      1.0,
+      0.63761
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.4
+     ],
+     "x": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "y": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      50.0,
+      38.3959
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shooter_Idle",
+   "length": 1.7333333,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.43333,
+      1.3,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.50077,
+      -0.49908,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.43333,
+      1.3,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      0.99001,
+      1.00999,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0,
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.43333,
+      1.3,
+      1.73333
+     ],
+     "x": [
+      50.0,
+      52.5,
+      51.0,
+      50.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      1.73333
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Shooter_Shoot",
+   "length": 0.18333334,
+   "tracks": [
+    {
+     "path": "",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.Shoot",
+     "t": [
+      0.0,
+      0.05,
+      0.08333,
+      0.15,
+      0.18333
+     ],
+     "x": [
+      0.0,
+      100.0,
+      100.0,
+      25.92593,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.Smile",
+     "t": [
+      0.0,
+      0.03333,
+      0.05,
+      0.15,
+      0.18333
+     ],
+     "x": [
+      100.0,
+      -2e-05,
+      0.0,
+      0.0,
+      100.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cell_Destroy_Animation",
+   "length": 1.0,
+   "tracks": [
+    {
+     "path": "Voxel_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.03333,
+      0.21667
+     ],
+     "x": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.2,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Voxel_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.03333,
+      0.21667
+     ],
+     "x": [
+      1.0,
+      1.5,
+      0.0
+     ],
+     "y": [
+      1.0,
+      1.0,
+      0.0
+     ],
+     "z": [
+      1.0,
+      1.2,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level_View_Warning",
+   "length": 0.2,
+   "tracks": [
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.1,
+      0.2
+     ],
+     "x": [
+      1.0,
+      1.15,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.15,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.15,
+      1.15
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_AnchoredPosition.x",
+     "t": [
+      0.0,
+      0.03333,
+      0.1,
+      0.13333
+     ],
+     "x": [
+      -3.172,
+      -3.202,
+      -3.142,
+      -3.172
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.r",
+     "t": [
+      0.0,
+      0.13333,
+      0.2
+     ],
+     "x": [
+      0.96226,
+      0.96226,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.g",
+     "t": [
+      0.0,
+      0.13333,
+      0.2
+     ],
+     "x": [
+      0.01362,
+      0.01362,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.b",
+     "t": [
+      0.0,
+      0.13333,
+      0.2
+     ],
+     "x": [
+      0.01362,
+      0.01362,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level_View_Move_In",
+   "length": 0.33333334,
+   "tracks": [
+    {
+     "path": "2D_Objects/Conveyor_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.2,
+      0.2,
+      0.2
+     ],
+     "z": [
+      -0.05,
+      -0.05,
+      -0.05
+     ]
+    },
+    {
+     "path": "Treadmil View",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.495,
+      0.495,
+      0.495
+     ],
+     "z": [
+      0.79,
+      0.79,
+      0.79
+     ]
+    },
+    {
+     "path": "LevelGrid",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      -0.21,
+      -0.21,
+      -0.21
+     ]
+    },
+    {
+     "path": "Machine Queue",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.17,
+      0.17,
+      0.17
+     ],
+     "z": [
+      -7.76,
+      -7.76,
+      -7.76
+     ]
+    },
+    {
+     "path": "PlayOnHolder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      10.88759,
+      -5.11241,
+      -2.18
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      -5.11,
+      -5.11,
+      -5.11
+     ]
+    },
+    {
+     "path": "HolderView",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.01,
+      0.01,
+      0.01
+     ],
+     "z": [
+      -6.2,
+      -6.2,
+      -6.2
+     ]
+    },
+    {
+     "path": "MachinesView",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.06759,
+      -2.93241,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Arrows_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.33333
+     ],
+     "x": [
+      13.068,
+      -2.9324,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level_View_Move_Out",
+   "length": 0.33333334,
+   "tracks": [
+    {
+     "path": "HolderView",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      -6.2,
+      -6.2
+     ]
+    },
+    {
+     "path": "PlayOnHolder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      -2.18,
+      -23.11241
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      -5.11,
+      -5.11
+     ]
+    },
+    {
+     "path": "MachinesView",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "LevelGrid",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      -0.21,
+      -0.21
+     ]
+    },
+    {
+     "path": "2D_Objects/Conveyor_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.2,
+      0.2
+     ],
+     "z": [
+      -0.05,
+      -0.05
+     ]
+    },
+    {
+     "path": "Treadmil View",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.495,
+      0.495
+     ],
+     "z": [
+      0.79,
+      0.79
+     ]
+    },
+    {
+     "path": "Machine Queue",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.93241
+     ],
+     "y": [
+      0.17,
+      0.17
+     ],
+     "z": [
+      -7.76,
+      -7.76
+     ]
+    },
+    {
+     "path": "Arrows_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.33333
+     ],
+     "x": [
+      0.0,
+      -20.932
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Skateboard_Queue_Taken",
+   "length": 0.26666668,
+   "tracks": [
+    {
+     "path": "",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.16667,
+      0.26667
+     ],
+     "x": [
+      -2.88027,
+      -2.88027,
+      -2.98,
+      -2.88027
+     ],
+     "y": [
+      0.13455,
+      0.13455,
+      0.13455,
+      0.13455
+     ],
+     "z": [
+      -4.876,
+      -4.876,
+      -4.876,
+      -4.876
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Skateboard_Queue_Returned",
+   "length": 0.36666667,
+   "tracks": [
+    {
+     "path": "",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.11667,
+      0.25,
+      0.36667
+     ],
+     "x": [
+      -2.88027,
+      -2.88027,
+      -2.8,
+      -2.88027
+     ],
+     "y": [
+      0.13455,
+      0.13455,
+      0.13455,
+      0.13455
+     ],
+     "z": [
+      -4.876,
+      -4.876,
+      -4.876,
+      -4.876
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level_View_Text_Increase",
+   "length": 0.35,
+   "tracks": [
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.18333,
+      0.35
+     ],
+     "x": [
+      1.0,
+      1.25,
+      1.10425
+     ],
+     "y": [
+      1.0,
+      1.25,
+      1.10425
+     ],
+     "z": [
+      1.0,
+      1.25,
+      1.10425
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.r",
+     "t": [
+      0.0,
+      0.23333,
+      0.35
+     ],
+     "x": [
+      0.05273,
+      0.05273,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.g",
+     "t": [
+      0.0,
+      0.23333,
+      0.35
+     ],
+     "x": [
+      0.74528,
+      0.74528,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_fontColor.b",
+     "t": [
+      0.0,
+      0.23333,
+      0.35
+     ],
+     "x": [
+      0.0651,
+      0.0651,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Treadmil View/Treadmil_Counter_Text",
+     "prop": "float",
+     "attr": "m_AnchoredPosition.x",
+     "t": [
+      0.0,
+      0.35
+     ],
+     "x": [
+      -3.172,
+      -3.172
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ ]
+}

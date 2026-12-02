@@ -61,8 +61,9 @@ namespace JellyBusters
         const float FrameScale = BeltGeometry.FrameScale;
         static readonly Vector2 FrameCenter = BeltGeometry.FrameCenter;
         const float PxW = 0.01f * FrameScale;
-        const float BeltSpeed = BeltGeometry.Speed;
-        const float EntrySpacing = BeltGeometry.EntrySpacing;
+        static float BeltSpeed { get { return BeltGeometry.Speed; } }
+        static float EntrySpacing { get { return BeltGeometry.EntrySpacing; } }
+        readonly ScenarioPlayer scen = new ScenarioPlayer();
         const int BeltCapacity = 5;
         // Measured on the real game (BlueStacks, 900x1600) and the original Level View prefab: camera ortho size 8.3,
         // holder slots / queue rows / queue columns all 1.3 apart, holder at y -3.25, first queue row at y -4.5.
@@ -203,11 +204,12 @@ namespace JellyBusters
             cellSprite = MakeCellSprite();
             circleSprite = MakeCircle();
 
-            sfx = gameObject.AddComponent<AudioSource>();
-            popSource = gameObject.AddComponent<AudioSource>();
-            music = gameObject.AddComponent<AudioSource>();
-            var mc = Clip("InLevelMusic");
-            if (mc != null && Application.isPlaying) { music.clip = mc; music.loop = true; music.volume = 0.25f; music.mute = !soundOn; music.Play(); }
+            SoundBank.Init(gameObject);
+            SoundBank.SetEnabled(soundOn);
+            SoundBank.SetMusic("InLevelMusic");
+            AnimLib.Load();
+            idleClip = AnimLib.Clip("Shooter_Idle");
+            scen.OnEvent = OnScenarioEvent;
 
             pictures = PictureLibrary.Load();
 
@@ -238,12 +240,21 @@ namespace JellyBusters
 
         void Play(string name, float vol = 0.8f)
         {
-            if (!Application.isPlaying || !soundOn) return;
-            var c = Clip(name);
-            if (c == null) return;
-            if (name == "Pop") { popSource.pitch = UnityEngine.Random.Range(0.9f, 1.15f); popSource.PlayOneShot(c, vol); }
-            else sfx.PlayOneShot(c, vol);
+            SoundBank.Play(name, Now);      // volumes come from the original's data (SoundBank), not from the call site
         }
+
+        // scenario events: sound / haptic (the original's PlaySoundCommand / HapticFeedbackCommand)
+        void OnScenarioEvent(ScenarioEvent e, object owner)
+        {
+            if (e.type == "sound") SoundBank.Play(e.arg, Now);
+            else if (e.type == "haptic")
+            {
+                HapticType h;
+                if (System.Enum.TryParse(e.arg, out h)) Haptics.Play(h, Now);
+            }
+        }
+
+        public void PlayScenario(string name, object owner) { scen.Play(name, owner, Now); }
 
         static Sprite MakeWhite()
         {
@@ -515,6 +526,7 @@ namespace JellyBusters
             grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
 
             gstate = GState.Playing;
+            scen.Play("Level_Start", this, Now);
             mode = Mode.None;
             holderCap = 5;
             nextEntry = 0f;
@@ -803,6 +815,7 @@ namespace JellyBusters
         {
             Now += dt;
             RunScheduled();
+            scen.Tick(Now);
             if (CurrentScreen == GameScreen.Lobby) UpdateLobby(dt);
             if (gstate == GState.Playing)
             {
@@ -1009,13 +1022,13 @@ namespace JellyBusters
         void OnJellyTapped(Jelly j)
         {
             if (j.firework) { UseFirework(j); return; }
-            if (j.ice > 0) { j.wiggleT = Now; Toast("Frozen! It melts as jellies leave the queue"); return; }
-            if (j.cone > 0) { j.wiggleT = Now; Toast("Locked! Destroy more cells to open this column"); return; }
+            if (j.ice > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Frozen! It melts as jellies leave the queue"); return; }
+            if (j.cone > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
             if (mode == Mode.Claw) { UseClaw(j); return; }
             if (j.state == JState.Queue && j.row != 0)
             {
-                j.wiggleT = Now;
+                scen.Play("Shooter_Wiggle", j, Now);
                 Toast("Only the front jelly can go");
                 return;
             }
@@ -1047,8 +1060,7 @@ namespace JellyBusters
                 if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); return false; }
                 if (m.state == JState.Flying || m.state == JState.Belt) return false;
             }
-            if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); Play("Fail", 0.3f); return false; }
-            Play("Tap");
+            if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); return false; }
             SendUnit(unit);
             return true;
         }
@@ -1068,6 +1080,7 @@ namespace JellyBusters
                 }
                 else if (j.state == JState.Holder) { holder[j.slot] = null; }
                 j.state = JState.Flying;
+                scen.Play("Shooter_To_Conveyor", j, Now);
                 j.t.gameObject.SetActive(true);
                 j.sr.color = Color.white;
                 j.label.SetColor(Color.white);
@@ -1146,21 +1159,15 @@ namespace JellyBusters
                     case JState.Queue:
                     case JState.Holder:
                         {
-                            // idle breathing, measured on the real game: 1.73 s cycle, bottom pivot, height +-2 %, width -+1.5 %
+                            // idle = the original's Shooter_Idle clip (1.733 s loop), plus any scenario playing on this jelly (wiggle ...)
                             Vector3 cur = j.t.position - j.idleOffset;
                             cur = Vector3.Lerp(cur, j.home, 1f - Mathf.Exp(-22f * dt));     // real queue refills in ~0.1 s
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
                             float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale * (clawView ? 0.8f : 1f);
-                            float br = Mathf.Sin((Now / 1.73f + j.phase) * 2f * Mathf.PI);
-                            float sy = 1f + 0.02f * br, sx = 1f - 0.015f * br;
+                            var pose = scen.Sample(j, Now);
+                            if (idleClip != null && idleClip.length > 0f) pose.Add(AnimLib.Sample(idleClip, Mathf.Repeat(Now + j.phase * idleClip.length, idleClip.length)));
                             float sc = baseScale * (1f + 0.4f * punch * punch);
-                            j.t.localScale = new Vector3(sc * sx, sc * sy, 1f);
-                            float halfH = j.sr.sprite != null ? j.sr.sprite.bounds.size.y * 0.5f * sc : 0.5f;
-                            j.idleOffset = new Vector3(0f, (sy - 1f) * halfH, 0f);
-                            j.t.position = cur + j.idleOffset;
-                            float wt = Now - j.wiggleT;
-                            float rot = wt < 0.5f ? Mathf.Sin(wt * 34f) * 9f * (1f - wt / 0.5f) : 0f;   // shake when a tap is refused
-                            j.t.rotation = Quaternion.Euler(0f, 0f, rot);
+                            ApplyPose2D(j, pose, sc, cur);
                         }
                         break;
                     case JState.Flying:
@@ -1210,6 +1217,26 @@ namespace JellyBusters
                         }
                 }
             }
+        }
+
+        AnimClipData idleClip;
+
+        /// <summary>
+        /// Maps a pose from the original's 3D clips onto our 2D jelly. The original camera looks straight down and the jelly is
+        /// seen tilted, so: scale.y (height) stretches vertically, a tilt about X nods the head (foreshortening + lift),
+        /// a turn about Y narrows it, a roll about Z rotates it on screen; height/depth offsets move it up the screen.
+        /// The pivot is the jelly's bottom, like the original's.
+        /// </summary>
+        void ApplyPose2D(Jelly j, Pose p, float baseScale, Vector3 basePos)
+        {
+            float d2r = Mathf.Deg2Rad;
+            float sx = p.scale.x * Mathf.Abs(Mathf.Cos(p.euler.y * d2r));
+            float sy = p.scale.y * Mathf.Cos(p.euler.x * d2r);
+            j.t.localScale = new Vector3(baseScale * sx, baseScale * sy, 1f);
+            j.t.rotation = Quaternion.Euler(0f, 0f, -p.euler.z);
+            float halfH = j.sr.sprite != null ? j.sr.sprite.bounds.size.y * 0.5f * baseScale : 0.5f;
+            j.idleOffset = new Vector3(p.pos.x, (sy - 1f) * halfH + p.pos.y * 0.62f + p.pos.z * 0.79f - Mathf.Sin(p.euler.x * d2r) * halfH * 0.6f, 0f);
+            j.t.position = basePos + j.idleOffset;
         }
 
         void UpdateBeltJelly(Jelly j, float dt)
@@ -1286,7 +1313,7 @@ namespace JellyBusters
             float dist = dir.magnitude;
             go.transform.rotation = Quaternion.FromToRotation(Vector3.up, dir.normalized);
             go.transform.localScale = new Vector3(cellSize * 0.45f, 0.62f, 1f);      // thin tracer rod like the original's bullet + trail
-            float dur = Mathf.Clamp(dist / BulletSpeed, 0.05f, 0.35f);
+            float dur = GameConfig.BulletTravelTime;          // original: every bullet flies for 0.5 s
             var b = new Bullet { t = go.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
             go.SetActive(delay <= 0f);
             bullets.Add(b);
@@ -1684,7 +1711,7 @@ namespace JellyBusters
         void Deadlock()
         {
             gstate = GState.Failed;
-            Play("Fail");
+            scen.Play("Level_Fail", this, Now);
             Schedule(0.5f, ShowDeadlock);
         }
 
@@ -1881,6 +1908,7 @@ namespace JellyBusters
         {
             gstate = GState.Won;
             Play("Win");
+            scen.Play("Level_Win", this, Now);
             Confetti();
             Schedule(0.7f, (levelNum == LevelParams.MaxLevel && PlayerPrefs.GetInt("allclear", 0) == 0) ? (Action)ShowAllClear : ShowWin);
         }
@@ -1924,7 +1952,7 @@ namespace JellyBusters
         {
             if (gstate != GState.Playing) return;
             gstate = GState.Failed;
-            Play("Fail");
+            scen.Play("Level_Fail", this, Now);
             Schedule(0.5f, ShowFail);
         }
 
@@ -2194,7 +2222,7 @@ namespace JellyBusters
         {
             soundOn = !soundOn;
             PlayerPrefs.SetInt("sound", soundOn ? 1 : 0);
-            music.mute = !soundOn;
+            SoundBank.SetEnabled(soundOn);
             soundLabel.Set(soundOn ? "Sound: ON" : "Sound: OFF");
         }
 
@@ -2208,6 +2236,7 @@ namespace JellyBusters
             staticRoot.gameObject.SetActive(false);
             uiRoot.gameObject.SetActive(false);
             lobbyRoot.gameObject.SetActive(true);
+            SoundBank.SetMusic("LobbyMusic");
             RefreshLobby();
         }
 
@@ -2217,6 +2246,7 @@ namespace JellyBusters
             lobbyRoot.gameObject.SetActive(false);
             staticRoot.gameObject.SetActive(true);
             uiRoot.gameObject.SetActive(true);
+            SoundBank.SetMusic("InLevelMusic");
             LoadLevel(n);
         }
 

@@ -1,0 +1,21 @@
+{
+ "scenarios": [
+  { "name": "Shooter_Wiggle", "anim": "Shooter_Wiggle", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "Wiggle" }, { "t": 0, "type": "haptic", "arg": "Rigid" } ] },
+  { "name": "Shooter_To_Conveyor", "anim": "Shooter_To_Conveyor", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "Voice" }, { "t": 0, "type": "haptic", "arg": "Light" }, { "t": 0.27, "type": "haptic", "arg": "Soft" } ] },
+  { "name": "Shooter_Queue_Progress", "anim": "Shooter_Queue_Progress", "speed": 1, "events": [] },
+  { "name": "Shooter_Destroy", "anim": "Shooter_Destroy", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "Pop" }, { "t": 0, "type": "haptic", "arg": "Light" } ] },
+  { "name": "Shooter_Shoot", "anim": "Shooter_Shoot", "speed": 1, "events": [] },
+  { "name": "Cell_Destroy", "anim": "Cell_Destroy_Animation", "speed": 1, "events": [] },
+  { "name": "Level_Warning", "anim": "Level_View_Warning", "speed": 1, "events": [ { "t": 0, "type": "haptic", "arg": "Intermediate" } ] },
+  { "name": "Level_Win", "anim": "", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "CongratzLetters" }, { "t": 0, "type": "haptic", "arg": "Hard" } ] },
+  { "name": "Level_Fail", "anim": "", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "Fail" }, { "t": 0, "type": "haptic", "arg": "Intermediate" } ] },
+  { "name": "Level_Start", "anim": "", "speed": 1, "events": [ { "t": 0, "type": "sound", "arg": "TilesLoading" } ] },
+  { "name": "Button_Tap", "anim": "", "speed": 1,
+    "events": [ { "t": 0, "type": "sound", "arg": "Tap" }, { "t": 0, "type": "haptic", "arg": "Selection" } ] }
+ ]
+}

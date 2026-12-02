@@ -690,7 +690,7 @@ public static class JellyTools
         // BlueStacks' Vulkan driver crashes under ARM translation (SIGSEGV in vk_common_SetDebugUtilsObjectNameEXT): use GLES3.
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
-        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/SampleScene.unity", true) };
         Directory.CreateDirectory("Builds");
         var opts = new BuildPlayerOptions
@@ -847,5 +847,45 @@ public static class JellyTools
         File.WriteAllBytes("Assets/Resources/Art/Belt/Skate_Producer.png", t2.EncodeToPNG());
         AssetDatabase.Refresh();
         Debug.Log("BAKEBELT DONE");
+    }
+
+    /// <summary>Phase 0 check: the original's clips/scenarios load, the belt runs the original 5.1 s lap, and gameplay
+    /// moments fire their sounds and haptics through the scenario system.</summary>
+    public static void BatchFeelTest()
+    {
+        PlayerPrefs.SetInt("level", 3);
+        PlayerPrefs.SetInt("vibration", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        var go = new GameObject("JellyGame");
+        var g = go.AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("FEELTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+
+        check("original clips and scenarios load (" + AnimLib.ClipCount + "/" + AnimLib.ScenarioCount + ")", AnimLib.ClipCount >= 13 && AnimLib.ScenarioCount >= 11);
+        var wig = AnimLib.Sample(AnimLib.Clip("Shooter_Wiggle"), 0.05f);
+        check("wiggle clip has the original -3.42 deg tilt at 0.05 s (" + wig.euler.x + ")", Mathf.Abs(wig.euler.x + 3.418f) < 0.05f);
+        float lap = BeltGeometry.Path.Length / BeltGeometry.Speed;
+        check("belt lap is the original 5.1 s (" + lap + ")", Mathf.Abs(lap - 5.1f) < 0.01f);
+
+        SoundBank.Log.Clear(); Haptics.Log.Clear(); ScenarioPlayer.Log.Clear();
+        run(0.5f);
+        g.TapWorld(g.JellyHome(1, 1));
+        run(0.6f);
+        check("refused tap: wiggle scenario, wiggle sound, Rigid haptic", ScenarioPlayer.Log.Contains("Shooter_Wiggle") && SoundBank.Log.Contains("Wiggle") && Haptics.Log.Contains("Rigid"));
+        g.TapWorld(g.JellyHome(0, 0));
+        run(0.5f);
+        check("send: voice sound, Light and Soft haptics", SoundBank.Log.Contains("Voice") && Haptics.Log.Contains("Light") && Haptics.Log.Contains("Soft"));
+        run(6f);
+        check("shots play the shoot sound", SoundBank.Log.Contains("Shoot"));
+        g.auto = true;
+        for (float t = 0; t < 600f && g.gstate == JellyGame.GState.Playing; t += dt) g.Tick(dt);
+        check("win: congratz letters + Hard haptic (state " + g.gstate + ")", g.gstate == JellyGame.GState.Won && SoundBank.Log.Contains("CongratzLetters") && Haptics.Log.Contains("Hard"));
+        var snd = new System.Collections.Generic.HashSet<string>(SoundBank.Log);
+        var hap = new System.Collections.Generic.HashSet<string>(Haptics.Log);
+        Debug.Log("FEELTEST events sounds=[" + string.Join(",", snd) + "] haptics=[" + string.Join(",", hap) + "] counts sounds=" + SoundBank.Log.Count + " haptics=" + Haptics.Log.Count);
+        Debug.Log("FEELTEST DONE fails=" + fails);
     }
 }

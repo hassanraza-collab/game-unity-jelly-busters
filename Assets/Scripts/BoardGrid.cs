@@ -184,7 +184,7 @@ namespace JellyBusters
             int[] lanes = LapLanes(W, H);
             float[] ld = BeltGeometry.LaneDist(W, H);
             int L = lanes.Length / 2;
-            float gap = BeltGeometry.Speed * BeltGeometry.EntrySpacing;
+            float gap = GameConfig.EntryGap;
             var keys = new float[n * L];
             var order = new int[n * L];
             for (int m = 0; m < n; m++)
