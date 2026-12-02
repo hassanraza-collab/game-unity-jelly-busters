@@ -472,20 +472,19 @@ namespace JellyBusters
         const float ArrowSpacing = 1.2f;
 
         // The belt gate: a dark skate-producer machine on the left and a small roller with chevrons where boards enter the belt.
-        // The belt gate as in the real game: a flat dark machine block on the left, and beside it an orange tray where the
-        // spare skateboards stand tilted (one per free belt slot, original Skate_single art). Boards leave the tray as jellies jump on.
+        // Measured on the real game (BlueStacks): a big dark machine block at the left edge, an orange tray in front of it,
+        // and in the tray the spare skateboards (original Skate_inventory art: bent boards, light rim, orange wheels),
+        // one per free belt slot, at most 4 visible.
         Transform skateStack;
         int skateStackShown = -1;
         void BuildGate(Transform root)
         {
-            // producer block (top view): dark, with a lighter top face and a soft shadow
-            MakeRoundRect(root, new Vector3(-4.12f, -0.93f, 0), 1.75f, 1.75f, 0.16f, new Color(0f, 0f, 0f, 0.35f), 6);
-            MakeRoundRect(root, new Vector3(-4.15f, -0.83f, 0), 1.7f, 1.72f, 0.16f, new Color(0.14f, 0.11f, 0.11f), 7);
-            MakeRoundRect(root, new Vector3(-4.15f, -0.72f, 0), 1.6f, 1.4f, 0.14f, new Color(0.19f, 0.15f, 0.15f), 8);
-            // tray
-            MakeRoundRect(root, new Vector3(-3.02f, -0.98f, 0), 0.92f, 1.02f, 0.12f, new Color(0.62f, 0.31f, 0.08f), 8);
-            MakeRoundRect(root, new Vector3(-3.02f, -0.94f, 0), 0.86f, 0.96f, 0.1f, new Color(0.95f, 0.55f, 0.18f), 9);
-            MakeRoundRect(root, new Vector3(-3.02f, -0.92f, 0), 0.72f, 0.8f, 0.08f, new Color(0.45f, 0.22f, 0.06f), 10);
+            MakeRoundRect(root, new Vector3(-4.14f, -0.95f, 0), 1.72f, 1.66f, 0.14f, new Color(0f, 0f, 0f, 0.3f), 6);
+            MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(0.11f, 0.08f, 0.08f), 7);
+            MakeRoundRect(root, new Vector3(-4.22f, -0.8f, 0), 1.54f, 1.44f, 0.1f, new Color(0.17f, 0.13f, 0.12f), 8);
+            MakeRoundRect(root, new Vector3(-3.0f, -1.03f, 0), 0.88f, 1.03f, 0.1f, new Color(0.55f, 0.24f, 0.05f), 9);
+            MakeRoundRect(root, new Vector3(-3.0f, -0.98f, 0), 0.84f, 0.97f, 0.1f, new Color(0.96f, 0.56f, 0.15f), 10);
+            MakeRoundRect(root, new Vector3(-3.0f, -0.92f, 0), 0.62f, 0.68f, 0.06f, new Color(0.2f, 0.11f, 0.05f), 11);
             skateStack = new GameObject("SkateStack").transform;
             skateStack.SetParent(root, false);
             producerT = skateStack;
@@ -493,6 +492,7 @@ namespace JellyBusters
             RefreshSkateStack();
         }
 
+        Sprite[] skateStackSprites;
         void RefreshSkateStack()
         {
             if (skateStack == null) return;
@@ -500,13 +500,22 @@ namespace JellyBusters
             if (free == skateStackShown) return;
             skateStackShown = free;
             for (int i = skateStack.childCount - 1; i >= 0; i--) Kill(skateStack.GetChild(i).gameObject);
-            var ss = S("Art/Belt/Skate_single");
-            if (ss == null) return;
-            int n = Mathf.Min(free, 4);
-            for (int i = 0; i < n; i++)
+            var inv = S("Art/Belt/Skate_inventory");
+            if (inv == null) return;
+            if (skateStackSprites == null)
             {
-                var sr = MakeSprite(skateStack, ss, new Vector3(-3.28f + i * 0.17f, -0.9f, 0), 0.92f / ss.bounds.size.y, 11 + i);
+                // 215 x 172 px strip of bent boards ~43 px apart: sprite k shows the rightmost k boards (pivot at the right edge)
+                skateStackSprites = new Sprite[5];
+                var r = inv.rect;
+                for (int k = 1; k <= 4; k++)
+                {
+                    float w = Mathf.Min(r.width, k * 43f + 16f);
+                    skateStackSprites[k] = Sprite.Create(inv.texture, new Rect(r.xMax - w, r.y, w, r.height), new Vector2(1f, 0.5f), 100f);
+                }
             }
+            int n = Mathf.Min(free, 4);
+            if (n <= 0) return;
+            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.56f, -0.86f, 0), 0.47f, 12);
         }
 
         void BuildBeltArrows(Transform root)
@@ -2900,6 +2909,7 @@ namespace JellyBusters
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public void DebugShowPause() { ShowPause(); }
         public void DebugClosePopup() { ClearPopup(); }
+        public int MaxGroupSize { get { var n = new Dictionary<int, int>(); int best = 0; foreach (var j in jellies) if (j.group >= 0) { int c; n.TryGetValue(j.group, out c); n[j.group] = ++c; if (c > best) best = c; } return best; } }
         public void DebugFail() { Fail(); }
         public void DebugWin() { Win(); }
         public void DebugClaw() { OnBooster(1); }

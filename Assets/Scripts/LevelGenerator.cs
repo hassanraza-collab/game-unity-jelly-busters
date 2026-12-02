@@ -16,6 +16,7 @@ namespace JellyBusters
         public int walls = 0;
         public int ice = 0;
         public int cones = 0;
+        public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
         /// <summary>Length of the campaign. After it the game continues endlessly at the hardest settings.</summary>
@@ -31,6 +32,7 @@ namespace JellyBusters
             p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(10, 6 + (n - 24) / 20);
             p.columns = n <= 2 ? 2 : n <= 10 ? 3 : n <= 120 ? 4 : 5;
             p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 25, 6);
+            p.chainChance = n < 31 ? 0f : Mathf.Min(0.25f + (n - 31) / 400f, 0.5f);
             p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n / 2, 40);
             p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 30, 8);
             // design choice: the intro levels of the blockers seen in the Level 500 video are not known
@@ -147,7 +149,7 @@ namespace JellyBusters
             {
                 var rng2 = new System.Random(p.seed * 31 + wt);
                 sim = new BoardGrid(W, H, cells, wallSpecs);
-                seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs);
+                seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs, p.chainChance);
                 if (sim.remaining == 0 || wallSpecs.Count == 0) break;
                 if (wt == 4) wallSpecs.Clear();
                 else foreach (var ws in wallSpecs) ws.hp = Mathf.Max(5, ws.hp / 2);
@@ -322,7 +324,7 @@ namespace JellyBusters
         /// (both jellies ride the belt together, so they are simulated together with SimGroupLap), which keeps
         /// the sequence exactly consistent with how the game plays them.
         /// </summary>
-        static List<JellySpec> BuildSequence(BoardGrid g, System.Random rng, int columns, int pairs)
+        static List<JellySpec> BuildSequence(BoardGrid g, System.Random rng, int columns, int pairs, float chainChance = 0f)
         {
             var seq = new List<JellySpec>();
             int guard = 0, nextGroup = 0;
@@ -331,23 +333,32 @@ namespace JellyBusters
                 var opts = ColourOptions(g);
                 if (opts.Count == 0) break;
 
-                // linked pair?
-                if (pairs > 0 && columns >= 2 && seq.Count % columns != columns - 1
+                // linked group? Members sit side by side in one queue row (the sequence is dealt round-robin into columns).
+                // Pairs, and in later levels also chains of 3; all members ride the belt together.
+                int slotInRow = seq.Count % columns;
+                if (pairs > 0 && columns >= 2 && slotInRow != columns - 1
                     && rng.NextDouble() < (double)pairs / Mathf.Max(4, g.remaining / 25))
                 {
+                    int k = (columns >= 3 && slotInRow <= columns - 3 && rng.NextDouble() < chainChance) ? 3 : 2;
                     bool made = false;
                     for (int tries = 0; tries < 6 && !made; tries++)
                     {
-                        var o1 = opts[rng.Next(Mathf.Min(3, opts.Count))];
-                        var o2 = opts[rng.Next(Mathf.Min(3, opts.Count))];
-                        int a1 = PickAmmo(o1.Value, rng), a2 = PickAmmo(o2.Value, rng);
-                        var tmp = g.Clone();
-                        int[] hh = tmp.SimGroupLap(new[] { o1.Key, o2.Key }, new[] { a1, a2 });
-                        if (hh[0] > 0 && hh[1] > 0)
+                        var cols = new int[k];
+                        var ams = new int[k];
+                        for (int m = 0; m < k; m++)
                         {
-                            g.SimGroupLap(new[] { o1.Key, o2.Key }, new[] { hh[0], hh[1] });
-                            seq.Add(new JellySpec { color = o1.Key, ammo = hh[0], group = nextGroup });
-                            seq.Add(new JellySpec { color = o2.Key, ammo = hh[1], group = nextGroup });
+                            var o = opts[rng.Next(Mathf.Min(3, opts.Count))];
+                            cols[m] = o.Key;
+                            ams[m] = PickAmmo(o.Value, rng);
+                        }
+                        var tmp = g.Clone();
+                        int[] hh = tmp.SimGroupLap(cols, ams);
+                        bool ok = true;
+                        for (int m = 0; m < k; m++) if (hh[m] <= 0) ok = false;
+                        if (ok)
+                        {
+                            g.SimGroupLap(cols, hh);
+                            for (int m = 0; m < k; m++) seq.Add(new JellySpec { color = cols[m], ammo = hh[m], group = nextGroup });
                             nextGroup++;
                             pairs--;
                             made = true;

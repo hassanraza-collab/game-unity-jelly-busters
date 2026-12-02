@@ -977,6 +977,10 @@ public static class JellyTools
         g.TapWorld(g.HolderJellyPos(0)); run(0.9f);
         check("tapping one buddy sends both", g.BeltCount == 2);
         Capture(g.Cam, "Logs/screens/11_buddies_belt.png");
+        int chains = 0, lvlChain = -1;
+        for (int lv = 31; lv <= 140 && chains == 0; lv += 3) { g.LoadLevel(lv); if (g.MaxGroupSize >= 3) { chains++; lvlChain = lv; } }
+        check("3-jelly chains are generated in later levels (first at " + lvlChain + ")", chains > 0);
+        if (lvlChain > 0) { g.LoadLevel(lvlChain); g.DebugClosePopup(); run(1f); g.DebugClaw(); run(0.5f); Capture(g.Cam, "Logs/screens/12_chain.png"); g.DebugClaw(); }
         JellyGame.ForceFtue = false;
         Debug.Log("SCREENS DONE fails=" + fails);
     }
