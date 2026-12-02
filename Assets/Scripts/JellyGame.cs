@@ -472,22 +472,40 @@ namespace JellyBusters
         const float ArrowSpacing = 1.2f;
 
         // The belt gate: a dark skate-producer machine on the left and a small roller with chevrons where boards enter the belt.
+        // The belt gate as in the real game: a flat dark machine block on the left, and beside it an orange tray where the
+        // spare skateboards stand tilted (one per free belt slot, original Skate_single art). Boards leave the tray as jellies jump on.
+        Transform skateStack;
+        int skateStackShown = -1;
         void BuildGate(Transform root)
         {
-            var ps = S("Art/Belt/Skate_Producer");
-            if (ps != null)
+            // producer block (top view): dark, with a lighter top face and a soft shadow
+            MakeRoundRect(root, new Vector3(-4.12f, -0.93f, 0), 1.75f, 1.75f, 0.16f, new Color(0f, 0f, 0f, 0.35f), 6);
+            MakeRoundRect(root, new Vector3(-4.15f, -0.83f, 0), 1.7f, 1.72f, 0.16f, new Color(0.14f, 0.11f, 0.11f), 7);
+            MakeRoundRect(root, new Vector3(-4.15f, -0.72f, 0), 1.6f, 1.4f, 0.14f, new Color(0.19f, 0.15f, 0.15f), 8);
+            // tray
+            MakeRoundRect(root, new Vector3(-3.02f, -0.98f, 0), 0.92f, 1.02f, 0.12f, new Color(0.62f, 0.31f, 0.08f), 8);
+            MakeRoundRect(root, new Vector3(-3.02f, -0.94f, 0), 0.86f, 0.96f, 0.1f, new Color(0.95f, 0.55f, 0.18f), 9);
+            MakeRoundRect(root, new Vector3(-3.02f, -0.92f, 0), 0.72f, 0.8f, 0.08f, new Color(0.45f, 0.22f, 0.06f), 10);
+            skateStack = new GameObject("SkateStack").transform;
+            skateStack.SetParent(root, false);
+            producerT = skateStack;
+            producerBase = skateStack.position;
+            RefreshSkateStack();
+        }
+
+        void RefreshSkateStack()
+        {
+            if (skateStack == null) return;
+            int free = Mathf.Clamp(BeltCapacity - BeltUsed(), 0, BeltCapacity);
+            if (free == skateStackShown) return;
+            skateStackShown = free;
+            for (int i = skateStack.childCount - 1; i >= 0; i--) Kill(skateStack.GetChild(i).gameObject);
+            var ss = S("Art/Belt/Skate_single");
+            if (ss == null) return;
+            int n = Mathf.Min(free, 4);
+            for (int i = 0; i < n; i++)
             {
-                var prod = MakeSprite(root, ps, new Vector3(-6.05f, -0.86f, 0), 5.2f / ps.bounds.size.x, 7);
-                producerT = prod.transform;
-                producerBase = producerT.position;
-            }
-            MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.95f, 0.78f, new Color(0.93f, 0.50f, 0.14f), 8);
-            MakePill(root, new Vector3(-3.0f, -0.88f, 0), 0.80f, 0.64f, new Color(0.16f, 0.12f, 0.12f), 9);
-            var cs = S("Art/UI/Level_View_Treadmil_Arrow_IMG");
-            for (int i = 0; i < 4; i++)
-            {
-                var c = MakeSprite(root, cs, new Vector3(-3.25f + i * 0.17f, -0.88f, 0), 0.10f, 10, new Color(0.78f, 0.74f, 0.72f));
-                c.transform.rotation = Quaternion.Euler(0, 0, -90f);
+                var sr = MakeSprite(skateStack, ss, new Vector3(-3.28f + i * 0.17f, -0.9f, 0), 0.92f / ss.bounds.size.y, 11 + i);
             }
         }
 
@@ -498,7 +516,7 @@ namespace JellyBusters
             int n = Mathf.RoundToInt(path.Length / ArrowSpacing);
             for (int i = 0; i < n; i++)
             {
-                var sr = MakeSprite(root, spr, Vector3.zero, 0.2f, 6, new Color(0.25f, 0.19f, 0.17f, 0.9f));
+                var sr = MakeSprite(root, spr, Vector3.zero, 0.2f, 6, new Color(0.62f, 0.57f, 0.55f, 0.28f));
                 beltArrows.Add(sr.transform);
             }
             UpdateBeltArrows(0f);
@@ -542,6 +560,7 @@ namespace JellyBusters
             Texture2D tex = PictureLibrary.For(levelNum);
             level = LevelGenerator.FromTexture(tex, p);
             grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
+            lastColorLeft = (int[])grid.colorLeft.Clone();
 
             gstate = GState.Playing;
             scen.Play("Level_Start", this, Now);
@@ -577,7 +596,9 @@ namespace JellyBusters
             dying.Clear();
             holderSlots.Clear();
             holderWarn.Clear();
+            links.Clear();
             boards.Clear();
+            skateStackShown = -1;
             for (int i = 0; i < holder.Length; i++) holder[i] = null;
         }
 
@@ -635,7 +656,7 @@ namespace JellyBusters
                 columns[c] = new List<Jelly>();
                 foreach (var spec in level.columns[c])
                 {
-                    var j = spec.cone > 0 ? NewCone(spec.cone) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    var j = spec.cone > 0 ? NewCone(spec.cone, spec.color) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
                     j.order = spec.order;
                     j.state = JState.Queue;
                     j.col = c;
@@ -713,10 +734,11 @@ namespace JellyBusters
             return j;
         }
 
-        Jelly NewCone(int counter)
+        Jelly NewCone(int counter, int colour)
         {
-            var j = new Jelly { color = 0, ammo = 0, group = -1, cone = counter };
-            var sr = MakeSprite(jellyRoot, S(counter % 2 == 0 ? "Art/UI/Cone_Red" : "Art/UI/Cone_Green"), Vector3.zero, 1.0f, 20);
+            var j = new Jelly { color = Mathf.Max(0, colour), ammo = 0, group = -1, cone = counter };
+            var cs = S("Art/UI/Cone_White");
+            var sr = MakeSprite(jellyRoot, cs != null ? cs : S("Art/UI/Cone_Red"), Vector3.zero, 1.0f, 20, cs != null ? Color.Lerp(Palette.Colors[j.color], Color.white, 0.1f) : Color.white);
             j.sr = sr;
             j.t = sr.transform;
             j.label = MakeLabel(j.t, counter.ToString(), 0.09f, Color.white, 21, new Vector3(0, -0.2f, 0));
@@ -724,8 +746,30 @@ namespace JellyBusters
             return j;
         }
 
-        /// <summary>Destroyed picture cells count down every cone; at 0 the cone disappears and the column opens.</summary>
-        void MeltCones(int n)
+        // Counters driven by destroyed cubes are synced from the grid every frame, whatever destroyed them
+        // (shots, Propeller, Firework): cones count their own colour, walls count every cube.
+        int[] lastColorLeft;
+        void SyncCubeCounters()
+        {
+            if (grid == null || columns == null) return;
+            if (lastColorLeft == null || lastColorLeft.Length != grid.colorLeft.Length) lastColorLeft = (int[])grid.colorLeft.Clone();
+            for (int k = 0; k < grid.colorLeft.Length; k++)
+            {
+                int d = lastColorLeft[k] - grid.colorLeft[k];
+                if (d > 0) MeltCones(d, k);
+                lastColorLeft[k] = grid.colorLeft[k];
+            }
+            for (int k = 0; k < grid.walls.Length; k++)
+            {
+                WallView v;
+                if (!wallViews.TryGetValue(k, out v)) continue;
+                if (grid.wallHp[k] <= 0) UpdateWall(k, true);
+                else v.label.Set(grid.wallHp[k].ToString());
+            }
+        }
+
+        /// <summary>Destroyed cubes of the cone's colour count it down; at 0 the cone disappears and the column opens.</summary>
+        void MeltCones(int n, int colour)
         {
             if (n <= 0) return;
             for (int c = 0; c < columns.Length; c++)
@@ -734,7 +778,7 @@ namespace JellyBusters
                 for (int i = columns[c].Count - 1; i >= 0; i--)
                 {
                     var j = columns[c][i];
-                    if (j.cone <= 0) continue;
+                    if (j.cone <= 0 || j.color != colour) continue;
                     j.cone -= n;
                     if (j.cone <= 0)
                     {
@@ -928,7 +972,10 @@ namespace JellyBusters
                 if (auto) AutoStep(dt);
             }
             UpdateBeltArrows(dt);
+            SyncCubeCounters();
             UpdateBoards();
+            RefreshSkateStack();
+            UpdateLinks();
             if (beltCounter != null)
             {
                 beltCounter.Set((BeltCapacity - BeltUsed()) + "/" + BeltCapacity);
@@ -1184,7 +1231,7 @@ namespace JellyBusters
         {
             foreach (var m in unit)
             {
-                if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); return false; }
+                if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); return false; }
                 if (m.state == JState.Flying || m.state == JState.Belt) return false;
             }
             if (BeltCapacity - BeltUsed() < unit.Count) { Toast("Conveyor is full"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
@@ -1242,16 +1289,105 @@ namespace JellyBusters
 
         void CreateBoard(Jelly j)
         {
-            var ds = S("Art/Belt/Skate_Deck");
-            if (ds == null) return;
             var root = new GameObject("board").transform;
             root.SetParent(jellyRoot, false);
             Vector3 gate = path.Eval(0f);
-            root.position = new Vector3(gate.x - 1.0f, gate.y, 0);
-            root.localScale = Vector3.one * (1.18f / (ds.bounds.size.x * 0.91f));
-            MakeSprite(root, ds, Vector3.zero, 1.07f, 26, new Color(0.80f, 0.82f, 0.90f));
-            MakeSprite(root, ds, Vector3.zero, 1f, 27);
+            root.position = new Vector3(gate.x - 0.5f, gate.y, 0);
+            float L = 1.22f, W = 0.78f;
+            var wheel = new Color(0.98f, 0.6f, 0.18f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    var w = MakeSprite(root, circleSprite, new Vector3(sx * L * 0.33f, sy * (W * 0.5f + 0.02f), 0), 1f, 25, wheel);
+                    w.transform.localScale = new Vector3(0.2f / circleSprite.bounds.size.x, 0.13f / circleSprite.bounds.size.y, 1f);
+                }
+            MakePill(root, Vector3.zero, L, W, new Color(0.62f, 0.64f, 0.7f), 26);
+            MakePill(root, Vector3.zero, L - 0.07f, W - 0.07f, new Color(0.07f, 0.07f, 0.09f), 27);
             boards.Add(new BoardView { j = j, t = root, t0 = Now });
+            skateStackShown = -1;
+        }
+
+        // ---- Jelly Buddies connector (original ConnectionArmMesh): a thick tube between linked jellies, each half in its
+        // jelly's colour, meeting in the middle; drawn behind the jellies in the queue, the holder and on the belt.
+        class LinkView { public SpriteRenderer oa, fa, ob, fb, joint; }
+        readonly Dictionary<long, LinkView> links = new Dictionary<long, LinkView>();
+        readonly List<long> linkSeen = new List<long>();
+
+        LinkView MakeLink()
+        {
+            var v = new LinkView();
+            v.oa = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f));
+            v.ob = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 18, new Color(0.03f, 0.03f, 0.05f));
+            v.fa = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 19);
+            v.fb = MakeSprite(jellyRoot, whiteSprite, Vector3.zero, 1f, 19);
+            v.joint = MakeSprite(jellyRoot, circleSprite, Vector3.zero, 1f, 19, new Color(0.03f, 0.03f, 0.05f, 0f));   // seam hidden: the halves just meet
+            return v;
+        }
+
+        static void PlaceBar(SpriteRenderer r, Vector3 a, Vector3 b, float width, int order)
+        {
+            Vector3 d = b - a;
+            r.transform.position = (a + b) * 0.5f;
+            r.transform.rotation = Quaternion.FromToRotation(Vector3.right, d.sqrMagnitude > 1e-8f ? d.normalized : Vector3.right);
+            r.transform.localScale = new Vector3(d.magnitude, width, 1f);
+            r.sortingOrder = order;
+        }
+
+        void UpdateLinks()
+        {
+            if (jellyRoot == null) return;
+            linkSeen.Clear();
+            var byGroup = new Dictionary<int, List<Jelly>>();
+            foreach (var j in jellies)
+            {
+                if (j.group < 0 || j.state == JState.Gone || j.firework) continue;
+                List<Jelly> l;
+                if (!byGroup.TryGetValue(j.group, out l)) byGroup[j.group] = l = new List<Jelly>();
+                l.Add(j);
+            }
+            foreach (var kv in byGroup)
+            {
+                var m = kv.Value;
+                if (m.Count < 2) continue;
+                m.Sort((x, y) => x.order.CompareTo(y.order));
+                for (int k = 0; k + 1 < m.Count; k++)
+                {
+                    var a = m[k]; var b = m[k + 1];
+                    long key = ((long)kv.Key << 8) | (long)k;
+                    LinkView v;
+                    if (!links.TryGetValue(key, out v) || v.fa == null) links[key] = v = MakeLink();
+                    linkSeen.Add(key);
+                    bool visible = a.t.gameObject.activeInHierarchy && b.t.gameObject.activeInHierarchy;
+                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb, v.joint }) r.gameObject.SetActive(visible);
+                    if (!visible) continue;
+                    Vector3 pa = a.t.position + new Vector3(0, -0.05f, 0), pb = b.t.position + new Vector3(0, -0.05f, 0);
+                    Vector3 mid = (pa + pb) * 0.5f;
+                    float s = Mathf.Min(a.t.localScale.y, b.t.localScale.y) / JellyQueueScale;
+                    float w = 0.24f * s, ow = 0.36f * s;
+                    int order = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 2;
+                    PlaceBar(v.oa, pa, mid, ow, order);
+                    PlaceBar(v.ob, mid, pb, ow, order);
+                    PlaceBar(v.fa, pa, mid, w, order + 1);
+                    PlaceBar(v.fb, mid, pb, w, order + 1);
+                    float dimA = a.sr.color.a < 0.99f ? 0.5f : 1f, dimB = b.sr.color.a < 0.99f ? 0.5f : 1f;
+                    v.fa.color = Color.Lerp(Color.black, Palette.Colors[a.color] * 1.05f, dimA);
+                    v.fb.color = Color.Lerp(Color.black, Palette.Colors[b.color] * 1.05f, dimB);
+                    v.joint.transform.position = mid;
+                    v.joint.transform.localScale = Vector3.one * (ow * 0.75f / circleSprite.bounds.size.x);
+                    v.joint.sortingOrder = order + 2;
+                }
+            }
+            if (links.Count != linkSeen.Count)
+            {
+                var dead = new List<long>();
+                foreach (var key in links.Keys) if (!linkSeen.Contains(key)) dead.Add(key);
+                foreach (var key in dead)
+                {
+                    var v = links[key];
+                    foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb, v.joint }) if (r != null) Kill(r.gameObject);
+                    links.Remove(key);
+                }
+            }
         }
 
         void UpdateBoards()
@@ -1403,9 +1539,7 @@ namespace JellyBusters
                 if (grid.TryHit(lapLanes[2 * i], lapLanes[2 * i + 1], j.color, out tx, out ty))
                 {
                     j.ammo--;
-                    bool wallHit = grid.lastWall >= 0;
-                    Shoot(j, tx, ty, 0f, wallHit);
-                    if (wallHit) UpdateWall(grid.lastWall, grid.lastWallDied); else MeltCones(1);
+                    Shoot(j, tx, ty, 0f);
                     j.label.Set(j.ammo.ToString());
                     j.popT = Now;
                     if (!scen.IsPlaying(j, "Shooter_Shoot")) scen.Play("Shooter_Shoot", j, Now);
@@ -1778,12 +1912,10 @@ namespace JellyBusters
             for (int i = 0; i < n; i++)
             {
                 var t = targets[i];
-                grid.c[t.y * level.w + t.x] = -1;
-                grid.remaining--;
+                grid.DestroyCell(t.y * level.w + t.x);
                 Shoot(j, t.x, t.y, 0.05f + i * 0.025f);
             }
             j.ammo -= n;
-            MeltCones(n);
             j.label.Set(j.ammo.ToString());
             stock[0]--;
             Play("ClawIn");
@@ -2158,14 +2290,12 @@ namespace JellyBusters
                 {
                     int i = y * level.w + x;
                     if (grid.c[i] < 0 || grid.Covered(x, y)) continue;
-                    grid.c[i] = -1;
-                    grid.remaining--;
+                    grid.DestroyCell(i);
                     destroyed++;
                     var cell = cellObjs[i];
                     cellObjs[i] = null;
                     if (cell != null) Shrink(cell.transform, 0.2f + 0.02f * (k++ % 12));
                 }
-            MeltCones(destroyed);
             Play("ClawIn");
             Vanish(fw);
         }
@@ -2769,6 +2899,7 @@ namespace JellyBusters
         public Vector3 HolderItemPos(bool firework) { foreach (var j in jellies) if (j.state == JState.Holder && (j.firework == firework) && (firework || j.color == BoardGrid.JOKER)) return j.home; return Vector3.zero; }
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public void DebugShowPause() { ShowPause(); }
+        public void DebugClosePopup() { ClearPopup(); }
         public void DebugFail() { Fail(); }
         public void DebugWin() { Win(); }
         public void DebugClaw() { OnBooster(1); }

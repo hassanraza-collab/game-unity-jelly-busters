@@ -7,9 +7,10 @@ namespace JellyBusters
     /// 2 = top (fires down), 3 = left (fires right). Pure logic, no Unity objects, so the generator,
     /// solver and game all share exactly the same rules.
     ///
-    /// Brick walls are overlays on top of picture cells: while a wall has HP left, the first wall cell in a
-    /// line of fire is the target and ANY jelly colour damages it (1 ammo = 1 HP). The cells under the wall
-    /// are untouched and become reachable when the wall is gone.
+    /// Brick walls are overlays on top of picture cells (the original's BlockedArea). Their counter goes down by 1
+    /// for every cube destroyed ANYWHERE on the board ("Remove the Brick Wall by hitting any cubes on the board!",
+    /// UnlockConditionType.DestroyCells without a colour). Shots stop at a wall without effect; the cells under it
+    /// become reachable when the counter reaches 0.
     /// </summary>
     public class BoardGrid
     {
@@ -20,6 +21,7 @@ namespace JellyBusters
         public readonly int W, H;
         public readonly int[] c;
         public int remaining;
+        public readonly int[] colorLeft = new int[Palette.Count];   // cubes left per colour (colour-filtered counters use it)
 
         public readonly int[] wallId;      // per cell: index into walls, or -1
         public readonly int[] wallHp;      // per wall
@@ -36,7 +38,7 @@ namespace JellyBusters
             c = (int[])src.Clone();
             remaining = 0;
             for (int i = 0; i < c.Length; i++)
-                if (c[i] >= 0) remaining++;
+                if (c[i] >= 0) { remaining++; colorLeft[c[i]]++; }
 
             wallId = new int[w * h];
             for (int i = 0; i < wallId.Length; i++) wallId[i] = -1;
@@ -60,6 +62,7 @@ namespace JellyBusters
             H = o.H;
             c = (int[])o.c.Clone();
             remaining = o.remaining;
+            System.Array.Copy(o.colorLeft, colorLeft, colorLeft.Length);
             wallId = o.wallId;                       // immutable layout, shared
             walls = o.walls;
             wallHp = (int[])o.wallHp.Clone();
@@ -110,31 +113,32 @@ namespace JellyBusters
             return false;
         }
 
-        /// <summary>
-        /// A hit lands on the first cell in the line of fire: a wall (any colour damages it) or a picture cell
-        /// whose colour matches.
-        /// </summary>
+        /// <summary>A hit lands on the first cell in the line of fire if it is a picture cell of the jelly's colour; walls stop the shot.</summary>
         public bool TryHit(int side, int lane, int color, out int tx, out int ty)
         {
             lastWall = -1;
             lastWallDied = false;
             if (!FirstInLine(side, lane, out tx, out ty)) return false;
             int v = Eff(tx, ty);
-            if (v == WALL)
-            {
-                int k = wallId[ty * W + tx];
-                wallHp[k]--;
-                lastWall = k;
-                lastWallDied = wallHp[k] <= 0;
-                return true;
-            }
+            if (v == WALL) return false;
             if (v == color || (color == JOKER && v >= 0))
             {
-                c[ty * W + tx] = -1;
-                remaining--;
+                DestroyCell(ty * W + tx);
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Removes one picture cube (by any means) and counts every brick wall down by 1.</summary>
+        public void DestroyCell(int i)
+        {
+            int v = c[i];
+            if (v < 0) return;
+            c[i] = -1;
+            remaining--;
+            colorLeft[v]--;
+            for (int k = 0; k < wallHp.Length; k++)
+                if (wallHp[k] > 0 && --wallHp[k] == 0) { lastWall = k; lastWallDied = true; }
         }
 
         // ---- lap order ----------------------------------------------------------------------------------

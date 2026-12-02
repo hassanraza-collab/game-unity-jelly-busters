@@ -13,7 +13,7 @@ namespace JellyBusters
         public const int HolderCapacity = 5;
         public const int QueueColumnsBase = 3;
         public const float BulletTravelTime = 0.5f;         // _bulletTravelTime
-        public const float EntryGap = 0.85f;                // world units between jellies that enter the belt back to back
+        public const float EntryGap = 1.25f;                // world units between jellies that enter the belt back to back (measured on the real belt)
 
         // JellyBusters_Voxel_Prefab
         public const float CellDestroyDuration = 0.25f;     // _destroyAnimationDuration

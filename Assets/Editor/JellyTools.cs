@@ -968,7 +968,35 @@ public static class JellyTools
         g.LoadLevel(7); run(1.0f);
         check("feature unlock popup on level 7", g.PopupOpen);
         Capture(g.Cam, "Logs/screens/09_feature_unlock.png");
+        g.DebugClosePopup(); run(0.3f);
+        // Jelly Buddies: a linked pair in the holder, then on the belt
+        g.DebugClearHolder();
+        g.DebugAddHolder(12, 10, 900); g.DebugAddHolder(3, 10, 900);
+        run(0.5f);
+        Capture(g.Cam, "Logs/screens/10_buddies_holder.png");
+        g.TapWorld(g.HolderJellyPos(0)); run(0.9f);
+        check("tapping one buddy sends both", g.BeltCount == 2);
+        Capture(g.Cam, "Logs/screens/11_buddies_belt.png");
         JellyGame.ForceFtue = false;
         Debug.Log("SCREENS DONE fails=" + fails);
+    }
+
+    /// <summary>Makes a neutral (white) cone from the original red cone so it can be tinted to any colour (Colored Cone).</summary>
+    public static void BatchBakeCone()
+    {
+        var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        tex.LoadImage(File.ReadAllBytes("Assets/Resources/Art/UI/Cone_Red.png"));
+        var px = tex.GetPixels32();
+        for (int k = 0; k < px.Length; k++)
+        {
+            float h, sat, v;
+            Color.RGBToHSV(px[k], out h, out sat, out v);
+            float g = Mathf.Clamp01(v * (1f - 0.25f * sat) * 1.15f);
+            px[k] = new Color32((byte)(g * 255), (byte)(g * 255), (byte)(g * 255), px[k].a);
+        }
+        tex.SetPixels32(px); tex.Apply();
+        File.WriteAllBytes("Assets/Resources/Art/UI/Cone_White.png", tex.EncodeToPNG());
+        AssetDatabase.Refresh();
+        Debug.Log("BAKECONE DONE");
     }
 }

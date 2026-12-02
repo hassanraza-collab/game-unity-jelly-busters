@@ -139,9 +139,19 @@ namespace JellyBusters
         public static LevelData Build(int[] cells, int W, int H, LevelParams p, System.Random rng)
         {
             var wallSpecs = PlaceWalls(W, H, p.walls, rng);
-            var sim = new BoardGrid(W, H, cells, wallSpecs);
             int C = Mathf.Max(1, p.columns);
-            List<JellySpec> seq = BuildSequence(sim, rng, C, p.pairs);
+            BoardGrid sim = null;
+            List<JellySpec> seq = null;
+            // a wall only opens after enough cubes elsewhere are destroyed: lower the counters until play can reach them
+            for (int wt = 0; wt < 6; wt++)
+            {
+                var rng2 = new System.Random(p.seed * 31 + wt);
+                sim = new BoardGrid(W, H, cells, wallSpecs);
+                seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs);
+                if (sim.remaining == 0 || wallSpecs.Count == 0) break;
+                if (wt == 4) wallSpecs.Clear();
+                else foreach (var ws in wallSpecs) ws.hp = Mathf.Max(5, ws.hp / 2);
+            }
             for (int oi = 0; oi < seq.Count; oi++) seq[oi].order = oi;
 
 
@@ -202,6 +212,15 @@ namespace JellyBusters
             return list;
         }
 
+        static int PickConeColour(LevelData L, System.Random rng)
+        {
+            var count = new int[Palette.Count];
+            foreach (var v in L.cells) if (v >= 0) count[v]++;
+            var opts = new List<int>();
+            for (int k = 0; k < count.Length; k++) if (count[k] >= 8) opts.Add(k);
+            return opts.Count == 0 ? -1 : opts[rng.Next(opts.Count)];
+        }
+
         /// <summary>Puts cones at the front of queue columns; a cone is only kept if the level stays solvable.</summary>
         static void PlaceCones(LevelData L, int count, System.Random rng)
         {
@@ -215,8 +234,13 @@ namespace JellyBusters
                     var col = L.columns[c];
                     if (col.Count < 3 || (col.Count > 0 && col[0].cone > 0)) continue;
                     // the counter scales with the picture so smaller early pictures can still open the column
-                    int n = Mathf.Max(15, Mathf.RoundToInt(cells * (0.06f + 0.10f * (float)rng.NextDouble()) * (1f - 0.2f * attempt)));
-                    col.Insert(0, new JellySpec { cone = n });
+                    // the original's Colored Cone counts only cubes of its own colour
+                    int colour = PickConeColour(L, rng);
+                    if (colour < 0) break;
+                    int have = 0;
+                    foreach (var v in L.cells) if (v == colour) have++;
+                    int n = Mathf.Clamp(Mathf.RoundToInt(have * (0.25f + 0.35f * (float)rng.NextDouble()) * (1f - 0.2f * attempt)), 3, Mathf.Max(3, have - 1));
+                    col.Insert(0, new JellySpec { cone = n, color = colour });
                     int st;
                     if (Solve(L, out st, 1200)) break;
                     col.RemoveAt(0);
@@ -579,6 +603,7 @@ namespace JellyBusters
             foreach (int col in c.queueCols) members.Add(s.cols[col][0]);
             foreach (int i in c.holderIdx) members.Add(s.holder[i]);
             int remainingBefore = s.g.remaining;
+            var leftBefore = (int[])s.g.colorLeft.Clone();
             if (members.Count == 1) members[0].ammo -= s.g.SimLap(members[0].color, members[0].ammo);
             else
             {
@@ -600,11 +625,14 @@ namespace JellyBusters
                 foreach (var m in s.holder) if (m.group == gr && m.ammo > 0) spent = false;
                 if (spent) s.holder.RemoveAll(m => m.group == gr);
             }
-            int destroyed = remainingBefore - s.g.remaining;
-            if (destroyed > 0)
+            if (remainingBefore != s.g.remaining)
                 foreach (var col in s.cols)
                     for (int i = col.Count - 1; i >= 0; i--)
-                        if (col[i].cone > 0 && (col[i].cone -= destroyed) <= 0) col.RemoveAt(i);
+                    {
+                        if (col[i].cone <= 0) continue;
+                        int d = leftBefore[col[i].color] - s.g.colorLeft[col[i].color];
+                        if (d > 0 && (col[i].cone -= d) <= 0) col.RemoveAt(i);
+                    }
             return s.holder.Count <= cap;
         }
     }
