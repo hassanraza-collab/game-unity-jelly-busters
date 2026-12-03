@@ -1292,7 +1292,7 @@ namespace JellyBusters
             UpdateScrollers(dt);
             UpdateFloatTexts();
             UpdateTooltip();
-            if (CurrentScreen == GameScreen.Lobby) { UpdateTabs(); RefreshMoreLives(); UpdateLobbyGlow(); }
+            if (CurrentScreen == GameScreen.Lobby) { UpdateTabs(); RefreshMoreLives(); UpdateLobbyGlow(); UpdatePiggy(); }
             UpdateCelebration();
             UpdateTutorialCard();
             UpdateOosScene();
@@ -1547,7 +1547,7 @@ namespace JellyBusters
         {
             if (uiPopup != null)
             {
-                for (int i = uiButtons.Count - 1; i >= 0; i--) if (UiHit(uiButtons[i].Key, wp)) { PressAnim(uiButtons[i].Key); Play("Tap"); uiButtons[i].Value(); return; }
+                for (int i = uiButtons.Count - 1; i >= 0; i--) if (VisibleHit(uiButtons[i].Key, wp)) { PressAnim(uiButtons[i].Key); Play("Tap"); uiButtons[i].Value(); return; }
                 return;
             }
             if (popupButtons.Count > 0)
@@ -1558,7 +1558,7 @@ namespace JellyBusters
             if (CurrentScreen == GameScreen.Lobby)
             {
                 for (int i = lobbyUiButtons.Count - 1; i >= 0; i--)
-                    if (lobbyUiButtons[i].Key.gameObject.activeInHierarchy && UiHit(lobbyUiButtons[i].Key, wp)) { PressAnim(lobbyUiButtons[i].Key); Play("Tap"); lobbyUiButtons[i].Value(); return; }
+                    if (lobbyUiButtons[i].Key.gameObject.activeInHierarchy && VisibleHit(lobbyUiButtons[i].Key, wp)) { PressAnim(lobbyUiButtons[i].Key); Play("Tap"); lobbyUiButtons[i].Value(); return; }
                 if (activeTab != 2) return;
                 if (uiLobbyPlay != null && UiHit(uiLobbyPlay, wp)) { PressAnim(uiLobbyPlay); Play("Tap"); OnPlayPressed(); return; }
                 foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
@@ -4007,6 +4007,14 @@ namespace JellyBusters
         }
 
         static readonly Vector3[] uiCorners = new Vector3[4];
+        // a button inside a scroll view only counts where the view shows it (not where it is clipped)
+        static bool VisibleHit(RectTransform rt, Vector3 wp)
+        {
+            if (!UiHit(rt, wp)) return false;
+            for (var t = rt.parent; t != null; t = t.parent)
+                if (t.GetComponent<UnityEngine.UI.RectMask2D>() is UnityEngine.UI.RectMask2D m && m.enabled && !UiHit((RectTransform)t, wp)) return false;
+            return true;
+        }
         static bool UiHit(RectTransform rt, Vector3 wp)
         {
             if (rt == null || !rt.gameObject.activeInHierarchy) return false;
@@ -4640,6 +4648,9 @@ namespace JellyBusters
                 gi.color = new Color(0.6f, 0.9f, 1f, 1f);
                 lobbyGlow = gi;
                 ((RectTransform)gl.transform).sizeDelta = new Vector2(720, 720);
+                // the original's current-level effect: PS_GlowParticles on the node (rays, frame glow, sparkles); its
+                // materials used the game's own shaders, so they get additive particle materials with the original textures
+                StartNodeParticles(n0);
             }
             // top bar: the original JellyBustersCurrencyWithTeamsRevamp (avatar, coins, lives, settings); our top-bar
             // sprites (orders 50-55) are hidden but keep their tap areas
@@ -4658,16 +4669,25 @@ namespace JellyBusters
             topLifeTimer = tb.Find(hc + "LifeSystemVisualizer/Container/LifeCountDownText")?.GetComponent<TMPro.TextMeshProUGUI>();
             // top bar buttons (real: coin + opens the Shop, lives + opens "More Lives?", the menu opens the side menu)
             Action<string, Action> lb = (path, act) => { if (tb.Find(hc + path) is RectTransform r) lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(r, act)); };
-            lb("CoinVisualizer/Container/GetCoinButton (1)", () => Toast("The Shop sells real-money packs: not in this version"));
+            lb("CoinVisualizer/Container/GetCoinButton (1)", ShowShopPopup);
             lb("LifeSystemVisualizer/Container/GetLifeButton", ShowNoLives);
             lb("SettingsButHolder", ShowMenu);
             // pink piggy and the "Level 20" (Super Booster) badge: cut from the real capture (originals are Spine animations).
             // The red "No Ads" button is a real-money offer and is not cloned.
             var rp = S("Art/Lobby/Real_Piggy");
-            if (rp != null) MakeSprite(lobbyRoot, rp, TopRight(739, 129), (86 * 0.010375f * UiK) / rp.bounds.size.x, 72);
+            if (rp != null)
+            {
+                lobbyPiggy = MakeSprite(lobbyRoot, rp, TopRight(739, 129), (86 * 0.010375f * UiK) / rp.bounds.size.x, 72);
+                piggyBase = lobbyPiggy.transform.localScale;
+                var cs = S("Art/UI/Coin_1");
+                if (cs != null) { piggyCoin = MakeSprite(lobbyRoot, cs, lobbyPiggy.transform.position, (26 * 0.010375f * UiK) / cs.bounds.size.x, 71); piggyCoinBase = piggyCoin.transform.localScale; }
+            }
             var rb = S("Art/Lobby/Real_Level20_Badge");
             if (rb != null) { lobbyBadge = MakeSprite(lobbyRoot, rb, TopRight(810, 276), (136 * 0.010375f * UiK) / rb.bounds.size.x, 72); }
-            if (rp != null) foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == rp) { var pr = r; lobbyButtons.Insert(0, new Btn { sr = pr, go = pr.gameObject, act = () => { PressSprite(pr.transform); Toast("The Infinity Bank is a real-money offer: not in this version"); } }); }
+            if (rp != null) foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == rp) { var pr = r; lobbyButtons.Insert(0, new Btn { sr = pr, go = pr.gameObject, act = () => { PressSprite(pr.transform); ShowInfinityBank(); } }); }
+            // red "No Ads" button under the Level 20 badge (now_state.png): opens the Ad-Free Pack offer
+            var na = S("Art/Shop/Btn_NoAds");
+            if (na != null) { var nb = MakeSprite(lobbyRoot, na, TopRight(812, 431), (120 * 0.010375f * UiK) / na.bounds.size.x, 72); lobbyButtons.Insert(0, new Btn { sr = nb, go = nb.gameObject, act = () => { PressSprite(nb.transform); ShowAdFree(); } }); }
             if (lobbyBadge != null) { var bd = lobbyBadge; lobbyButtons.Insert(0, new Btn { sr = bd, go = bd.gameObject, act = () => { PressSprite(bd.transform); ShowTooltip(bd.transform, "Reach level 20 to unlock"); } }); }
             foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == S("Art/Lobby/avatar")) { var ar = r; lobbyButtons.Insert(0, new Btn { sr = ar, go = ar.gameObject, act = () => { PressSprite(ar.transform); ShowEditProfile(); } }); break; }
             BuildOriginalTabBar();
@@ -4740,6 +4760,7 @@ namespace JellyBusters
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
                 rt.pivot = new Vector2(0f, 0f);
                 var sale = root.Find("StoreSaleNavigation"); if (sale != null) sale.gameObject.SetActive(false);
+                if (i == 1) SetDeepText(root, "IconName", "Shop");        // real label (shop_open.mp4)
                 navRoots[i] = rt;
                 navFlex[i] = root.GetComponent<UnityEngine.UI.LayoutElement>();
                 navAnims[i] = root.GetComponent<Animator>();
@@ -4789,6 +4810,12 @@ namespace JellyBusters
         Transform BuildTabPage(int i)
         {
             Transform page;
+            if (i == 1)
+            {
+                page = InstantiateUi("UI/StoreScreen", lobbyRoot, 76).transform;
+                BuildShop(page, false, true);
+                return page;
+            }
             if (i == 3)
             {
                 page = InstantiateUi("UI/Leaderboard", lobbyRoot, 76).transform;
@@ -5125,6 +5152,151 @@ namespace JellyBusters
             if (lobbyUi != null) lobbyUi.gameObject.SetActive(home);
         }
 
+        GameObject nodeFx;
+        const float NodeFxScale = 1f;
+        void StartNodeParticles(Transform node)
+        {
+            Transform ps = null;
+            foreach (var t in node.GetComponentsInChildren<Transform>(true)) if (t.name == "PS_GlowParticles") { ps = t; break; }
+            if (ps == null) return;
+            var cv = node.GetComponentInParent<Canvas>();
+            int order = cv != null ? cv.sortingOrder : 0;
+            foreach (var p in ps.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var r = p.GetComponent<ParticleSystemRenderer>(); if (r == null) continue;
+                string m = p.name == "PS_Rays" ? "PS_Rays_Mat" : p.name == "PS_Frame" ? "PS_Frame_Mat" : "PS_Sparkles_Mat";
+                r.sharedMaterial = Resources.Load<Material>("Art/Lobby/PS/" + m);
+                r.sortingLayerID = 0;                                                  // original sorting layer ids don't exist here
+                r.sortingOrder = order + (p.name == "PS_SparklesBurst_1" ? 2 : -1);   // rays / frame behind the card, sparkles over it
+                if (p.name == "PS_Frame") p.transform.localScale = Vector3.one * 1.24f;   // halo reaches ~40 px past the card (now_state.png)
+                if (p.name == "PS_Rays") p.transform.localScale = Vector3.one * 4.6f;     // rays stream out past the card edges
+                var main = p.main; main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            }
+            // the original's UIParticle component (stripped) rendered them at canvas scale x its own factor: undo the canvas
+            // scale so particle sizes are in world units
+            float ls = ps.parent.lossyScale.x;
+            if (ls > 1e-6f) ps.localScale = Vector3.one * (NodeFxScale / ls);
+            foreach (var r in ps.GetComponentsInChildren<ParticleSystemRenderer>(true)) r.enabled = r.name != "PS_GlowParticles";
+            ps.gameObject.SetActive(true);
+            foreach (var p in ps.GetComponentsInChildren<ParticleSystem>(true)) p.Play(true);
+            nodeFx = ps.gameObject;
+            if (lobbyGlow != null) lobbyGlow.enabled = false;
+        }
+
+        // ---- Shop and in-app offers (real-money screens: cloned for looks, purchases are not available) ---------------------
+        // Frame: the original StoreScreen (header with coins, Close for the popup version). Cards, coin grid, More button and
+        // the Ad-Free / Infinity Bank popups are cut from the BlueStacks captures (tools/cut_shop.py), laid out as measured:
+        // list from y 190 px, first card top +15 px, card pitch 354 px, coin grid 360 px under the Master card.
+        static readonly string[] ShopCards = { "Card_Welcome", "Card_Boost", "Card_Power", "Card_Mega", "Card_Ultra", "Card_Master" };
+        static readonly float[] ShopCardInset = { 15f, 8f, 8f, 8f, 14f, 8f };     // crop top above each card's frame
+        Transform shopPopupRoot;
+
+        float ShopU(RectTransform canvas) { return Mathf.Min(canvas.rect.width / 900f, canvas.rect.height / 1600f); }
+
+        RectTransform ShopImage(Transform parent, string sprite, float topPx, float u)
+        {
+            var sp = S("Art/Shop/" + sprite); if (sp == null) return null;
+            var go = new GameObject(sprite, typeof(RectTransform)); var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f); rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(sp.rect.width, sp.rect.height) * u;
+            rt.anchoredPosition = new Vector2(0f, -topPx * u);
+            var im = go.AddComponent<UnityEngine.UI.Image>(); im.sprite = sp; im.raycastTarget = false;
+            return rt;
+        }
+
+        void ShopBuy() { Toast("Purchases are not available in this version"); }
+
+        void BuildShop(Transform page, bool popup, bool full)
+        {
+            var canvas = (RectTransform)page.parent;
+            float u = ShopU(canvas);
+            foreach (var n in new[] { "StoreController", "Background_Popup", "TopPanelWithoutSaleRectTransform", "TopPanelWithSaleRectTransform" }) { var t = FindDeep(page, n); if (t != null) t.gameObject.SetActive(false); }
+            foreach (var t in page.GetComponentsInChildren<Transform>(true)) if (t.name == "container" || (t.name == "Container" && t.parent != null && t.parent.name == "Container")) t.gameObject.SetActive(false);
+            var bg = FindDeep(page, "Background_Navigation"); var bgi = bg != null ? bg.GetComponent<UnityEngine.UI.Image>() : null;
+            if (bgi != null) bgi.color = popup ? new Color(0f, 0.004f, 0.02f, 0.85f) : new Color(9 / 255f, 37 / 255f, 93 / 255f);
+            SetDeepText(page, "CoinAmountText", coins.ToString("N0"));
+            var close = FindDeep(page, "Close"); if (close != null) close.gameObject.SetActive(popup);
+            if (popup && close != null) UiButtonT(close, ClearPopup);
+            // scrolling list under the header
+            var view = new GameObject("ShopView", typeof(RectTransform)).transform as RectTransform;
+            view.SetParent(page, false);
+            view.anchorMin = Vector2.zero; view.anchorMax = Vector2.one;
+            view.offsetMax = new Vector2(0f, -190f * u); view.offsetMin = new Vector2(0f, popup ? 0f : 168f * u);
+            view.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+            var top = FindDeep(page, "TopPanel"); if (top != null) top.SetAsLastSibling();
+            var content = new GameObject("ShopContent", typeof(RectTransform)).transform as RectTransform;
+            content.SetParent(view, false);
+            content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero; content.sizeDelta = Vector2.zero;
+            int nCards = full ? ShopCards.Length : 3;
+            float y = 0f;
+            for (int i = 0; i < nCards; i++)
+            {
+                float cardTop = 15f + 354f * i;
+                var c = ShopImage(content, ShopCards[i], cardTop - ShopCardInset[i], u);
+                if (c != null) ShopTap(c, popup);
+                y = cardTop + 354f;
+            }
+            if (full)
+            {
+                float gridTop = 15f + 354f * 5 + 360f;
+                var g = ShopImage(content, "Coin_Grid", gridTop - 10f, u);
+                if (g != null) ShopTap(g, popup);
+                y = gridTop + 600f;
+            }
+            else
+            {
+                var more = ShopImage(content, "Btn_More", 15f + 354f * 3 + 8f, u);
+                if (more != null) UiButtonT(more, () => { var root = uiPopup; ClearPopup(); ShowShopPopup(true); });
+                y = 15f + 354f * 3 + 160f;
+            }
+            AddScroller(view, content, Mathf.Max(0f, y * u - view.rect.height));
+        }
+
+        void ShopTap(RectTransform rt, bool popup)
+        {
+            if (popup) UiButtonT(rt, ShopBuy);
+            else lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(rt, () => { if (activeTab == 1) { PressAnim(rt); ShopBuy(); } }));
+        }
+
+        void ShowShopPopup() { ShowShopPopup(false); }
+        void ShowShopPopup(bool full)
+        {
+            var root = ShowOriginalPopup("UI/StoreScreen").transform;
+            Canvas.ForceUpdateCanvases();
+            BuildShop(root, true, full);
+            if (!full) popupOpenT = -10f;          // real: the Shop popup appears without the pop tween (pop_coinplus.mp4)
+        }
+
+        // offers cut from the real popups; close and buy areas measured on the captures (900 x 1600)
+        void ShowOfferPopup(string sprite, Vector2 centrePx, Vector2 closePx, Rect buyPx)
+        {
+            var root = ShowOriginalPopup("UI/StoreScreen").transform;
+            foreach (Transform c in root) c.gameObject.SetActive(c.name == "Background_Navigation");
+            var bgi = FindDeep(root, "Background_Navigation").GetComponent<UnityEngine.UI.Image>();
+            bgi.color = new Color(0f, 0.004f, 0.02f, 0.85f); bgi.raycastTarget = false;
+            var canvas = (RectTransform)root.parent; float u = ShopU(canvas);
+            var sp = S("Art/Shop/" + sprite); if (sp == null) return;
+            var go = new GameObject("Offer", typeof(RectTransform)); var rt = (RectTransform)go.transform;
+            rt.SetParent(root, false); rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(sp.rect.width, sp.rect.height) * u;
+            rt.anchoredPosition = new Vector2((centrePx.x - 450f) * u, (800f - centrePx.y) * u);
+            var im = go.AddComponent<UnityEngine.UI.Image>(); im.sprite = sp; im.raycastTarget = false;
+            Func<Vector2, Vector2, RectTransform> hit = (c, size) =>
+            {
+                var h = new GameObject("Hit", typeof(RectTransform)).transform as RectTransform; h.SetParent(rt, false);
+                h.anchorMin = h.anchorMax = new Vector2(0.5f, 0.5f); h.sizeDelta = size * u;
+                h.anchoredPosition = new Vector2((c.x - centrePx.x) * u, (centrePx.y - c.y) * u);
+                return h;
+            };
+            UiButtonT(hit(closePx, new Vector2(110f, 110f)), ClearPopup);
+            UiButtonT(hit(buyPx.center, buyPx.size), ShopBuy);
+            AnimatePopupOpen(root, "Offer");
+        }
+        void ShowAdFree() { ShowOfferPopup("Popup_AdFree", new Vector2(457.5f, 805f), new Vector2(768f, 258f), new Rect(275f, 1300f, 350f, 105f)); }
+        void ShowInfinityBank() { ShowOfferPopup("Popup_InfinityBank", new Vector2(460f, 805f), new Vector2(750f, 291f), new Rect(225f, 1160f, 360f, 120f)); }
+
         TMPro.TextMeshProUGUI topCoins, topLives, topLifeTimer;
         UnityEngine.UI.Image lobbyGlow;
         // real (lobby_idle_bottom.png): the halo behind the current level breathes, ~1.3 s per cycle
@@ -5136,6 +5308,25 @@ namespace JellyBusters
             lobbyGlow.transform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1.06f, p);
         }
         void PressSprite(Transform t) { PressAnim(t); }
+        // piggy idle (lobby_idle10.mp4): every 3 s a coin pops up over the slot (0.1 s), holds, sinks in (0.2 s); ~0.6 s later
+        // the piggy gives a small squash (7 % wider, 3 % lower, 0.15 s)
+        SpriteRenderer lobbyPiggy, piggyCoin; Vector3 piggyBase, piggyCoinBase;
+        void UpdatePiggy()
+        {
+            if (lobbyPiggy == null || piggyCoin == null) return;
+            float t = Mathf.Repeat(Now, 3f), k = 0.010375f * UiK;
+            Vector3 slot = lobbyPiggy.transform.position + new Vector3(0f, 0.5f * 0.010375f * 86f * UiK * 0.45f, 0f);
+            float y, sc;
+            if (t < 0.1f) { float u = t / 0.1f; y = 9f * u; sc = u; }
+            else if (t < 0.2f) { y = 9f; sc = 1f; }
+            else if (t < 0.4f) { float u = (t - 0.2f) / 0.2f; y = 9f - 22f * u * u; sc = 1f - 0.3f * u; }
+            else { y = -20f; sc = 0f; }
+            piggyCoin.enabled = sc > 0.01f;
+            piggyCoin.transform.position = slot + new Vector3(0f, y * k, 0f);
+            piggyCoin.transform.localScale = piggyCoinBase * sc;
+            float q = t > 1.0f && t < 1.15f ? Mathf.Sin((t - 1.0f) / 0.15f * Mathf.PI) : 0f;
+            lobbyPiggy.transform.localScale = new Vector3(piggyBase.x * (1f + 0.07f * q), piggyBase.y * (1f - 0.03f * q), piggyBase.z);
+        }
         SpriteRenderer lobbyBadge;
 
 
