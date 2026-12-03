@@ -47,6 +47,17 @@ namespace JellyBusters
             main.color = c; var s = shadow.color; s.a = c.a; shadow.color = s;
             if (ring != null) foreach (var r in ring) { var rc = r.color; rc.a = c.a; r.color = rc; }
         }
+        Color edge0; bool edgeSaved;
+        /// <summary>Back-row look (real game): the number tinted by the jelly, as if seen inside it - a pale tint of the body
+        /// colour with an outline in a deeper shade of it, fully opaque. Pass null to restore the normal white/dark number.</summary>
+        public void SetInside(Color? body)
+        {
+            if (!edgeSaved) { edge0 = shadow.color; edgeSaved = true; }
+            Color face = body.HasValue ? Color.Lerp(body.Value, Color.white, 0.55f) : Color.white;
+            Color edge = body.HasValue ? Color.Lerp(body.Value, Color.black, 0.35f) : edge0;
+            main.color = face; shadow.color = edge;
+            if (ring != null) foreach (var r in ring) r.color = edge;
+        }
         public void SetOrder(int o)
         {
             shadow.GetComponent<MeshRenderer>().sortingOrder = o; main.GetComponent<MeshRenderer>().sortingOrder = o + 1;
@@ -1130,7 +1141,8 @@ namespace JellyBusters
                 float a = (r == 0 || clawView) ? 1f : 0.55f;
                 if (j.hidden) a = 1f; // mystery jellies stay bright so they stand out in the queue
                 j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(1, 1, 1, a);
-                j.label.SetColor(new Color(1, 1, 1, a));
+                if (a < 0.99f && !j.hidden && j.ice <= 0 && j.cone <= 0 && j.color >= 0 && j.color < Palette.Count) j.label.SetInside(Palette.Colors[j.color]);
+                else j.label.SetInside(null);
                 if (snap) j.t.position = j.home;
             }
         }
@@ -1533,7 +1545,7 @@ namespace JellyBusters
                 scen.Play("Shooter_To_Conveyor", j, Now);
                 j.t.gameObject.SetActive(true);
                 j.sr.color = Color.white;
-                j.label.SetColor(Color.white);
+                j.label.SetInside(null);
                 j.sr.sortingOrder = 30;
                 j.label.SetOrder(31);
                 float entry = Mathf.Max(Now + (sendFlyOverride > 0f ? sendFlyOverride : 0.22f), nextEntry);      // real jump to the belt takes ~0.2 s (claw carry 0.5 s)
