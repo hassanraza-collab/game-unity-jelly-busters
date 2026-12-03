@@ -2008,6 +2008,16 @@ namespace JellyBusters
             else v.label.Set(grid.wallHp[k].ToString());
         }
 
+        // the original spawns bullets at the shooter's Bullet_Initial_Pos (0.003, 0.298, 0.402): on the front of the mesh at mouth
+        // height, i.e. right where the Shoot blendshape pouch bulges
+        static readonly Vector3 BulletLocal = new Vector3(0.003f, 0.298f, 0.402f);
+        Vector3 MouthPos(Jelly j)
+        {
+            if (j.mesh == null || !j.mesh.gameObject.activeInHierarchy) return j.t.position;
+            var w = j.mesh.transform.TransformPoint(BulletLocal);
+            return new Vector3(w.x, w.y, 0f);
+        }
+
         void Shoot(Jelly j, int tx, int ty, float delay, bool wallHit = false)
         {
             if (Now - lastShoot > 0.09f) { Play("Shoot", 0.22f); lastShoot = Now; }
@@ -2031,7 +2041,7 @@ namespace JellyBusters
             tsr.sortingOrder = 40;
             tsr.color = new Color(bc.r, bc.g, bc.b, 0.75f);
             tsr.sprite = trailSprite;
-            Vector3 from = j.t.position, to = CellPos(tx, ty);
+            Vector3 from = MouthPos(j), to = CellPos(tx, ty);
             float dur = Mathf.Clamp(Vector3.Distance(from, to) / GameConfig.BulletSpeed, 0.03f, GameConfig.BulletTravelTime);   // original: 18 u/s, capped at 0.5 s
             var b = new Bullet { t = go.transform, trail = tgo.transform, from = from, to = to, start = Now + delay, dur = dur, cell = cell };
             go.SetActive(delay <= 0f);
