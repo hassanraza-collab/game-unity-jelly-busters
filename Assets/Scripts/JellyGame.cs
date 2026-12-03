@@ -2961,33 +2961,48 @@ namespace JellyBusters
         // an "Up Next" panel (664 x 205 at y 1133) with a progress bar to the next unlock and its icon, then two buttons:
         // green "Claim (coin) 30" at (272, 1365) and blue "Claim x2 (coin) 60" at (627, 1365), each 318 x 160.
         static readonly string[] UnlockIcon = { "Art/UI/Booster_Icon_Propeller", "Art/UI/Booster_Icon_Claw", "Art/UI/Booster_Icon_Claw", "Art/UI/Booster_Icon_Merger", "Art/UI/Booster_Icon_Add_Slot", "Art/Popup/Prebooster_Firework", "Art/Popup/Prebooster_Joker", "Art/Popup/Prebooster_ExtraSkateboard", "Art/Popup/Streak_Bubble_Locked" };
+        // Win screen: the original WinScreenHole prefab. This build shows the title word, the letter-by-letter Jelly Busters
+        // logo with its glow, the "Up Next" unlock bar and Claim / Claim x2 (rewarded-ad buttons). Stars, timer, social
+        // proof and the single Home button stay off, as on BlueStacks.
+        const string WinBase = "PopupHolder/";
         void ShowWin()
         {
             var r = ApplyWinMeta(levelNum);
-            if (celebRoot == null) ShowCelebration();
-            if (celebJelly != null) celebJelly.gameObject.SetActive(false);
-            if (celebGlow != null) celebGlow.gameObject.SetActive(false);
+            ClearPopup();
             uiRoot.gameObject.SetActive(false);      // real win screen: no HUD
-            float k = 0.010375f;
-            if (celebWord != null) celebWord.position = P9(450, 145);
-            var logo = S("Art/Popup/JB_Logo");
-            if (logo != null) MakeSprite(celebRoot, logo, P9(450, 328), (428 * k) / logo.bounds.size.x, 214);
+            var go = ShowOriginalPopup("UI/WinScreenHole");
+            var root = go.transform;
+            Action<string, bool> on = (path, v) => { var t = root.Find(path); if (t != null) t.gameObject.SetActive(v); else Debug.LogWarning("win: missing " + path); };
+            on(WinBase + "Top_Section/Stars", false);
+            on(WinBase + "JellyLogo/Social_Proof_Text", false);
+            on(WinBase + "Bottom_Section/HomeButtonEntrance", false);
+            on(WinBase + "Bottom_Section/ProgressBar", true);
+            // this build has no bottom ad banner: the original then uses its "Without Bottom Banner" layout, 270 lower
+            var bsec = root.Find(WinBase + "Bottom_Section") as RectTransform;
+            if (bsec != null) bsec.anchoredPosition += new Vector2(0f, -270f);
+            SetText(root, WinBase + "Top_Section/Header/TextHolder/HeaderText", CelebWords[UnityEngine.Random.Range(0, CelebWords.Length)]);
+            var title = root.Find(WinBase + "Top_Section/Header/TextHolder/HeaderText");
+            if (title != null && title.GetComponent<TmpWarp>() == null) title.gameObject.AddComponent<TmpWarp>().Warp();   // original arched title
+            // unlock progress
             int prev = 1, next = UnlockAt[UnlockAt.Length - 1], ni = UnlockAt.Length - 1;
             for (int i = 0; i < UnlockAt.Length; i++) { if (UnlockAt[i] > levelNum) { next = UnlockAt[i]; ni = i; break; } prev = UnlockAt[i]; }
             int span = Mathf.Max(1, next - prev), done = Mathf.Clamp(levelNum + 1 - prev, 0, span);
-            // real Up Next panel: purple 45,23,176 frame x 118-782 y 1030-1238, blue 41,84,212 face, lighter top rim 48,88,226
-            MakeRoundRect(celebRoot, P9(450, 1134), 664 * k, 208 * k, 0.4f, new Color(45 / 255f, 23 / 255f, 176 / 255f), 215);
-            MakeRoundRect(celebRoot, P9(450, 1128), 648 * k, 184 * k, 0.34f, new Color(48 / 255f, 88 / 255f, 226 / 255f), 215);
-            MakeRoundRect(celebRoot, P9(450, 1131), 640 * k, 170 * k, 0.3f, new Color(41 / 255f, 84 / 255f, 212 / 255f), 215);
-            MakeOutlinedLabel(celebRoot, "Up Next", 0.075f, 217, P9(450, 1083), Color.white, 0.28f);
-            // real track: gold rim 255,212,80 over an orange-brown base 171,73,20, purple 57,47,192 inside, x 178-640 y 1113-1182
-            MakeRoundRect(celebRoot, P9(409, 1148), 462 * k, 70 * k, 0.35f, new Color(171 / 255f, 73 / 255f, 20 / 255f), 216);
-            MakeRoundRect(celebRoot, P9(409, 1145), 458 * k, 64 * k, 0.32f, new Color(1f, 212 / 255f, 80 / 255f), 216);
-            MakeRoundRect(celebRoot, P9(409, 1147), 446 * k, 50 * k, 0.26f, new Color(57 / 255f, 47 / 255f, 192 / 255f), 217);
-            if (done > 0) MakeRoundRect(celebRoot, P9(186 + 223 * done / (float)span, 1147), 446 * k * done / span, 52 * k, 0.26f, new Color(0.35f, 0.82f, 0.2f), 218);
-            MakeOutlinedLabel(celebRoot, done + "/" + span, 0.075f, 219, P9(450, 1147), Color.white, 0.28f);
+            string pb = WinBase + "Bottom_Section/ProgressBar/";
+            SetText(root, pb + "UnlockText", "Up Next");
+            string bar = pb + "WinScreenProgressBar/ArtHolder/";
+            SetText(root, bar + "BarHolder/BarNumberText", done + "/" + span);
+            var fill = root.Find(bar + "BarHolder/BarFill/FillImage") as RectTransform;
+            if (fill != null) { fill.anchorMax = new Vector2((float)done / span, 1f); fill.offsetMax = Vector2.zero; }
+            on(bar + "PrevFeatureIcon", false);
+            var iconHolder = root.Find(bar + "CurrentFeatureIcon/IconBG/IconHolder");
             var ic = S(UnlockIcon[ni]);
-            if (ic != null) MakeSprite(celebRoot, ic, P9(670, 1135), (115 * k) / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 220);
+            if (iconHolder != null && ic != null)
+            {
+                var ig = new GameObject("UnlockIcon", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                ig.transform.SetParent(iconHolder, false);
+                var im = ig.GetComponent<UnityEngine.UI.Image>(); im.sprite = ic; im.preserveAspect = true; im.raycastTarget = false;
+                ((RectTransform)ig.transform).sizeDelta = new Vector2(170, 170);
+            }
             Action claim = () =>
             {
                 coins += r.coins;
@@ -2997,8 +3012,18 @@ namespace JellyBusters
                 GoToLevel(levelNum + 1);
             };
             Action claim2 = () => { coins += r.coins; claim(); };      // clone: double without an ad
-            WinButton(P9(272, 1365), "Art/Popup/Rewarded_Ads_Revamp_Green_Button", "Claim", r.coins, claim, false);
-            WinButton(P9(627, 1365), "Art/Popup/Rewarded_Ads_Revamp_Blue_Button", "Claim x2", r.coins * 2, claim2, true);
+            string ads = WinBase + "Bottom_Section/AdsWinPopupHolder/";
+            SetText(root, ads + "HomeButtonEntrance/HomeButton/Green_BTN_Ads_CoinAmount", "<sprite=0>" + r.coins);
+            SetText(root, ads + "Watch_Ad_ButtonEntrance/Watch_Ad_Button/CoinHolder/Ads_BTN_CoinAmountCoinAmount", "<sprite=0>" + r.coins * 2);
+            UiButton(root, ads + "HomeButtonEntrance/HomeButton", claim);
+            UiButton(root, ads + "Watch_Ad_ButtonEntrance/Watch_Ad_Button", claim2);
+            // the original screen script plays these entrances; run each to its end (batch runs have no Unity time)
+            PlayAnim(root.GetComponent<Animator>(), "Popup_In", 0.3f);
+            PlayAnim(root.Find(WinBase + "JellyLogo")?.GetComponent<Animator>(), "AppearJelly", 1.05f);
+            PlayAnim(root.Find(ads.TrimEnd('/'))?.GetComponent<Animator>(), "Win_Screen_Rewarded_ads_Appear", 0.45f);
+            Canvas.ForceUpdateCanvases();
+            uiMainButton = (RectTransform)root.Find(ads + "HomeButtonEntrance/HomeButton");
+            Confetti();
             Play("BarAppear");
         }
 
@@ -3314,6 +3339,13 @@ namespace JellyBusters
             uiPlayButton = (RectTransform)root.Find(pb);
             lastClosePos = UiCenter((RectTransform)root.Find(CardBase + "Top_Holder/CloseButtonView"));
             popupOpenT = -10f;          // real: appears without a scale-in
+        }
+
+        static void PlayAnim(Animator a, string state, float len)
+        {
+            if (a == null) return;
+            a.Play(state, 0, 0f);
+            a.Update(len);
         }
 
         static void SetText(Transform root, string path, string text)
@@ -3759,7 +3791,7 @@ namespace JellyBusters
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
-        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen) && Instance.uiMainButton != null) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.uiPopup != null && Instance.uiPlayButton != null && Instance.uiPlayButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiPlayButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && Instance.uiPopup != null && Instance.uiMainButton != null && Instance.uiMainButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.uiPopup != null && Instance.uiPlayButton != null && Instance.uiPlayButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiPlayButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }

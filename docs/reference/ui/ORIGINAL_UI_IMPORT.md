@@ -60,3 +60,11 @@ Compare in the running Editor, not only in batch renders:
 - **Slot states:** each slot is driven through the original `PreBoosters_State_Animator` (Locked / Available / Selected / Free / Empty), in the real order Firework, Joker, Extra Skateboard.
 - **Backdrop:** black after a fail (Restart); 90 % navy over the lobby (Play).
 - **Importer:** handles the original shader's `V_COL_OUTLINE`, where the text colour tints the outline and shadow while the face stays white. It bakes the colour into a per-colour TMP material, for example the white "Level 17" with a blue outline and the white "Play" with a green outline.
+
+**Win screen** (`WinScreenHole`) is done, checked in the Editor against `rec/win_static.png`.
+- **Original parts used:** the title word with its gradient face texture (`WinScreenHeader_Grad`), arched like the original by `TmpWarp` (curve 0 → 1 → 0, scale 26); the letter-by-letter Jelly Busters logo; the "Up Next" unlock bar; and Claim / Claim x2.
+- **Entrance animations:** `Popup_In`, `AppearJelly` and `Win_Screen_Rewarded_ads_Appear` are played to their end.
+- **Layout:** the bottom section uses the original's "Without Bottom Banner" layout (270 units lower), because this build shows no ad banner.
+- **Switched off:** stars, timer, social-proof text and the single Home button.
+- **Importer:** now copies a material's face texture (`FACE_TEX_ON`) and applies it with line mapping.
+- **Known difference:** the sunburst glow behind the logo is fainter than in the real game.

@@ -117,8 +117,16 @@ def copy_deps(rel, idx, copied):
             copy_deps(r2, idx, copied)
 
 
+FACE_TEX = {}
+
+
 def mat_style(path):
     s = open(os.path.join(RIP, path), encoding='utf-8').read()
+    ft = ''
+    if 'FACE_TEX_ON' in s:
+        m = re.search(r'_FaceTex:\s*\n\s*m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})', s)
+        if m and m.group(1) in FACE_TEX:
+            ft = FACE_TEX[m.group(1)]
 
     def col(k):
         m = re.search(r'(?:- )?' + k + r': \{r: ([-\d.e]+), g: ([-\d.e]+), b: ([-\d.e]+), a: ([-\d.e]+)\}', s)
@@ -128,14 +136,14 @@ def mat_style(path):
         m = re.search(r'(?:- )?' + k + r': ([-\d.e]+)', s)
         return float(m.group(1)) if m else d
     if 'SHADOW_ON' in s:      # the original custom shader's drop shadow == TMP underlay
-        return dict(vcolOutline='V_COL_OUTLINE' in s,face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+        return dict(faceTex=ft, vcolOutline='V_COL_OUTLINE' in s,face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
                     outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
                     underlay=col('_ShadowColor') or [0, 0, 0, 0], underlayX=flt('_ShadowOffsetX'),
                     underlayY=flt('_ShadowOffsetY'), underlayDilate=flt('_ShadowDilate'), underlaySoft=flt('_ShadowSoftness'))
     ul = col('_UnderlayColor') or [0, 0, 0, 0]
     if 'UNDERLAY_ON' not in s and 'UNDERLAY_INNER' not in s:
         ul = [ul[0], ul[1], ul[2], 0.0]          # keyword off in the original: no underlay drawn
-    return dict(face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+    return dict(faceTex=ft, face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
                 outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
                 underlay=ul, underlayX=flt('_UnderlayOffsetX'),
                 underlayY=flt('_UnderlayOffsetY'), underlayDilate=flt('_UnderlayDilate'), underlaySoft=flt('_UnderlaySoftness'))
@@ -214,6 +222,12 @@ def main(src_rel, out_rel):
             mrel = idx.get(mg.group(1)) if mg else None
             go = comp_go.get(fid)
             if go and mrel:
+                mtxt = open(os.path.join(RIP, mrel), encoding='utf-8', errors='ignore').read()
+                if 'FACE_TEX_ON' in mtxt:
+                    fm = re.search(r'_FaceTex:\s*\n\s*m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})', mtxt)
+                    if fm and fm.group(1) in idx:
+                        copy_with_meta(idx[fm.group(1)], copied)
+                        FACE_TEX[fm.group(1)] = 'Assets/UI/Original/' + idx[fm.group(1)].replace('Resources/', 'Res/')
                 st = mat_style(mrel)
                 st.update(path=path_of(go), name=os.path.splitext(os.path.basename(mrel))[0].replace('Lato-Black (2) SDF ', 'Lato '))
                 texts.append(st)

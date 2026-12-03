@@ -81,7 +81,7 @@ public static class OriginalUiImport
         fa.faceInfo = fi;
     }
 
-    [System.Serializable] class TextMat { public bool vcolOutline; public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
+    [System.Serializable] class TextMat { public string faceTex; public bool vcolOutline; public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
     [System.Serializable] class TextMatList { public string prefab; public TextMat[] items; }
 
     /// <summary>Finishes every prefab imported by tools/ui_import.py (one Logs/ui_textmats_*.json per prefab).</summary>
@@ -177,6 +177,9 @@ public static class OriginalUiImport
             m.shader = Shader.Find("TextMeshPro/Distance Field");
             m.SetTexture("_MainTex", font.atlasTexture);
             m.SetColor("_FaceColor", C(it.face));
+            var ftex = string.IsNullOrEmpty(it.faceTex) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(it.faceTex);
+            m.SetTexture("_FaceTex", ftex);           // original gradient face (e.g. the gold win title)
+            if (ftex != null) { tmp.horizontalMapping = TextureMappingOptions.Line; tmp.verticalMapping = TextureMappingOptions.Line; }
             // The original "Outline,Shadow" shader draws its outline outside the glyph; TMP's Distance Field shader centres
             // it on the edge, so width 0.9 would eat the white face. Equivalent look (checked against the real game in the
             // Editor): outline at a third of the width with the face dilated outward by the same amount, all scaled from
