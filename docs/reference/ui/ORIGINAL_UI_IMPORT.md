@@ -77,3 +77,15 @@ Compare in the running Editor, not only in batch renders:
 - **Booster bar:** the order follows the layout group (Propeller, Claw, Merger, +1). An empty booster shows the green "+" badge instead of the red counter.
 - **Importer:** now detects `V_COL_OUTLINE` on every material, not only shadowed ones.
 - **Known difference:** our hint button (not in the real game) is now invisible but still tappable.
+
+**Lobby (partly done)**
+- **Background and map nodes:** use the original `Lobby_Background_Jelly_Level_Map_BG_Revamp` and the `LobbyScreenLifeSystem_Lobby_Jelly_Revamp` map nodes.
+- **Play button:** from the original lobby prefab.
+- **Our pieces still in use:** the top bar (avatar, coins, lives, piggy, menu) and the tab bar.
+- **Checked against** the 2026-12-03 recapture (`rec/lobby_static2.png`) and the HUD (`rec/hud_static2.png`). The older `real_lobby.png` was darker than the game really looks and is no longer used as a colour reference.
+- **Importer:** records each text's original colour (`fontColor`), so re-running `BatchUiFinish` no longer turns tinted outlines white.
+- **Still different:**
+  - The top bar is still ours.
+  - "Level 20" and "No Ads" are missing on the right.
+  - The current level node has no glow, and node spacing is a little different.
+  - Map pictures come from our own level data.

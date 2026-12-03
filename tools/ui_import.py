@@ -229,6 +229,8 @@ def main(src_rel, out_rel):
                         copy_with_meta(idx[fm.group(1)], copied)
                         FACE_TEX[fm.group(1)] = 'Assets/UI/Original/' + idx[fm.group(1)].replace('Resources/', 'Res/')
                 st = mat_style(mrel)
+                fc = re.search(r'm_fontColor: \{r: ([-\d.e]+), g: ([-\d.e]+), b: ([-\d.e]+), a: ([-\d.e]+)\}', body)
+                st['fontColor'] = [float(x) for x in fc.groups()] if fc else [1, 1, 1, 1]
                 st.update(path=path_of(go), name=os.path.splitext(os.path.basename(mrel))[0].replace('Lato-Black (2) SDF ', 'Lato '))
                 texts.append(st)
             body = re.sub(r'm_fontAsset: \{[^}]*\}', 'm_fontAsset: {fileID: %s, guid: %s, type: 2}' % (font[1], font[0]), body)

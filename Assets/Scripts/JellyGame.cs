@@ -1305,6 +1305,7 @@ namespace JellyBusters
             }
             if (CurrentScreen == GameScreen.Lobby)
             {
+                if (uiLobbyPlay != null && UiHit(uiLobbyPlay, wp)) { Play("Tap"); OnPlayPressed(); return; }
                 foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
                 return;
             }
@@ -3719,7 +3720,76 @@ namespace JellyBusters
                 bl.main.transform.parent.gameObject.SetActive(false);
                 lobbyBoosterLabels.Add(bl);
             }
+            BuildOriginalLobby(bg, play, dark, pig);
             lobbyRoot.gameObject.SetActive(false);
+        }
+
+        // ---- lobby: the original revamp lobby (Lobby_Background_Jelly_Level_Map_BG_Revamp + LobbyScreenLifeSystem_Lobby_
+        // Jelly_Revamp): background, level map nodes with picture previews, top darkener, Play button, piggy / no-ads.
+        // Our top bar (coins, lives, menu) and tab bar keep drawing on top; the old background, path and Play art are hidden.
+        Transform lobbyUi;
+        RectTransform uiLobbyPlay;
+        const string MapNodes = "CanvasInside/Levels_Map_Holder/Levels_Map_Containers_Root/Level_Map_Preview_Container_0";
+        void BuildOriginalLobby(SpriteRenderer oldBg, SpriteRenderer oldPlay, SpriteRenderer oldDark, Sprite pig)
+        {
+            foreach (var r in lobbyRoot.GetComponentsInChildren<Renderer>(true))
+                if (r.sortingOrder < 40 || r == oldDark) r.enabled = false;     // background, pattern, old play art + label, darkener
+            lobbyPathRoot.gameObject.SetActive(false);
+            InstantiateUi("UI/JBLobbyBG", lobbyRoot, -60);       // original gradient as-is (recaptured lobby_static2.png matches it)
+            var lob = InstantiateUi("UI/JBLobby", lobbyRoot, 0).transform;
+            var rootImg = lob.GetComponent<UnityEngine.UI.Image>(); if (rootImg != null) rootImg.enabled = false;
+            foreach (var x in new[] { "CanvasInside/Background", "CanvasInside/SafeArea/GoldenTileProgressVisualiser_LobbyAdaptation",
+                                      "CanvasInside/SafeArea/tutorialSprite", "EgtTransitionScreen" })
+            { var t = lob.Find(x); if (t != null) t.gameObject.SetActive(false); }
+            string pc = "CanvasInside/BottomButtonsContainer/PlayButtonWithParticle/PlayButtonPrefab/PlayButtonContainer/";
+            foreach (var x in new[] { "LevelAdjuster/ExpertLevelText", "Content/TMP_levelText", "Content/TimeBonusLevelHolder", "Overlay" })
+            { var t = lob.Find(pc + x); if (t != null) t.gameObject.SetActive(false); }
+            uiLobbyPlay = lob.Find("CanvasInside/BottomButtonsContainer/PlayButtonWithParticle/PlayButtonPrefab/PlayButtonContainer") as RectTransform;
+            // this build's top-right shows the plain pink piggy (ours); the prefab's piggy-with-timer / no-ads spine are newer
+            var trb = lob.Find("CanvasInside/SafeArea/TopRightButtons"); if (trb != null) trb.gameObject.SetActive(false);
+            // the map holder is scrolled by the original script so the current level sits above the Play button
+            var mapAnim = lob.Find("CanvasInside/Levels_Map_Holder")?.GetComponent<Animator>();
+            if (mapAnim != null) mapAnim.enabled = false;            // StreakLobbyMap (streak scroll) would reset the position
+            var mapRoot = lob.Find("CanvasInside/Levels_Map_Holder/Levels_Map_Containers_Root") as RectTransform;
+            if (mapRoot != null) mapRoot.anchoredPosition += new Vector2(0f, -16f);    // lobby_static2.png: level 17 node centre at y 1000 of 1600
+            for (int i = 0; i < 5; i++)
+            {
+                var c = lob.Find(MapNodes + (i + 1));
+                if (c == null) continue;
+                if (i == 0) c.localScale = Vector3.one * 1.12f;                    // current level: bigger (real 16 vs 17)
+                var pbh = c.Find("Jelly_Lobby_Level_Map_Preview_Prefab_Revamp/Animator_Controller/Progress_Bar_Holder");
+                if (pbh != null)
+                {
+                    var bgT = pbh.Find("Progress_Bar_BG"); if (bgT != null) bgT.gameObject.SetActive(true);     // dark track
+                    var fl = pbh.Find("Progress_Bar_Fill"); if (fl != null) fl.gameObject.SetActive(false);
+                }
+            }
+            lobbyUi = lob;
+            lobbyMapLevel = -1;
+        }
+
+        int lobbyMapLevel = -1;
+        void RefreshOriginalLobbyMap()
+        {
+            if (lobbyUi == null || lobbyMapLevel == levelNum) return;
+            lobbyMapLevel = levelNum;
+            for (int i = 0; i < 5; i++)
+            {
+                var node = lobbyUi.Find(MapNodes + (i + 1) + "/Jelly_Lobby_Level_Map_Preview_Prefab_Revamp/Animator_Controller/ArtHolder");
+                if (node == null) continue;
+                int n = levelNum + i;
+                var lt = node.Find("Level_Text_Holder/Level_Preview_Level_Text");
+                if (lt != null) lt.GetComponent<TMPro.TextMeshProUGUI>().text = n.ToString();
+                var img = node.Find("Level_Preview_Image_Holder/Level_Preview_Image");
+                var tex0 = PictureLibrary.For(n);
+                if (img != null && tex0 != null)
+                {
+                    var tex = PixelThumb(tex0, LevelParams.For(n).width);
+                    var im = img.GetComponent<UnityEngine.UI.Image>();
+                    im.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                    im.preserveAspect = true;
+                }
+            }
         }
 
         // a small point-sampled copy of the picture, like the pixel-art previews on the real level path
@@ -3815,7 +3885,8 @@ namespace JellyBusters
         void RefreshLobby()
         {
             lobbyCoinLabel.Set(coins.ToString("N0"));
-            if (lobbyPathLevel != levelNum) BuildLobbyPath();
+            if (lobbyUi != null) RefreshOriginalLobbyMap();
+            else if (lobbyPathLevel != levelNum) BuildLobbyPath();
             lobbyLevelLabel.Set(levelNum > LevelParams.MaxLevel ? "Level " + levelNum + "  (endless)" : "Level " + levelNum + " / " + LevelParams.MaxLevel);
             int lives = Lives.Count;
             for (int i = 0; i < lobbyHearts.Count; i++)
@@ -3847,7 +3918,7 @@ namespace JellyBusters
         public static Vector3 PausePos { get { return new Vector3(3.953f, 7.408f, 0f); } }
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
-        public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
+        public static Vector3 LobbyPlayPos { get { return Instance != null && Instance.uiLobbyPlay != null ? UiCenter(Instance.uiLobbyPlay) : new Vector3(0f, -4.67f, 0f); } }
         public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && Instance.uiPopup != null && Instance.uiMainButton != null && Instance.uiMainButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.uiPopup != null && Instance.uiPlayButton != null && Instance.uiPlayButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiPlayButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }

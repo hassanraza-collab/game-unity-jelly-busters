@@ -81,7 +81,7 @@ public static class OriginalUiImport
         fa.faceInfo = fi;
     }
 
-    [System.Serializable] class TextMat { public string faceTex; public bool vcolOutline; public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
+    [System.Serializable] class TextMat { public float[] fontColor; public string faceTex; public bool vcolOutline; public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
     [System.Serializable] class TextMatList { public string prefab; public TextMat[] items; }
 
     /// <summary>Finishes every prefab imported by tools/ui_import.py (one Logs/ui_textmats_*.json per prefab).</summary>
@@ -163,7 +163,7 @@ public static class OriginalUiImport
             string matName = it.name;
             if (it.vcolOutline)
             {
-                vtint = tmp.color;
+                vtint = it.fontColor != null && it.fontColor.Length == 4 ? C(it.fontColor) : tmp.color;   // original colour: safe to re-run
                 matName += "_" + ColorUtility.ToHtmlStringRGB(vtint);
                 tmp.color = Color.white;
             }

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Lobby_Green_Button_Jelly_Controller_Revamp
+  m_Controller: {fileID: 9100000, guid: b1e615ba9036534418e660d4353e7566, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: b3f42eb5e9b3f514890ffad5e8de4f9a, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 34033d25967685b41880b818c8e1c856, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 4d257e00afdac934b952ac6632188d20, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: e8626075f5bdda34e8918d9ca9efe6f3, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5c0145c672bdfbc48a31383454afc962, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 8a36e8cfbc2db184b9a099f77f4b41d0, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 651f5db8e3f56cf499c5f49dbf472ce5, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 069a49642b8322144b135e7656e8da98, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 7980b77674c66364f8292deb52656085, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: b5832de967a187c409a5e65b7208f4e4, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 7dbec0e2d7be85b4d9395ba776099dfa, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 4833830b14515174c94491ae8f1bf0c4, type: 2}

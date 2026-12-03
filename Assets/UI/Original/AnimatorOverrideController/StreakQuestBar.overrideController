@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: StreakQuestBar
+  m_Controller: {fileID: 9100000, guid: 93a55c04b42646b4a9c84c8492eecba3, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 5d092662728173f4db7f49f1fec26c22, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 16c8d8c89b08c30469a028ce94d9528e, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 6222649f6c8900d48a0b675cf13a670c, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 726b4cf7a3cc3b04294a9a5dfa1b68ca, type: 2}
