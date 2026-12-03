@@ -3529,6 +3529,21 @@ namespace JellyBusters
         // win celebration (seen in the real game): screen goes dark, a big golden word, the jelly pops up riding its skateboard
         Transform celebRoot, celebJelly, celebWord, celebGlow;
         float celebT = -10f;
+        SpinePlayer celebSpine; SpriteRenderer celebGlowSr;
+        static Sprite softGlow;
+        static Sprite SoftGlowSprite()
+        {
+            if (softGlow != null) return softGlow;
+            const int N = 128; var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(N / 2f, N / 2f)) / (N / 2f);
+                    float a = Mathf.Clamp01(1f - d); a = a * a * (3f - 2f * a);
+                    t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            t.Apply();
+            return softGlow = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+        }
         static readonly string[] CelebWords = { "SUPERB!", "AMAZING!", "WONDERFUL!", "FANTASTIC!", "AWESOME!" };
         void ShowCelebration()
         {
@@ -3537,15 +3552,22 @@ namespace JellyBusters
             celebRoot.SetParent(popupRoot, false);
             var d = MakeSprite(celebRoot, whiteSprite, Vector3.zero, 1f, 210, new Color(0, 0, 0, 0.995f));   // real 4,3,6
             d.transform.localScale = new Vector3(60f, 60f, 1f);
-            var glow = MakeSprite(celebRoot, circleSprite, new Vector3(0, 0.6f, 0), 1f, 211, new Color(1f, 0.75f, 0.25f, 0.18f));
-            glow.transform.localScale = Vector3.one * (5.5f / circleSprite.bounds.size.x);
-            celebGlow = glow.transform;
+            // real (level 20 video): a big soft radial glow behind the jelly, magenta as it lands, then blue
+            var glow = MakeSprite(celebRoot, SoftGlowSprite(), new Vector3(0, 0.3f, 0), 1f, 211, new Color(0f, 0f, 0f, 0f));
+            glow.transform.localScale = Vector3.one * (9f / glow.sprite.bounds.size.x);
+            celebGlow = glow.transform; celebGlowSr = glow;
             celebJelly = new GameObject("jelly").transform;
             celebJelly.SetParent(celebRoot, false);
-            var deck = S("Art/Popup/Win_Deck");
-            if (deck != null) { var ds = MakeSprite(celebJelly, deck, new Vector3(0.1f, -1.25f, 0), 1f, 212); ds.transform.localScale = Vector3.one * (2.6f / deck.bounds.size.y); ds.transform.localRotation = Quaternion.Euler(0, 0, 84f); }
-            var js = S("Art/Popup/Win_Jelly");
-            if (js != null) { var jr = MakeSprite(celebJelly, js, Vector3.zero, 1f, 213); jr.transform.localScale = Vector3.one * (2.7f / js.bounds.size.x); }
+            // the original's Spine jelly (Jelly_Win_Animation): jumps in from the bottom-left on its skateboard, hovers, then
+            // flies at the camera and off to the bottom-right (1.27 s); starts ~0.1 s after the title (video, level 20)
+            celebSpine = SpinePlayer.Create(celebJelly, "Jelly_Win_Animation", 213, spriteMat);
+            if (celebSpine == null)
+            {
+                var deck = S("Art/Popup/Win_Deck");
+                if (deck != null) { var ds = MakeSprite(celebJelly, deck, new Vector3(0.1f, -1.25f, 0), 1f, 212); ds.transform.localScale = Vector3.one * (2.6f / deck.bounds.size.y); ds.transform.localRotation = Quaternion.Euler(0, 0, 84f); }
+                var js = S("Art/Popup/Win_Jelly");
+                if (js != null) { var jr = MakeSprite(celebJelly, js, Vector3.zero, 1f, 213); jr.transform.localScale = Vector3.one * (2.7f / js.bounds.size.x); }
+            }
             // real "SUPERB!": gold (255,248,113 top to 244,201,57) with an orange-brown outline, 322 px wide at y 145
             celebWord = MakeOutlinedLabel(celebRoot, CelebWords[UnityEngine.Random.Range(0, CelebWords.Length)], 0.128f, 214, new Vector3(0, 3.4f, 0), new Color(1f, 0.89f, 0.33f).linear, 0.3f).main.transform.parent;
             celebT = Now;
@@ -3560,6 +3582,22 @@ namespace JellyBusters
             float pop = Mathf.Clamp01(t / 0.35f);
             float e = 1f + 2.4f * Mathf.Pow(pop - 1f, 3) + 1.4f * Mathf.Pow(pop - 1f, 2);
             celebWord.localScale = Vector3.one * Mathf.LerpUnclamped(0.2f, 1f, e);
+            if (celebSpine != null)
+            {
+                celebJelly.localPosition = new Vector3(0f, -1.7f, 0f);
+                celebJelly.localRotation = Quaternion.identity;
+                float st = Mathf.Max(0f, t - 0.1f);
+                celebSpine.SetTime(st);
+                if (celebGlowSr != null)
+                {
+                    // fades in as the jelly lands (0.2-0.35 s), magenta -> blue by 0.6 s, stays after the jelly leaves
+                    float a = Mathf.Clamp01((st - 0.2f) / 0.15f);
+                    var c = Color.Lerp(new Color(0.85f, 0.25f, 0.85f), new Color(0.15f, 0.42f, 1f), Mathf.Clamp01((st - 0.35f) / 0.3f));
+                    c.a = 0.85f * a; celebGlowSr.color = c;
+                    celebGlow.localScale = Vector3.one * (9f / celebGlowSr.sprite.bounds.size.x) * (0.85f + 0.15f * a);
+                }
+                return;
+            }
             celebJelly.localPosition = new Vector3(0, -3.5f + 4.0f * Mathf.LerpUnclamped(0f, 1f, Mathf.Clamp01(t / 0.45f) < 1f ? 1f + 2.4f * Mathf.Pow(Mathf.Clamp01(t / 0.45f) - 1f, 3) + 1.4f * Mathf.Pow(Mathf.Clamp01(t / 0.45f) - 1f, 2) : 1f) + Mathf.Sin(t * 3.2f) * 0.12f, 0);
             celebJelly.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 2.4f) * 6f);
         }
