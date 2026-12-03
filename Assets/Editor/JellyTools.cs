@@ -322,9 +322,10 @@ public static class JellyTools
         check("5 lives lost", Lives.Count == 0);
         g.TapWorld(JellyGame.LobbyPlayPos);
         check("Play with 0 lives opens the Out of Lives popup", g.PopupOpen && g.CurrentScreen == JellyGame.GameScreen.Lobby);
+        g.Coins = 1000;                                   // Play On above spent 800 of the 900 starting coins
         int c1 = g.Coins;
         g.TapWorld(JellyGame.PopupButtonPosN(0));
-        check("Refill costs 100 coins and restores lives", Lives.Count == 5 && g.Coins == c1 - 100);
+        check("Refill costs " + Lives.RefillCost + " coins and restores lives", Lives.Count == 5 && g.Coins == c1 - Lives.RefillCost);
 
         // pause -> quit loses a life
         g.TapWorld(JellyGame.LobbyPlayPos);

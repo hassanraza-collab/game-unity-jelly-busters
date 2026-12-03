@@ -1228,6 +1228,8 @@ namespace JellyBusters
                 else { lr.localScale = Vector3.one; lr.localPosition = counterBase; beltCounter.SetColor(Color.white); }
             }
             UpdateBullets();
+            UpdateDrivenAnimators(dt);
+            FixNavAfterAnimators();
             UpdatePopupAnim();
             UpdatePresses();
             UpdateTooltip();
@@ -1546,16 +1548,16 @@ namespace JellyBusters
         class BoardView { public Jelly j; public Transform t; public float t0; }
         readonly List<BoardView> boards = new List<BoardView>();
 
-        // Board under a belt jelly, measured on the real game (900 x 1600): 93 x 60 px deck (0.97 x 0.62 u), black with a thin
-        // light rim, orange wheels peeking out at the four corners, sitting a little toward the outside of the belt.
+        // Board under a belt jelly, measured on the real game (fail_flow.mp4 at 6 s, 900 x 1600): a ~100 x 38 px deck
+        // (1.0 x 0.40 u), dark with a light rim, mostly hidden under the jelly; orange wheels at the four corners.
         void CreateBoard(Jelly j)
         {
             var root = new GameObject("board").transform;
             root.SetParent(jellyRoot, false);
             Vector3 gate = path.Eval(0f);
             root.position = new Vector3(gate.x - 0.5f, gate.y, 0);
-            const float L = 0.97f, W = 0.62f;
-            var off = new Vector3(0f, -0.07f, 0f);                         // toward the outer edge (board-local down)
+            const float L = 1.0f, W = 0.40f;
+            var off = new Vector3(0f, -0.04f, 0f);                         // toward the outer edge (board-local down)
             var wheel = new Color(0.98f, 0.55f, 0.12f);
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sy = -1; sy <= 1; sy += 2)
@@ -1563,8 +1565,8 @@ namespace JellyBusters
                     var w = MakeSprite(root, circleSprite, off + new Vector3(sx * L * 0.36f, sy * (W * 0.5f + 0.015f), 0), 1f, 25, wheel);
                     w.transform.localScale = new Vector3(0.15f / circleSprite.bounds.size.x, 0.1f / circleSprite.bounds.size.y, 1f);
                 }
-            MakeRoundRect(root, off, L, W, 0.2f, new Color(0.78f, 0.82f, 0.9f), 26);        // light rim
-            MakeRoundRect(root, off, L - 0.05f, W - 0.05f, 0.18f, new Color(0.05f, 0.05f, 0.07f), 27);
+            MakeRoundRect(root, off, L, W, 0.19f, new Color(0.78f, 0.82f, 0.9f), 26);       // light rim
+            MakeRoundRect(root, off, L - 0.05f, W - 0.05f, 0.17f, new Color(0.17f, 0.19f, 0.23f), 27);   // real deck 44,48,58
             boards.Add(new BoardView { j = j, t = root, t0 = Now });
             skateStackShown = -1;
         }
@@ -2614,14 +2616,84 @@ namespace JellyBusters
             popupButtons.Add(new Btn { sr = x, act = onClose, go = x.gameObject });
         }
 
-        // popups open with a quick scale-in (0.2 s, back-out) like the original's Popup_In
+        // ---- popup open animation: the original PopUp tween (gameitems/animation/animationcurvedata/0.asset) ---------------
+        // Backdrop at 0.98 alpha at once; the panel (the popup's PopUpContainer) scales along PopUpEntranceCurve over
+        // PopUpPanelEnterDuration 0.15 s (0.81 -> 1.01 -> 0.99 -> 1). Closing has no animation (Popup_Out is empty; the
+        // BlueStacks recording shows popup and dim gone in one frame). Pause, level card: no open animation in the real game.
+        static AnimationCurve popCurve;
+        static AnimationCurve PopCurve()
+        {
+            if (popCurve != null) return popCurve;
+            popCurve = new AnimationCurve(
+                new Keyframe(0.023357391f, 0.80944824f, 0.73627496f, 0.73627496f),
+                new Keyframe(0.2922908f, 0.980096f, 0.5038375f, 0.5038375f),
+                new Keyframe(0.4158972f, 1.009709f, 0.030896194f, 0.030896194f),
+                new Keyframe(0.6740567f, 0.9935844f, 0.0329071f, 0.0329071f),
+                new Keyframe(0.8836934f, 1.0068251f, -0.0019572305f, -0.0019572305f),
+                new Keyframe(1f, 1f, 0f, 0f));
+            return popCurve;
+        }
+        const float PopEnter = 0.15f;
+        Transform popAnimT; int popAnimKind; Vector2 popAnimBase;     // kind 0: PopUp tween, 1: HamburgerPopupIn
+
+        /// <summary>Starts the open animation of an original popup on its container (PopUpContainer in the original).</summary>
+        void AnimatePopupOpen(Transform root, string container, int kind = 0)
+        {
+            popAnimT = FindDeep(root, container);
+            popAnimKind = kind;
+            if (popAnimT is RectTransform r) popAnimBase = r.anchoredPosition;
+            popupOpenT = Now;
+            UpdatePopupAnim();
+        }
+
+        static float Smooth01(float a, float b, float t) { float k = Mathf.Clamp01((t - a) / (b - a)); return k * k * (3f - 2f * k); }
+
         void UpdatePopupAnim()
         {
             if (popupRoot == null) return;
-            float k = Mathf.Clamp01((Now - popupOpenT) / 0.2f);
-            float e = 1f + 2.2f * Mathf.Pow(k - 1f, 3) + 1.2f * Mathf.Pow(k - 1f, 2);
-            float sc = k >= 1f ? 1f : Mathf.Lerp(0.85f, 1f, e);
-            popupRoot.localScale = new Vector3(sc, sc, 1f);
+            float t = Now - popupOpenT;
+            if (uiPopup != null)
+            {
+                if (popAnimT == null) return;
+                if (popAnimKind == 1)
+                {
+                    // HamburgerPopupIn (popupstyle): PopupHolder slides in from x +458.8 in 0.083 s, then its width swells
+                    // 1069 -> 1088.6 (0.117 s) and back (0.267 s); keys have flat tangents
+                    float x = Mathf.Lerp(458.8f, 0f, Smooth01(0f, 0.0833f, t));
+                    float wv = t < 0.1167f ? Smooth01(0.0833f, 0.1167f, t) : 1f - Smooth01(0.1167f, 0.2667f, t);
+                    ((RectTransform)popAnimT).anchoredPosition = popAnimBase + new Vector2(x, 0f);
+                    popAnimT.localScale = new Vector3(1f + (1088.5862f / 1069f - 1f) * wv, 1f, 1f);
+                }
+                else
+                {
+                    float sc = t >= PopEnter ? 1f : PopCurve().Evaluate(t / PopEnter);
+                    popAnimT.localScale = new Vector3(sc, sc, 1f);
+                }
+                return;
+            }
+            // our own sprite popups: same tween on the whole popup
+            float s2 = t >= PopEnter ? 1f : PopCurve().Evaluate(Mathf.Max(0f, t) / PopEnter);
+            popupRoot.localScale = new Vector3(s2, s2, 1f);
+        }
+
+        // ---- original Animators, stepped from our clock: clips play in real time in the game, tests that call Tick see the
+        // same frames, and batch runs (no frames to watch) jump opening clips to their end.
+        readonly List<Animator> drivenAnims = new List<Animator>();
+        void DriveAnimator(Animator a)
+        {
+            if (a == null || a.runtimeAnimatorController == null || drivenAnims.Contains(a)) return;
+            a.enabled = false;
+            drivenAnims.Add(a);
+        }
+        void DriveAnimators(Transform root) { if (root != null) foreach (var a in root.GetComponentsInChildren<Animator>(true)) DriveAnimator(a); }
+        void UpdateDrivenAnimators(float dt)
+        {
+            for (int i = drivenAnims.Count - 1; i >= 0; i--)
+            {
+                var a = drivenAnims[i];
+                if (a == null) { drivenAnims.RemoveAt(i); continue; }
+                if (a.gameObject.activeInHierarchy) a.Update(dt);
+            }
         }
 
         // ---- deadlock: nothing can reach the remaining cells ----------------------------------------------------------
@@ -3367,8 +3439,9 @@ namespace JellyBusters
             var anim = root.Find("PopUp_Holder/Popup_Art").GetComponent<Animator>();
             if (anim != null)
             {
-                anim.Play("AYSPopupEnter", 0, 0f); anim.Update(0.2f);
-                anim.Play("TextPopIn", 0, 0f); anim.Update(0.25f);     // fades in "Hold to see the board" (no write-defaults)
+                PlayAnim(anim, "AYSPopupEnter", 0.2f);
+                if (Application.isBatchMode) PlayAnim(anim, "TextPopIn", 0.25f);   // fades in "Hold to see the board" (no write-defaults)
+                else Schedule(0.1334f, () => { if (anim != null) PlayAnim(anim, "TextPopIn", 0.25f); });
             }
             var header = root.Find(AysBase + "Background/BackgroundImageHolder/Background_Regular/HeaderBGRegular/HeaderTextRegular");
             if (header != null) header.GetComponent<TMPro.TextMeshProUGUI>().text = title;
@@ -3489,11 +3562,12 @@ namespace JellyBusters
             popupOpenT = -10f;          // real: appears without a scale-in
         }
 
-        static void PlayAnim(Animator a, string state, float len)
+        void PlayAnim(Animator a, string state, float len)
         {
             if (a == null) return;
+            DriveAnimator(a);
             a.Play(state, 0, 0f);
-            a.Update(len);
+            a.Update(Application.isBatchMode ? len : 0f);
         }
 
         static void SetText(Transform root, string path, string text)
@@ -3554,6 +3628,8 @@ namespace JellyBusters
             if (uiPopup != null) ClearPopup();               // real: a popup opened from a popup replaces it
             var go = InstantiateUi(resource, popupRoot, 1000);
             uiPopup = go;
+            popAnimT = null; popupOpenT = -10f;
+            DriveAnimators(go.transform);
             return go;
         }
 
@@ -3688,6 +3764,7 @@ namespace JellyBusters
             var go = ShowOriginalPopup("UI/MoreLives");
             var root = go.transform;
             DimBackdrop(root);
+            AnimatePopupOpen(root, "Container");
             foreach (var n in new[] { "RewardedAdsButtonComponent", "TeamsButtonComponent", "FreeLivesButton", "RefillBundle", "FreeRefillLifeView" })
             { var t = FindDeep(root, n); if (t != null) t.gameObject.SetActive(false); }
             var pv = FindDeep(root, "PaidRefillLifeView"); if (pv != null) pv.gameObject.SetActive(true);
@@ -3757,6 +3834,7 @@ namespace JellyBusters
                 if (tip != null) { tip.SetParent(root, true); SetDeepText(tip, "TooltipText", "Coming soon!"); }   // above the sibling buttons
                 UiButtonT(b, () => PopUiTip(tip));
             }
+            AnimatePopupOpen(root, "PopupHolder", 1);
         }
 
         void ShowSettings()
@@ -3817,6 +3895,7 @@ namespace JellyBusters
             }
             foreach (var n in new[] { "SupportButtonFrameHolder", "PrivacyPolicyButton", "TermsConditionsButton", "PrivacyPreferencesButton", "RestorePurchasesButton", "DeleteAccountButton" })
                 UiButtonT(FindDeep(root, n), () => Toast("Not available in this version"));
+            AnimatePopupOpen(root, "PopupHolder");
         }
 
         static readonly string[] AvatarChoices = { "Art/Lobby/avatar" };
@@ -3849,6 +3928,7 @@ namespace JellyBusters
                     var im = go.AddComponent<UnityEngine.UI.Image>(); im.sprite = sp; im.raycastTarget = false;
                 }
             }
+            AnimatePopupOpen(root, "Container");
         }
 
         // real lobby popups dim the screen to ~25 % (btn_menu.png: lobby blue 30,90,220 -> 8,22,55)
@@ -3859,7 +3939,7 @@ namespace JellyBusters
                 var t = root.Find(n);
                 var im = t != null ? t.GetComponent<UnityEngine.UI.Image>() : null;
                 if (im == null && t != null) im = t.gameObject.AddComponent<UnityEngine.UI.Image>();
-                if (im != null) { im.sprite = null; im.color = new Color(0f, 0.004f, 0.02f, 0.965f); im.raycastTarget = false; return; }   // linear blend: real lobby 125 -> 13
+                if (im != null) { im.sprite = null; im.color = new Color(0f, 0.004f, 0.02f, 0.98f); im.raycastTarget = false; return; }   // original BackGroundAlpha 0.98 (real lobby 125 -> 14.7)
             }
         }
         void SetAvatar(Transform root)
@@ -3920,6 +4000,7 @@ namespace JellyBusters
         {
             if (t == null) return;
             if (!pressBase.ContainsKey(t)) pressBase[t] = t.localScale;
+            presses.RemoveAll(p => p.Key == t);                 // pressed again before the dip ended: restart it
             presses.Add(new KeyValuePair<Transform, float>(t, Now));
         }
         void UpdatePresses()
@@ -3929,7 +4010,7 @@ namespace JellyBusters
                 var t = presses[i].Key;
                 if (t == null) { presses.RemoveAt(i); continue; }
                 float k = (Now - presses[i].Value) / 0.16f;
-                var b = pressBase[t];
+                if (!pressBase.TryGetValue(t, out var b)) { presses.RemoveAt(i); continue; }
                 if (k >= 1f) { t.localScale = b; presses.RemoveAt(i); pressBase.Remove(t); continue; }
                 t.localScale = b * (1f - 0.08f * Mathf.Sin(k * Mathf.PI));
             }
@@ -4239,20 +4320,59 @@ namespace JellyBusters
             lobbyMapLevel = -1;
         }
 
-        // bottom tab bar: the original NavigationItemPrefab_*_Revamp items (their bar layout is built at runtime in the
-        // original). Measured on lobby_static2.png: tabs x 0-155 / 155-310 / 310-590 / 590-745 / 745-900, bar top y 1432;
-        // Home is the active tab (highlight, raised bigger icon, label); inactive tabs show no label.
         // ---- lobby tab bar (original NavigationItemPrefab_*_Revamp) -----------------------------------------------------
-        // Measured (lobby_static2.png, tab_*.png): the active tab is 280 px wide, the others 155 px; the active tab shows the
-        // highlight, a raised 1.2x icon and its label. Switching tabs (tab_slide30.png) animates the widths and slides the
-        // new page in from the side in ~0.15 s (ease-out).
+        // Each item keeps its original Lobby_Navigation_Revamp_Selection_Animator; we play its states like the original
+        // navigation script: Off_to_On (0.233 s: tab widens at once, icon jumps up past its spot and settles, label pops in,
+        // highlight grows), On_to_Off (0.083 s), On_to_On (0.2 s dip when the active tab is tapped again). The clips drive
+        // the item's LayoutElement.flexibleWidth (1 / 1.8); the original lays the bar out with those weights, so do we:
+        // 1.8 / 5.8 of 900 px = 279 px active, 155 px others (lobby_static2.png).
         static readonly string[] NavNames = { "Cards", "Store", "Home", "Leaderboard", "Teams" };
         readonly RectTransform[] navRoots = new RectTransform[5];
-        readonly Vector2[,] navIconBase = new Vector2[5, 2];
+        readonly Animator[] navAnims = new Animator[5];
+        readonly UnityEngine.UI.LayoutElement[] navFlex = new UnityEngine.UI.LayoutElement[5];
         int activeTab = 2, prevTab = 2;
         float tabSwitchT = -10f;
-        const float TabAnim = 0.15f;
+        // page slide measured frame by frame on tab30.mp4 (Home -> Leaderboard, 54 fps): remaining distance vs time
+        const float TabAnim = 0.39f;
+        static AnimationCurve tabSlide;
+        static float TabSlideLeft(float t)
+        {
+            if (tabSlide == null)
+            {
+                float[] ts = { 0f, 0.009f, 0.043f, 0.060f, 0.076f, 0.093f, 0.110f, 0.128f, 0.146f, 0.162f, 0.182f, 0.198f, 0.213f, 0.229f, 0.244f, 0.260f, 0.277f, 0.300f, 0.327f, 0.343f, 0.364f, 0.39f };
+                float[] vs = { 1f, 0.933f, 0.529f, 0.408f, 0.354f, 0.306f, 0.262f, 0.222f, 0.188f, 0.156f, 0.128f, 0.104f, 0.083f, 0.066f, 0.050f, 0.038f, 0.027f, 0.015f, 0.007f, 0.003f, 0.001f, 0f };
+                var ks = new Keyframe[ts.Length];
+                for (int i = 0; i < ts.Length; i++) ks[i] = new Keyframe(ts[i], vs[i]);
+                tabSlide = new AnimationCurve(ks);
+                for (int i = 0; i < ts.Length; i++) tabSlide.SmoothTangents(i, 0f);
+            }
+            return t >= TabAnim ? 0f : Mathf.Clamp01(tabSlide.Evaluate(t));
+        }
         const float NavK = 2436f / 1600f;                 // canvas units per capture pixel
+        const string NavClip = "Lobby_Navigation_Revamp_Selection_";
+        readonly Color[] navLabelColor = new Color[5];
+        readonly Vector3[,] navIconSet = new Vector3[5, 2];
+        // Icon art draws 0.805x the size of ours inside the same rect (trophy 88 / 130 px real vs 109 / 162 px ours,
+        // inactive / active, tab30.mp4) while the clip positions match, so the icon is scaled about its centre after the
+        // clip is applied. The clip's purple m_fontColor is the label outline colour in the original's own text material;
+        // with our baked TMP materials it would tint the face, so the prefab's colour is put back.
+        const float NavIconK = 0.805f;
+        const float NavHomeIconK = 0.86f;   // the active Home art is a little larger (152 px wide real vs 143 at 0.805, lobby_static2.png)
+        void FixNavAfterAnimators()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                var rt = navRoots[i]; if (rt == null || !rt.gameObject.activeInHierarchy) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    var ic = rt.Find(k == 0 ? "Icon" : "Icon_Frame"); if (ic == null) continue;
+                    // static (zero-length) states don't rewrite the scale every update: rescale only a value the clip just wrote
+                    if (ic.localScale != navIconSet[i, k]) { ic.localScale *= (k == 0 && i == 2 ? NavHomeIconK : NavIconK); navIconSet[i, k] = ic.localScale; }
+                }
+                var lbl = rt.Find("IconName"); var lt = lbl != null ? lbl.GetComponent<TMPro.TextMeshProUGUI>() : null;
+                if (lt != null) lt.color = navLabelColor[i];
+            }
+        }
 
         void BuildOriginalTabBar()
         {
@@ -4265,45 +4385,33 @@ namespace JellyBusters
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
                 rt.pivot = new Vector2(0f, 0f);
                 var sale = root.Find("StoreSaleNavigation"); if (sale != null) sale.gameObject.SetActive(false);
-                string[] ics = { "Icon", "Icon_Frame" };
-                for (int k = 0; k < 2; k++) { var ic = root.Find(ics[k]) as RectTransform; if (ic != null) navIconBase[i, k] = ic.anchoredPosition; }
                 navRoots[i] = rt;
+                navFlex[i] = root.GetComponent<UnityEngine.UI.LayoutElement>();
+                navAnims[i] = root.GetComponent<Animator>();
+                var lbl = root.Find("IconName"); var lt = lbl != null ? lbl.GetComponent<TMPro.TextMeshProUGUI>() : null;
+                navLabelColor[i] = lt != null ? lt.color : Color.white;
+                PlayAnim(navAnims[i], NavClip + (i == activeTab ? "On" : "Off"), 0f);
                 int idx = i;
                 lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(rt, () => OnTabPressed(idx)));
             }
-            LayoutTabs(1f);
+            FixNavAfterAnimators();
+            LayoutTabs();
         }
 
-        float TabWidth(int i, float t)
+        void LayoutTabs()
         {
-            float from = i == prevTab ? 280f : 155f, to = i == activeTab ? 280f : 155f;
-            return Mathf.Lerp(from, to, t);
-        }
-
-        void LayoutTabs(float t)
-        {
-            float e = 1f - (1f - t) * (1f - t);
+            float sum = 0f;
+            var f = new float[5];
+            for (int i = 0; i < 5; i++) { f[i] = navFlex[i] != null && navFlex[i].flexibleWidth > 0f ? navFlex[i].flexibleWidth : (i == activeTab ? 1.8f : 1f); sum += f[i]; }
             float x = 0f;
             for (int i = 0; i < 5; i++)
             {
                 var rt = navRoots[i]; if (rt == null) continue;
-                float w = TabWidth(i, e);
+                float w = 900f * f[i] / sum;
                 rt.sizeDelta = new Vector2(w * NavK, 168f * NavK);
                 rt.anchoredPosition = new Vector2(x * NavK, 0f);
                 x += w;
-                float act = i == activeTab ? e : i == prevTab ? 1f - e : 0f;      // 0 inactive .. 1 active
-                var root = (Transform)rt;
-                var hl = root.Find("HighLightImage_Regular"); if (hl != null) hl.gameObject.SetActive(act > 0.5f);
-                var bgr = root.Find("BG_Regular"); if (bgr != null) bgr.gameObject.SetActive(act <= 0.5f);
-                var nm = root.Find("IconName") as RectTransform;
-                if (nm != null) { nm.gameObject.SetActive(act > 0.5f); }
-                string[] ics = { "Icon", "Icon_Frame" };
-                for (int k = 0; k < 2; k++)
-                {
-                    var ic = root.Find(ics[k]) as RectTransform; if (ic == null) continue;
-                    ic.localScale = Vector3.one * Mathf.Lerp(0.8f, 1.2f, act);
-                    ic.anchoredPosition = navIconBase[i, k] + new Vector2(0f, Mathf.Lerp(-10f, 82f, act));
-                }
+                if (i == 3) { var sale = rt.Find("StoreSaleNavigation"); if (sale != null && sale.gameObject.activeSelf) sale.gameObject.SetActive(false); }
             }
         }
 
@@ -4313,7 +4421,9 @@ namespace JellyBusters
         void OnTabPressed(int i)
         {
             if (i == 4) { ShowTooltip(navRoots[4], "Coming Soon!"); return; }
-            if (i == activeTab) return;
+            if (i == activeTab) { PlayAnim(navAnims[i], NavClip + "On_to_On", 0.2f); return; }
+            PlayAnim(navAnims[activeTab], NavClip + "On_to_Off", 0.0834f);
+            PlayAnim(navAnims[i], NavClip + "Off_to_On", 0.2334f);
             prevTab = activeTab; activeTab = i; tabSwitchT = Now;
             if (i != 2 && tabPages[i] == null) tabPages[i] = BuildTabPage(i);
             Play("Tap");
@@ -4343,8 +4453,8 @@ namespace JellyBusters
         {
             if (navRoots[0] == null) return;
             float t = Mathf.Clamp01((Now - tabSwitchT) / TabAnim);
-            LayoutTabs(t);
-            float e = 1f - (1f - t) * (1f - t);
+            LayoutTabs();
+            float e = 1f - TabSlideLeft(Now - tabSwitchT);
             float w = cam.orthographicSize * 2f * cam.aspect;
             for (int i = 0; i < 5; i++)
             {
@@ -4539,6 +4649,8 @@ namespace JellyBusters
         // ---- debug hooks (used for scripted verification) -----------------------------------------------------------
         /// <summary>Test tap in rest-camera world coordinates: finishes the level slide-in first so HUD buttons are where tests expect.</summary>
         public void TapWorld(Vector3 wp) { if (Now - moveInStart < 0.4f) { moveInStart = -10f; UpdateLevelMove(); } popupOpenT = -10f; UpdatePopupAnim(); OnTap(wp); }
+        /// <summary>Tap without first finishing running open animations (frame-sequence captures).</summary>
+        public void TapNoFinish(Vector3 wp) { OnTap(wp); }
         public static Vector3 PausePos { get { return new Vector3(3.953f, 7.408f, 0f); } }
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
