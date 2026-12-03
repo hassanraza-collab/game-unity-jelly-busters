@@ -122,8 +122,11 @@ FACE_TEX = {}
 
 def mat_style(path):
     s = open(os.path.join(RIP, path), encoding='utf-8').read()
+    vk = re.search(r'm_ValidKeywords:\n((?:  - .*\n)*)', s)
+    kw = set(re.findall(r'- (\S+)', vk.group(1))) if vk else set(re.findall(r'[A-Z_]{4,}', s))
+    on = lambda k: k in kw
     ft = ''
-    if 'FACE_TEX_ON' in s:
+    if on('FACE_TEX_ON'):
         m = re.search(r'_FaceTex:\s*\n\s*m_Texture: \{fileID: \d+, guid: ([0-9a-f]{32})', s)
         if m and m.group(1) in FACE_TEX:
             ft = FACE_TEX[m.group(1)]
@@ -135,16 +138,16 @@ def mat_style(path):
     def flt(k, d=0.0):
         m = re.search(r'(?:- )?' + k + r': ([-\d.e]+)', s)
         return float(m.group(1)) if m else d
-    if 'SHADOW_ON' in s:      # the original custom shader's drop shadow == TMP underlay
-        return dict(faceTex=ft, vcolOutline='V_COL_OUTLINE' in s,face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
-                    outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
+    if on('SHADOW_ON'):      # the original custom shader's drop shadow == TMP underlay
+        return dict(faceTex=ft, vcolOutline=on('V_COL_OUTLINE'),face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+                    outlineWidth=flt('_OutlineWidth') if on('OUTLINE_ON') else 0.0, dilate=flt('_FaceDilate'),
                     underlay=col('_ShadowColor') or [0, 0, 0, 0], underlayX=flt('_ShadowOffsetX'),
                     underlayY=flt('_ShadowOffsetY'), underlayDilate=flt('_ShadowDilate'), underlaySoft=flt('_ShadowSoftness'))
     ul = col('_UnderlayColor') or [0, 0, 0, 0]
-    if 'UNDERLAY_ON' not in s and 'UNDERLAY_INNER' not in s:
+    if not on('UNDERLAY_ON') and not on('UNDERLAY_INNER'):
         ul = [ul[0], ul[1], ul[2], 0.0]          # keyword off in the original: no underlay drawn
-    return dict(faceTex=ft, vcolOutline='V_COL_OUTLINE' in s, face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
-                outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
+    return dict(faceTex=ft, vcolOutline=on('V_COL_OUTLINE'), face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+                outlineWidth=flt('_OutlineWidth') if on('OUTLINE_ON') else 0.0, dilate=flt('_FaceDilate'),
                 underlay=ul, underlayX=flt('_UnderlayOffsetX'),
                 underlayY=flt('_UnderlayOffsetY'), underlayDilate=flt('_UnderlayDilate'), underlaySoft=flt('_UnderlaySoftness'))
 

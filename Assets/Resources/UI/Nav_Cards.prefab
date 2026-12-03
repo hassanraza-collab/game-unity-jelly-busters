@@ -1703,14 +1703,14 @@ MonoBehaviour:
   m_text: Unlock Soon!
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 75dfb1f9d454b024a956aa83e3f9acec, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: f2c04a65c0577a74aa278bf6ab773de9, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4278197613
-  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColor: {r: 0.42745, g: 0.113725, b: 0, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:

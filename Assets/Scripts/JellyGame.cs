@@ -1229,6 +1229,9 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdatePopupAnim();
+            UpdatePresses();
+            UpdateTooltip();
+            if (CurrentScreen == GameScreen.Lobby) { UpdateTabs(); RefreshMoreLives(); UpdateLobbyGlow(); }
             UpdateCelebration();
             UpdateTutorialCard();
             UpdateOosScene();
@@ -1410,7 +1413,7 @@ namespace JellyBusters
         {
             if (uiPopup != null)
             {
-                for (int i = uiButtons.Count - 1; i >= 0; i--) if (UiHit(uiButtons[i].Key, wp)) { Play("Tap"); uiButtons[i].Value(); return; }
+                for (int i = uiButtons.Count - 1; i >= 0; i--) if (UiHit(uiButtons[i].Key, wp)) { PressAnim(uiButtons[i].Key); Play("Tap"); uiButtons[i].Value(); return; }
                 return;
             }
             if (popupButtons.Count > 0)
@@ -1420,7 +1423,10 @@ namespace JellyBusters
             }
             if (CurrentScreen == GameScreen.Lobby)
             {
-                if (uiLobbyPlay != null && UiHit(uiLobbyPlay, wp)) { Play("Tap"); OnPlayPressed(); return; }
+                for (int i = lobbyUiButtons.Count - 1; i >= 0; i--)
+                    if (lobbyUiButtons[i].Key.gameObject.activeInHierarchy && UiHit(lobbyUiButtons[i].Key, wp)) { PressAnim(lobbyUiButtons[i].Key); Play("Tap"); lobbyUiButtons[i].Value(); return; }
+                if (activeTab != 2) return;
+                if (uiLobbyPlay != null && UiHit(uiLobbyPlay, wp)) { PressAnim(uiLobbyPlay); Play("Tap"); OnPlayPressed(); return; }
                 foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
                 return;
             }
@@ -3540,10 +3546,12 @@ namespace JellyBusters
         // = the camera's view height, so our world-space taps hit-test their buttons directly. Original sorting orders
         // (151, 152 ...) are lifted above every game sprite.
         readonly List<KeyValuePair<RectTransform, Action>> uiButtons = new List<KeyValuePair<RectTransform, Action>>();
+        readonly List<KeyValuePair<RectTransform, Action>> lobbyUiButtons = new List<KeyValuePair<RectTransform, Action>>();
         GameObject uiPopup;
 
         GameObject ShowOriginalPopup(string resource)
         {
+            if (uiPopup != null) ClearPopup();               // real: a popup opened from a popup replaces it
             var go = InstantiateUi(resource, popupRoot, 1000);
             uiPopup = go;
             return go;
@@ -3673,23 +3681,303 @@ namespace JellyBusters
             pauseOpen = true;
         }
 
+        // "More Lives?" (lives + button, or Play with no lives): the original NoLifesleftPopupScreen with the heart and count,
+        // the next-life timer and "Refill Lives (coin) 800". Its ad buttons and the paid bundle are not cloned.
         void ShowNoLives()
         {
-            var buttons = new List<PopBtn>();
-            if (coins >= Lives.RefillCost)
-                buttons.Add(new PopBtn
+            var go = ShowOriginalPopup("UI/MoreLives");
+            var root = go.transform;
+            DimBackdrop(root);
+            foreach (var n in new[] { "RewardedAdsButtonComponent", "TeamsButtonComponent", "FreeLivesButton", "RefillBundle", "FreeRefillLifeView" })
+            { var t = FindDeep(root, n); if (t != null) t.gameObject.SetActive(false); }
+            var pv = FindDeep(root, "PaidRefillLifeView"); if (pv != null) pv.gameObject.SetActive(true);
+            SetDeepText(root, "PopUpName", "More Lives?");
+            SetDeepText(root, "RefillCost", Lives.RefillCost.ToString());
+            moreLivesRoot = root;
+            RefreshMoreLives();
+            UiButtonT(FindDeep(root, "ExitButton"), ClearPopup);
+            UiButtonT(FindDeep(root, "ButtonBG"), () =>
+            {
+                if (Lives.Count >= Lives.Max) { Toast("Your lives are full"); return; }
+                if (coins < Lives.RefillCost) { Toast("Not enough coins"); return; }
+                coins -= Lives.RefillCost;
+                PlayerPrefs.SetInt("coins", coins);
+                Lives.RefillAll();
+                ClearPopup();
+                if (CurrentScreen == GameScreen.Lobby) RefreshLobby();
+            });
+        }
+        Transform moreLivesRoot;
+        void RefreshMoreLives()
+        {
+            if (moreLivesRoot == null || uiPopup == null) return;
+            SetDeepText(moreLivesRoot, "LifeCountText", Lives.Count.ToString());
+            SetDeepText(moreLivesRoot, "LifeCountDownText", Lives.Count >= Lives.Max ? "Full" : Lives.Format(Lives.SecondsToNext));
+        }
+
+        // ---- lobby menu (☰), settings, edit profile: original HamburgerMenuPopup / SettingsPopUpV3 / EnterCredentialsPopUp
+        void ShowMenu()
+        {
+            var root = ShowOriginalPopup("UI/HamburgerMenu").transform;
+            DimBackdrop(root);
+            SetAvatar(root);
+            var nameT = FindDeep(root, "PlayerNameText"); if (nameT != null) nameT.gameObject.SetActive(false);   // real: no name until one is set
+            // the middle row used the original's own horizontal layout script (stripped on import): a standard one instead
+            var mid = FindDeep(root, "MiddleSection");
+            if (mid != null && mid.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>() == null)
+            {
+                var hl = mid.gameObject.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+                hl.childAlignment = TextAnchor.MiddleCenter; hl.spacing = 12f;
+                hl.childControlWidth = hl.childControlHeight = false; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+                foreach (Transform c in mid) if (c is RectTransform cr && c.gameObject.activeSelf) cr.sizeDelta = new Vector2(445f, 237f);
+            }
+            // real sign-in row: Facebook + the Google Play button reading "Sign out" (signed in); no Apple on Android
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name.Contains("Apple")) t.gameObject.SetActive(false);
+                var tm = t.GetComponent<TMPro.TextMeshProUGUI>();
+                if (tm != null && tm.text == "Sign in with Google Play") tm.text = "Sign out";
+            }
+            // real build (btn_menu.png): Invite / Partners are the locked variants (lock badge bottom-right)
+            foreach (var n in new[] { "InviteButton", "PartnersButton" })
+            {
+                var on = FindDeep(root, n); var off = FindDeep(root, n + "Disabled");
+                if (on == null || off == null) continue;
+                on.gameObject.SetActive(false); off.gameObject.SetActive(true);
+                if (off is RectTransform orr) orr.sizeDelta = new Vector2(445f, 237f);
+                var tip = FindDeep(off, "TextBackground"); if (tip != null) tip.parent.gameObject.SetActive(false);   // tooltip shows only on tap
+            }
+            Canvas.ForceUpdateCanvases();
+            UiButtonT(FindDeep(root, "SettingsButton"), ShowSettings);
+            UiButtonT(FindDeep(root, "ExitButton"), ClearPopup);
+            UiButtonT(FindDeep(root, "ProfileAvatar"), ShowEditProfile);
+            foreach (var n in new[] { "InviteButtonDisabled", "PartnersButtonDisabled" })
+            {
+                var b = FindDeep(root, n); var tip = FindDeep(b, "GenericTextTooltip");
+                if (tip != null) { tip.SetParent(root, true); SetDeepText(tip, "TooltipText", "Coming soon!"); }   // above the sibling buttons
+                UiButtonT(b, () => PopUiTip(tip));
+            }
+        }
+
+        void ShowSettings()
+        {
+            var root = ShowOriginalPopup("UI/SettingsV3").transform;
+            DimBackdrop(root);
+            UiButtonT(FindDeep(root, "ExitButton"), ClearPopup);
+            string[] rows = { "SoundToggle", "VibrationToggle", "MusicToggle", "NotificationToggle" };
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                var tg = FindDeep(root, rows[i]);
+                if (tg == null) continue;
+                Action refresh = () =>
                 {
-                    text = "Refill  " + Lives.RefillCost,
-                    act = () =>
-                    {
-                        coins -= Lives.RefillCost;
-                        PlayerPrefs.SetInt("coins", coins);
-                        Lives.RefillAll();
-                        ClearPopup();
-                        if (CurrentScreen == GameScreen.Lobby) RefreshLobby();
-                    }
+                    bool on = idx == 0 ? soundOn : idx == 1 ? Haptics.Enabled : idx == 2 ? SoundBank.MusicOn : PlayerPrefs.GetInt("notif", 1) == 1;
+                    var a = tg.Find("ActiveBackGround"); if (a != null) { a.gameObject.SetActive(on); var ai = a.GetComponent<UnityEngine.UI.Image>(); if (ai != null) ai.color = Color.white; }
+                    var p = tg.Find("PassiveBackGround"); if (p != null) p.gameObject.SetActive(!on);
+                    var d = tg.Find("DotTransForm"); if (d != null) d.gameObject.SetActive(false);
+                };
+                refresh();
+                UiButtonT(tg, () =>
+                {
+                    if (idx == 0) ToggleSound();
+                    else if (idx == 1) { Haptics.Enabled = !Haptics.Enabled; PlayerPrefs.SetInt("haptics", Haptics.Enabled ? 1 : 0); }
+                    else if (idx == 2) { SoundBank.SetMusicOn(!SoundBank.MusicOn); PlayerPrefs.SetInt("music", SoundBank.MusicOn ? 1 : 0); }
+                    else PlayerPrefs.SetInt("notif", PlayerPrefs.GetInt("notif", 1) == 1 ? 0 : 1);
+                    refresh();
                 });
-            OpenPopup("Out of Lives", "Next life in " + Lives.Format(Lives.SecondsToNext), ClearPopup, buttons.ToArray());
+            }
+            SetDeepText(root, "PlayerIdText", "Player ID: local");
+            // "Actions" used the original's own grid script (stripped): real Android build shows Privacy Policy | Terms and
+            // Conditions, then Delete account centred (btn_settings.png); Privacy Preferences / Restore Purchases are hidden
+            var actions = FindDeep(root, "Actions");
+            if (actions != null && actions.GetComponent<UnityEngine.UI.GridLayoutGroup>() == null)
+            {
+                foreach (var n in new[] { "PrivacyPreferencesButtonHolder", "RestorePurchasesButtonHolder" }) { var t = FindDeep(root, n); if (t != null) t.gameObject.SetActive(false); }
+                var gl = actions.gameObject.AddComponent<UnityEngine.UI.GridLayoutGroup>();
+                gl.cellSize = new Vector2(434f, 170f); gl.spacing = new Vector2(16f, 18f);
+                gl.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 2;
+                gl.childAlignment = TextAnchor.UpperCenter;
+                var le = actions.GetComponent<UnityEngine.UI.LayoutElement>() ?? actions.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+                le.preferredHeight = 170f * 2 + 18f + 30f;
+                ((RectTransform)actions).sizeDelta = new Vector2(885f, le.preferredHeight);
+                foreach (Transform h in actions)
+                    foreach (Transform b in h) if (b is RectTransform br) { br.anchorMin = br.anchorMax = new Vector2(0.5f, 0.5f); br.anchoredPosition = Vector2.zero; }
+                Canvas.ForceUpdateCanvases();
+                // the last (odd) cell sits centred under the first row
+                var del = FindDeep(root, "DeleteAccountButtonHolder") as RectTransform;
+                if (del != null) { var ign = del.GetComponent<UnityEngine.UI.LayoutElement>() ?? del.gameObject.AddComponent<UnityEngine.UI.LayoutElement>(); ign.ignoreLayout = true;
+                    del.anchorMin = del.anchorMax = new Vector2(0.5f, 1f); del.pivot = new Vector2(0.5f, 1f); del.sizeDelta = new Vector2(434f, 170f); del.anchoredPosition = new Vector2(0f, -(170f + 18f)); }
+                LayoutRebuild(root);
+            }
+            foreach (var (b, txt) in new[] { ("PrivacyPolicyButton", "Privacy Policy"), ("TermsConditionsButton", "Terms and\nConditions"), ("DeleteAccountButton", "Delete\naccount") })
+            {
+                var tx = FindDeep(FindDeep(root, b), "Text"); var tm = tx != null ? tx.GetComponent<TMPro.TextMeshProUGUI>() : null;
+                if (tm != null) tm.text = txt;
+            }
+            foreach (var n in new[] { "SupportButtonFrameHolder", "PrivacyPolicyButton", "TermsConditionsButton", "PrivacyPreferencesButton", "RestorePurchasesButton", "DeleteAccountButton" })
+                UiButtonT(FindDeep(root, n), () => Toast("Not available in this version"));
+        }
+
+        static readonly string[] AvatarChoices = { "Art/Lobby/avatar" };
+        void ShowEditProfile()
+        {
+            var root = ShowOriginalPopup("UI/EditProfile").transform;
+            DimBackdrop(root);
+            SetAvatar(root);
+            UiButtonT(FindDeep(root, "ExitButton"), ClearPopup);
+            UiButtonT(FindDeep(root, "SaveButton"), ClearPopup);
+            // avatar grid: the original spawned its tiles from code (not in the prefab). The tiles are cut from the real popup
+            // (btn_avatar.png, current avatar selected); pitch 148.5 capture px = 196 units, the viewport clips the third row
+            var fb = FindDeep(root, "TileIconPrefabFacebook") as RectTransform;
+            var vp = FindDeep(root, "Viewport");
+            if (fb != null && FindDeep(root, "AvatarTile_1") == null)
+            {
+                if (vp != null && vp.GetComponent<UnityEngine.UI.RectMask2D>() == null) vp.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+                var fbImg = FindDeep(fb, "BGImage") as RectTransform;
+                const float k = 144.16f / 109f, pitch = 148.5f * k;
+                for (int i = 1; i < 12; i++)
+                {
+                    var sp = S("Art/Avatars/Real_Avatar_" + i); if (sp == null) continue;
+                    int c = i % 4, r = i / 4;
+                    var go = new GameObject("AvatarTile_" + i, typeof(RectTransform)); var rt = (RectTransform)go.transform;
+                    rt.SetParent(fb.parent, false);
+                    rt.anchorMin = rt.anchorMax = fb.anchorMin; rt.pivot = new Vector2(0.5f, 1f);
+                    rt.sizeDelta = new Vector2(sp.rect.width, sp.rect.height) * k;
+                    Vector2 top = fb.anchoredPosition + (fbImg != null ? fbImg.anchoredPosition : Vector2.zero) + new Vector2(0f, 72f);   // FB tile top centre
+                    rt.anchoredPosition = top + new Vector2(c * pitch, -r * pitch) + (i == 1 ? new Vector2(-1f, 8f) * k : new Vector2(1f, 1f) * k);
+                    var im = go.AddComponent<UnityEngine.UI.Image>(); im.sprite = sp; im.raycastTarget = false;
+                }
+            }
+        }
+
+        // real lobby popups dim the screen to ~25 % (btn_menu.png: lobby blue 30,90,220 -> 8,22,55)
+        static void DimBackdrop(Transform root)
+        {
+            foreach (var n in new[] { "Background", "BackGround" })
+            {
+                var t = root.Find(n);
+                var im = t != null ? t.GetComponent<UnityEngine.UI.Image>() : null;
+                if (im == null && t != null) im = t.gameObject.AddComponent<UnityEngine.UI.Image>();
+                if (im != null) { im.sprite = null; im.color = new Color(0f, 0.004f, 0.02f, 0.965f); im.raycastTarget = false; return; }   // linear blend: real lobby 125 -> 13
+            }
+        }
+        void SetAvatar(Transform root)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "ProfileImage")
+                {
+                    // the original draws it with its own avatar component (stripped): a plain Image with our avatar art
+                    var im = t.GetComponent<UnityEngine.UI.Image>() ?? t.gameObject.AddComponent<UnityEngine.UI.Image>();
+                    im.sprite = S("Art/Lobby/avatar"); im.color = Color.white; im.preserveAspect = true; im.raycastTarget = false;
+                    // our art carries its own blue frame: draw it in the unmasked frame container (the original's 124 px mask
+                    // and white picture backing are for its round-cornered avatars) and hide the masked copy
+                    var mk = t.parent; var av = mk != null ? mk.parent : null;
+                    var fc = av != null ? av.Find("AvatarFrameContainer") : null;
+                    if (fc != null)
+                    {
+                        var f = fc.Find("OurAvatar");
+                        if (f == null) { f = new GameObject("OurAvatar", typeof(RectTransform)).transform; f.SetParent(fc, false); }
+                        var fr = (RectTransform)f; fr.anchorMin = fr.anchorMax = new Vector2(0.5f, 0.5f); fr.sizeDelta = new Vector2(176f, 170f); fr.anchoredPosition = new Vector2(0f, 7f);   // cutout px = popup units here (checked against btn_menu.png)
+                        var fi = f.GetComponent<UnityEngine.UI.Image>() ?? f.gameObject.AddComponent<UnityEngine.UI.Image>();
+                        fi.sprite = S("Art/Lobby/Real_AvatarMenu") ?? im.sprite; fi.preserveAspect = true;   // cut from the real menu (btn_menu.png): thick blue frame fi.raycastTarget = false;
+                        if (mk != null) mk.gameObject.SetActive(false);
+                        var bgT = av.Find("Background"); if (bgT != null) bgT.gameObject.SetActive(false);
+                    }
+                    t.gameObject.SetActive(true);
+                }
+        }
+
+        static void LayoutRebuild(Transform root)
+        {
+            foreach (var lg in root.GetComponentsInChildren<UnityEngine.UI.LayoutGroup>(true))
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)lg.transform);
+            Canvas.ForceUpdateCanvases();
+        }
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            if (root == null) return null;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
+        }
+        static void SetDeepText(Transform root, string name, string text)
+        {
+            var t = FindDeep(root, name);
+            var tm = t != null ? t.GetComponent<TMPro.TextMeshProUGUI>() : null;
+            if (tm != null) tm.text = text;
+        }
+        void UiButtonT(Transform t, Action act)
+        {
+            if (t is RectTransform rt) uiButtons.Add(new KeyValuePair<RectTransform, Action>(rt, act));
+        }
+
+        // ---- small UI animations ------------------------------------------------------------------------------------------
+        // button press (real: buttons dip to ~92 % and spring back in ~0.15 s)
+        readonly List<KeyValuePair<Transform, float>> presses = new List<KeyValuePair<Transform, float>>();
+        readonly Dictionary<Transform, Vector3> pressBase = new Dictionary<Transform, Vector3>();
+        void PressAnim(Transform t)
+        {
+            if (t == null) return;
+            if (!pressBase.ContainsKey(t)) pressBase[t] = t.localScale;
+            presses.Add(new KeyValuePair<Transform, float>(t, Now));
+        }
+        void UpdatePresses()
+        {
+            for (int i = presses.Count - 1; i >= 0; i--)
+            {
+                var t = presses[i].Key;
+                if (t == null) { presses.RemoveAt(i); continue; }
+                float k = (Now - presses[i].Value) / 0.16f;
+                var b = pressBase[t];
+                if (k >= 1f) { t.localScale = b; presses.RemoveAt(i); pressBase.Remove(t); continue; }
+                t.localScale = b * (1f - 0.08f * Mathf.Sin(k * Mathf.PI));
+            }
+        }
+
+        // tooltip bubble (real: beige box with a blue frame and a pointer, e.g. "Reach level 20 to unlock"); pops in, ~2 s
+        Transform tooltip; float tooltipT = -10f;
+        void ShowTooltip(Transform anchor, string text)
+        {
+            if (tooltip != null) Kill(tooltip.gameObject);
+            float k = 0.010375f;
+            Vector3 at = anchor is RectTransform rt ? UiCenter(rt) : anchor.position;
+            tooltip = new GameObject("Tooltip").transform;
+            tooltip.SetParent(lobbyRoot, false);
+            float w = Mathf.Max(230f, text.Length * 16f + 50f);
+            float x = Mathf.Clamp(at.x, -4.67f + w * k * 0.5f + 0.1f, 4.67f - w * k * 0.5f - 0.1f);
+            tooltip.position = new Vector3(x, at.y + 1.25f, 0f);
+            MakeRoundRect(tooltip, Vector3.zero, w * k, 96 * k, 0.22f, new Color(0.13f, 0.35f, 0.9f), 95);
+            MakeRoundRect(tooltip, Vector3.zero, (w - 10) * k, 86 * k, 0.18f, new Color(1f, 0.96f, 0.9f), 96);
+            var ptr = MakeSprite(tooltip, whiteSprite, new Vector3(at.x - x, -0.55f, 0f), 1f, 95, new Color(0.13f, 0.35f, 0.9f));
+            ptr.transform.localScale = new Vector3(0.22f, 0.22f, 1f); ptr.transform.localRotation = Quaternion.Euler(0, 0, 45f);
+            MakeLabel(tooltip, text, 0.05f, new Color(112 / 255f, 22 / 255f, 0f).linear, 97, Vector3.zero);
+            tooltipT = Now;
+        }
+        // the prefab's own tooltip (GenericTextTooltip): pops in like the real one, hides after ~2 s
+        Transform uiTip; float uiTipT;
+        void PopUiTip(Transform tip)
+        {
+            if (tip == null) return;
+            if (uiTip != null && uiTip != tip) uiTip.gameObject.SetActive(false);
+            var cb = tip.Find("CloseButton"); if (cb != null) cb.gameObject.SetActive(false);   // 2732x3187 full-screen catcher
+            uiTip = tip; uiTipT = Now; tip.gameObject.SetActive(true);
+        }
+        void UpdateTooltip()
+        {
+            if (uiTip != null)
+            {
+                float u = Now - uiTipT;
+                float us = u < 0.15f ? Mathf.Lerp(0.6f, 1.05f, u / 0.15f) : u < 0.22f ? Mathf.Lerp(1.05f, 1f, (u - 0.15f) / 0.07f) : u > 2.2f ? Mathf.Lerp(1f, 0f, (u - 2.2f) / 0.15f) : 1f;
+                uiTip.localScale = Vector3.one * Mathf.Max(0.001f, us);
+                if (u > 2.35f) { uiTip.gameObject.SetActive(false); uiTip.localScale = Vector3.one; uiTip = null; }
+            }
+            if (tooltip == null) return;
+            float t = Now - tooltipT;
+            float s = t < 0.15f ? Mathf.Lerp(0.6f, 1.05f, t / 0.15f) : t < 0.22f ? Mathf.Lerp(1.05f, 1f, (t - 0.15f) / 0.07f) : 1f;
+            if (t > 2.2f) s = Mathf.Lerp(1f, 0f, (t - 2.2f) / 0.15f);
+            tooltip.localScale = Vector3.one * Mathf.Max(0.001f, s);
+            if (t > 2.35f) { Kill(tooltip.gameObject); tooltip = null; }
         }
 
         void OpenPopup(string title, string sub, Action onClose, params PopBtn[] buttons)
@@ -3914,6 +4202,7 @@ namespace JellyBusters
                 var gi = gl.GetComponent<UnityEngine.UI.Image>();
                 gi.sprite = S("Art/Lobby/Node_Glow"); gi.raycastTarget = false;
                 gi.color = new Color(0.6f, 0.9f, 1f, 1f);
+                lobbyGlow = gi;
                 ((RectTransform)gl.transform).sizeDelta = new Vector2(720, 720);
             }
             // top bar: the original JellyBustersCurrencyWithTeamsRevamp (avatar, coins, lives, settings); our top-bar
@@ -3931,12 +4220,20 @@ namespace JellyBusters
             topCoins = tb.Find(hc + "CoinVisualizer/Container/CoinAmountText")?.GetComponent<TMPro.TextMeshProUGUI>();
             topLives = tb.Find(hc + "LifeSystemVisualizer/Container/LifeCountText")?.GetComponent<TMPro.TextMeshProUGUI>();
             topLifeTimer = tb.Find(hc + "LifeSystemVisualizer/Container/LifeCountDownText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            // top bar buttons (real: coin + opens the Shop, lives + opens "More Lives?", the menu opens the side menu)
+            Action<string, Action> lb = (path, act) => { if (tb.Find(hc + path) is RectTransform r) lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(r, act)); };
+            lb("CoinVisualizer/Container/GetCoinButton (1)", () => Toast("The Shop sells real-money packs: not in this version"));
+            lb("LifeSystemVisualizer/Container/GetLifeButton", ShowNoLives);
+            lb("SettingsButHolder", ShowMenu);
             // pink piggy and the "Level 20" (Super Booster) badge: cut from the real capture (originals are Spine animations).
             // The red "No Ads" button is a real-money offer and is not cloned.
             var rp = S("Art/Lobby/Real_Piggy");
             if (rp != null) MakeSprite(lobbyRoot, rp, Px(739, 129), (86 * 0.010375f) / rp.bounds.size.x, 72);
             var rb = S("Art/Lobby/Real_Level20_Badge");
             if (rb != null) { lobbyBadge = MakeSprite(lobbyRoot, rb, Px(810, 276), (136 * 0.010375f) / rb.bounds.size.x, 72); }
+            if (rp != null) foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == rp) { var pr = r; lobbyButtons.Insert(0, new Btn { sr = pr, go = pr.gameObject, act = () => { PressSprite(pr.transform); Toast("The Infinity Bank is a real-money offer: not in this version"); } }); }
+            if (lobbyBadge != null) { var bd = lobbyBadge; lobbyButtons.Insert(0, new Btn { sr = bd, go = bd.gameObject, act = () => { PressSprite(bd.transform); ShowTooltip(bd.transform, "Reach level 20 to unlock"); } }); }
+            foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == S("Art/Lobby/avatar")) { var ar = r; lobbyButtons.Insert(0, new Btn { sr = ar, go = ar.gameObject, act = () => { PressSprite(ar.transform); ShowEditProfile(); } }); break; }
             BuildOriginalTabBar();
             lobbyUi = lob;
             lobbyMapLevel = -1;
@@ -3945,39 +4242,135 @@ namespace JellyBusters
         // bottom tab bar: the original NavigationItemPrefab_*_Revamp items (their bar layout is built at runtime in the
         // original). Measured on lobby_static2.png: tabs x 0-155 / 155-310 / 310-590 / 590-745 / 745-900, bar top y 1432;
         // Home is the active tab (highlight, raised bigger icon, label); inactive tabs show no label.
+        // ---- lobby tab bar (original NavigationItemPrefab_*_Revamp) -----------------------------------------------------
+        // Measured (lobby_static2.png, tab_*.png): the active tab is 280 px wide, the others 155 px; the active tab shows the
+        // highlight, a raised 1.2x icon and its label. Switching tabs (tab_slide30.png) animates the widths and slides the
+        // new page in from the side in ~0.15 s (ease-out).
+        static readonly string[] NavNames = { "Cards", "Store", "Home", "Leaderboard", "Teams" };
+        readonly RectTransform[] navRoots = new RectTransform[5];
+        readonly Vector2[,] navIconBase = new Vector2[5, 2];
+        int activeTab = 2, prevTab = 2;
+        float tabSwitchT = -10f;
+        const float TabAnim = 0.15f;
+        const float NavK = 2436f / 1600f;                 // canvas units per capture pixel
+
         void BuildOriginalTabBar()
         {
             foreach (var r in lobbyRoot.GetComponentsInChildren<Renderer>(true))
                 if (r.sortingOrder >= 60 && r.sortingOrder <= 64) r.enabled = false;            // our sprite tab bar
-            string[] names = { "Cards", "Store", "Home", "Leaderboard", "Teams" };
-            float[] x0 = { 0, 155, 310, 590, 745 }, x1 = { 155, 310, 590, 745, 900 };
-            const float k = 2436f / 1600f, top = 1432f, bottom = 1600f;   // canvas units per capture pixel
             for (int i = 0; i < 5; i++)
             {
-                var root = InstantiateUi("UI/Nav_" + names[i], lobbyRoot, 80 + (i == 2 ? 2 : 0)).transform;
+                var root = InstantiateUi("UI/Nav_" + NavNames[i], lobbyRoot, 80).transform;
                 var rt = (RectTransform)root;
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
                 rt.pivot = new Vector2(0f, 0f);
-                rt.sizeDelta = new Vector2((x1[i] - x0[i]) * k, (bottom - top) * k);
-                rt.anchoredPosition = new Vector2(x0[i] * k, 0f);
-                bool active = i == 2;
-                var hl = root.Find("HighLightImage_Regular"); if (hl != null) hl.gameObject.SetActive(active);
-                var bgr = root.Find("BG_Regular"); if (bgr != null) bgr.gameObject.SetActive(!active);
-                var nm = root.Find("IconName"); if (nm != null) nm.gameObject.SetActive(active);
                 var sale = root.Find("StoreSaleNavigation"); if (sale != null) sale.gameObject.SetActive(false);
-                // measured: inactive icons ~100 px wide centred at y 1512; Home icon ~170 px, top at y 1375; "Home" at y 1548
-                foreach (var n in new[] { "Icon", "Icon_Frame" })
+                string[] ics = { "Icon", "Icon_Frame" };
+                for (int k = 0; k < 2; k++) { var ic = root.Find(ics[k]) as RectTransform; if (ic != null) navIconBase[i, k] = ic.anchoredPosition; }
+                navRoots[i] = rt;
+                int idx = i;
+                lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(rt, () => OnTabPressed(idx)));
+            }
+            LayoutTabs(1f);
+        }
+
+        float TabWidth(int i, float t)
+        {
+            float from = i == prevTab ? 280f : 155f, to = i == activeTab ? 280f : 155f;
+            return Mathf.Lerp(from, to, t);
+        }
+
+        void LayoutTabs(float t)
+        {
+            float e = 1f - (1f - t) * (1f - t);
+            float x = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                var rt = navRoots[i]; if (rt == null) continue;
+                float w = TabWidth(i, e);
+                rt.sizeDelta = new Vector2(w * NavK, 168f * NavK);
+                rt.anchoredPosition = new Vector2(x * NavK, 0f);
+                x += w;
+                float act = i == activeTab ? e : i == prevTab ? 1f - e : 0f;      // 0 inactive .. 1 active
+                var root = (Transform)rt;
+                var hl = root.Find("HighLightImage_Regular"); if (hl != null) hl.gameObject.SetActive(act > 0.5f);
+                var bgr = root.Find("BG_Regular"); if (bgr != null) bgr.gameObject.SetActive(act <= 0.5f);
+                var nm = root.Find("IconName") as RectTransform;
+                if (nm != null) { nm.gameObject.SetActive(act > 0.5f); }
+                string[] ics = { "Icon", "Icon_Frame" };
+                for (int k = 0; k < 2; k++)
                 {
-                    var ic = root.Find(n) as RectTransform;
-                    if (ic == null) continue;
-                    if (active) { ic.localScale = Vector3.one * 1.2f; ic.anchoredPosition += new Vector2(0f, 82f); }
-                    else { ic.localScale = Vector3.one * 0.8f; ic.anchoredPosition += new Vector2(0f, -10f); }
+                    var ic = root.Find(ics[k]) as RectTransform; if (ic == null) continue;
+                    ic.localScale = Vector3.one * Mathf.Lerp(0.8f, 1.2f, act);
+                    ic.anchoredPosition = navIconBase[i, k] + new Vector2(0f, Mathf.Lerp(-10f, 82f, act));
                 }
-                if (active && nm != null) ((RectTransform)nm).anchoredPosition += new Vector2(0f, -18f);
             }
         }
 
+        // pages behind the tabs: Home = the map; Cards / Store = "Coming Soon!" (original AlbumsLobbyScreen art);
+        // Leaderboard = the original JellyBustersLeaderboard; Teams only shows a "Coming Soon!" tooltip (real game)
+        readonly Transform[] tabPages = new Transform[5];
+        void OnTabPressed(int i)
+        {
+            if (i == 4) { ShowTooltip(navRoots[4], "Coming Soon!"); return; }
+            if (i == activeTab) return;
+            prevTab = activeTab; activeTab = i; tabSwitchT = Now;
+            if (i != 2 && tabPages[i] == null) tabPages[i] = BuildTabPage(i);
+            Play("Tap");
+        }
+
+        Transform BuildTabPage(int i)
+        {
+            Transform page;
+            if (i == 3)
+            {
+                page = InstantiateUi("UI/Leaderboard", lobbyRoot, 76).transform;
+                var hdr = page.Find("Header "); if (hdr != null) hdr.gameObject.SetActive(true);
+            }
+            else
+            {
+                page = InstantiateUi("UI/ComingSoon", lobbyRoot, 76).transform;
+                foreach (var t in page.GetComponentsInChildren<Transform>(true)) if (t.name == "ComingSoonText") t.gameObject.SetActive(true);
+                var bg = new GameObject("PageBG", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                bg.transform.SetParent(page, false); bg.transform.SetAsFirstSibling();
+                var bgr = (RectTransform)bg.transform; bgr.anchorMin = Vector2.zero; bgr.anchorMax = Vector2.one; bgr.offsetMin = bgr.offsetMax = Vector2.zero;
+                bg.GetComponent<UnityEngine.UI.Image>().color = new Color(27 / 255f, 54 / 255f, 110 / 255f);   // real 27,54,110
+            }
+            return page;
+        }
+
+        void UpdateTabs()
+        {
+            if (navRoots[0] == null) return;
+            float t = Mathf.Clamp01((Now - tabSwitchT) / TabAnim);
+            LayoutTabs(t);
+            float e = 1f - (1f - t) * (1f - t);
+            float w = cam.orthographicSize * 2f * cam.aspect;
+            for (int i = 0; i < 5; i++)
+            {
+                var pg = tabPages[i]; if (pg == null) continue;
+                float off;                                        // page position in screen widths
+                if (i == activeTab) off = (i > prevTab ? 1f : -1f) * (1f - e);
+                else if (i == prevTab && t < 1f) off = (i > activeTab ? 1f : -1f) * e;
+                else { pg.gameObject.SetActive(false); continue; }
+                pg.gameObject.SetActive(true);
+                pg.parent.position = new Vector3(cam.transform.position.x + off * w, cam.transform.position.y, 0f);
+            }
+            bool home = activeTab == 2 || t < 1f && prevTab == 2;
+            if (lobbyUi != null) lobbyUi.gameObject.SetActive(home);
+        }
+
         TMPro.TextMeshProUGUI topCoins, topLives, topLifeTimer;
+        UnityEngine.UI.Image lobbyGlow;
+        // real (lobby_idle_bottom.png): the halo behind the current level breathes, ~1.3 s per cycle
+        void UpdateLobbyGlow()
+        {
+            if (lobbyGlow == null) return;
+            float p = 0.5f + 0.5f * Mathf.Sin(Now * Mathf.PI * 2f / 1.3f);
+            lobbyGlow.color = new Color(0.6f, 0.9f, 1f, Mathf.Lerp(0.65f, 1f, p));
+            lobbyGlow.transform.localScale = Vector3.one * Mathf.Lerp(0.96f, 1.06f, p);
+        }
+        void PressSprite(Transform t) { PressAnim(t); }
         SpriteRenderer lobbyBadge;
 
 

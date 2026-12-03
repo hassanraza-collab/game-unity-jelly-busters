@@ -64790,7 +64790,7 @@ MonoBehaviour:
   m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: bf08fec078ae2294bbd59f6bdc0241f5, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 7d6759c2c74ec654583875ee36ac1a3b, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

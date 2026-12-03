@@ -12,7 +12,7 @@ namespace JellyBusters
     {
         public const int Max = 5;
         public const int RefillSeconds = 1800;
-        public const int RefillCost = 100;           // RefillGoldCost in the original config
+        public const int RefillCost = 800;           // "Refill Lives (coin) 800" on BlueStacks (config RefillGoldCost said 100)
 
         public static Func<DateTime> Clock = () => DateTime.UtcNow;
 
