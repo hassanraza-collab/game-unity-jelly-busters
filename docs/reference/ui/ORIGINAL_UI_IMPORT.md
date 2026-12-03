@@ -68,3 +68,12 @@ Compare in the running Editor, not only in batch renders:
 - **Switched off:** stars, timer, social-proof text and the single Home button.
 - **Importer:** now copies a material's face texture (`FACE_TEX_ON`) and applies it with line mapping.
 - **Known difference:** the sunburst glow behind the logo is fainter than in the real game.
+
+**In-level HUD** (`JellyBusters_Play_Screen_Goals`) is done, checked in the Editor against `rec/quit_x_result.png`.
+- **Two instances:**
+  - Top part (pause, coin counter, "Level n" pill) under `uiRoot`.
+  - Booster bar under `boosterRoot`, so the Claw view still slides it.
+- **Tap handling:** our tap areas and logic stay, and their old sprites are hidden.
+- **Booster bar:** the order follows the layout group (Propeller, Claw, Merger, +1). An empty booster shows the green "+" badge instead of the red counter.
+- **Importer:** now detects `V_COL_OUTLINE` on every material, not only shadowed ones.
+- **Known difference:** our hint button (not in the real game) is now invisible but still tappable.

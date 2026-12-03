@@ -143,7 +143,7 @@ def mat_style(path):
     ul = col('_UnderlayColor') or [0, 0, 0, 0]
     if 'UNDERLAY_ON' not in s and 'UNDERLAY_INNER' not in s:
         ul = [ul[0], ul[1], ul[2], 0.0]          # keyword off in the original: no underlay drawn
-    return dict(faceTex=ft, face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+    return dict(faceTex=ft, vcolOutline='V_COL_OUTLINE' in s, face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
                 outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
                 underlay=ul, underlayX=flt('_UnderlayOffsetX'),
                 underlayY=flt('_UnderlayOffsetY'), underlayDilate=flt('_UnderlayDilate'), underlaySoft=flt('_UnderlaySoftness'))

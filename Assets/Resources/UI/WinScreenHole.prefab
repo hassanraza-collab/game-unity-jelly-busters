@@ -56300,7 +56300,7 @@ MonoBehaviour:
   m_text: '{0}'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: c8e560f1aea4984429a5ef75a1d7f616, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 930c836ec01ce1a4baa343043dd4be1c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -59536,7 +59536,7 @@ MonoBehaviour:
   m_text: 'Next unlock:'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: b2e9f848214d94446a64e413680a9f1b, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 37215c53e22fb5c4bbdd9aa14c3fad2a, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -81824,14 +81824,14 @@ MonoBehaviour:
   m_text: 00:52
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 9d86660c7a611094cb18eb0c6eedccbc, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: a193b22ae04e20d4bba6fb42176319e8, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4286138628
-  m_fontColor: {r: 0.015686275, g: 0.28627452, b: 0.4745098, a: 1}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -82073,7 +82073,7 @@ MonoBehaviour:
   m_text: You just beat <color=#00DE00><size=120%>71%</size></color> of all players!
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4419c17d463dc0f41a8aaf3604c7d55a, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: e6a3e5620b842b2419724c0dc18d50f9, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: bbde1baf6874ccb418a0fcf68a3e9001, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

@@ -512,6 +512,7 @@ namespace JellyBusters
             clawBtn = MakeBooster("Art/UI/Booster_Icon_Claw", -0.5f * BoosterDX, out clawCount, () => OnBooster(1));
             mergerBtn = MakeBooster("Art/UI/Booster_Icon_Merger", 0.5f * BoosterDX, out mergerCount, () => OnBooster(2));
             slotBtn = MakeBooster("Art/UI/Booster_Icon_Add_Slot", 1.5f * BoosterDX, out slotCount, () => OnBooster(3));
+            BuildOriginalHud();
         }
 
         // measured: button 96 px wide at y 1490, icon fills ~80 %, red counter badge 45 px at (+48, +41) px from the centre
@@ -1045,6 +1046,16 @@ namespace JellyBusters
             clawCount.Set(stock[1].ToString());
             mergerCount.Set(stock[2].ToString());
             slotCount.Set(stock[3].ToString());
+            if (hudCoins != null) hudCoins.text = coins.ToString();
+            if (hudLevel != null) hudLevel.text = "Level " + levelNum;
+            for (int i = 0; i < 4; i++)
+                if (hudCounts[i] != null)
+                {
+                    hudCounts[i].text = stock[i].ToString();
+                    var ctr = hudCounts[i].transform.parent;                       // real: empty booster shows the green "+" badge
+                    ctr.gameObject.SetActive(stock[i] > 0);
+                    var plus = ctr.parent.Find("Plus"); if (plus != null) plus.gameObject.SetActive(stock[i] <= 0);
+                }
             propBtn.sr.color = Mode.Propeller == mode ? new Color(1f, 1f, 0.5f) : Color.white;
             clawBtn.sr.color = Mode.Claw == mode ? new Color(1f, 1f, 0.5f) : Color.white;
         }
@@ -3402,12 +3413,21 @@ namespace JellyBusters
 
         GameObject ShowOriginalPopup(string resource)
         {
+            var go = InstantiateUi(resource, popupRoot, 1000);
+            uiPopup = go;
+            return go;
+        }
+
+        // World-space canvas sized to the camera view (the original's 1125 x 2436 reference, scaled to screen height),
+        // holding one original UI prefab. Nested override-sorting canvases are lifted by the same base order.
+        GameObject InstantiateUi(string resource, Transform parent, int order)
+        {
             var canvasGo = new GameObject("UICanvas", typeof(RectTransform), typeof(Canvas));
-            canvasGo.transform.SetParent(popupRoot, false);
+            canvasGo.transform.SetParent(parent, false);
             var cv = canvasGo.GetComponent<Canvas>();
             cv.renderMode = RenderMode.WorldSpace;
             cv.worldCamera = cam;
-            cv.sortingOrder = 1000;
+            cv.sortingOrder = order;
             var rt = (RectTransform)canvasGo.transform;
             float viewH = cam.orthographicSize * 2f;
             const float RefH = 2436f;
@@ -3417,9 +3437,46 @@ namespace JellyBusters
             var go = Instantiate(Resources.Load<GameObject>(resource), rt, false);
             var grt = (RectTransform)go.transform;
             grt.anchorMin = Vector2.zero; grt.anchorMax = Vector2.one; grt.offsetMin = Vector2.zero; grt.offsetMax = Vector2.zero;
-            foreach (var c in go.GetComponentsInChildren<Canvas>(true)) if (c.overrideSorting) c.sortingOrder += 1000;
-            uiPopup = go;
+            foreach (var c in go.GetComponentsInChildren<Canvas>(true)) if (c.overrideSorting) c.sortingOrder += order;
             return go;
+        }
+
+        // ---- in-level HUD: the original JellyBusters_Play_Screen_Goals prefab ---------------------------------------
+        // Top part (pause, coin counter, "Level n" pill) lives under uiRoot; the booster bar under boosterRoot so the Claw
+        // view can still slide it away. Our own tap areas and logic stay; their old sprites are hidden.
+        Transform hudTop, hudBottom;
+        TMPro.TextMeshProUGUI hudCoins, hudLevel;
+        readonly TMPro.TextMeshProUGUI[] hudCounts = new TMPro.TextMeshProUGUI[4];
+        static readonly string[] HudBoosters = { "HM_Booster_Propeller", "HM_Booster_Claw", "HM_Booster_Merger", "HM_Booster_AddSlot" };
+
+        void BuildOriginalHud()
+        {
+            // hide the old sprite HUD (the tap areas stay: Hit() uses the sprite bounds, not the renderer)
+            foreach (var r in uiRoot.GetComponentsInChildren<Renderer>(true)) if (hintLabel == null || !r.transform.IsChildOf(hintLabel.main.transform.parent)) r.enabled = false;
+            foreach (var r in boosterRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            var top = InstantiateUi("UI/JBPlayScreen", uiRoot, 60).transform;
+            top.Find("Boosters").gameObject.SetActive(false);
+            top.Find("SafeArea/BoardHolder").gameObject.SetActive(false);
+            var tu = top.Find("SafeArea/TopFrame/TopUI");
+            tu.Find("Level_Difficulty_Holder/Level_Difficulty_Prefab_Normal").gameObject.SetActive(true);
+            hudLevel = tu.Find("Level_Difficulty_Holder/Level_Difficulty_Prefab_Normal/Level_Difficulty_BG/Level_Difficulty_Text").GetComponent<TMPro.TextMeshProUGUI>();
+            var cv = tu.Find("CoinVisualizer/Container");
+            cv.Find("SaleButtonBadge").gameObject.SetActive(false);
+            hudCoins = cv.Find("CoinAmountText").GetComponent<TMPro.TextMeshProUGUI>();
+            var bl = tu.Find("BlockersBarHolder"); if (bl != null) bl.gameObject.SetActive(false);
+            hudTop = top;
+            var bot = InstantiateUi("UI/JBPlayScreen", boosterRoot, 60).transform;
+            bot.Find("SafeArea").gameObject.SetActive(false);
+            Canvas.ForceUpdateCanvases();
+            string lg = "Boosters/BoostersButtons_LayoutGroup/";
+            for (int i = 0; i < 4; i++)
+            {
+                var b = bot.Find(lg + HudBoosters[i]);
+                if (b != null) b.SetAsLastSibling();          // the layout group orders them: Propeller, Claw, Merger, +1
+                var ctr = b != null ? b.Find("BoosterHolder/PurchaseAnimHolder/Counter") : null;
+                if (ctr != null) { ctr.gameObject.SetActive(true); hudCounts[i] = ctr.Find("TMP_CounterText").GetComponent<TMPro.TextMeshProUGUI>(); }
+            }
+            hudBottom = bot;
         }
 
         void UiButton(Transform root, string path, Action act)
