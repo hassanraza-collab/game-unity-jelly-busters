@@ -576,6 +576,11 @@ public static class JellyTools
         check("level starts and the firework (only) is in the holder", g.CurrentScreen == JellyGame.GameScreen.Game && g.FireworkCount == 1 && g.JokerCount == 0);
         check("firework stock used (3 -> 2), locked joker untouched", g.PreStockOf(0) == 2 && g.PreStockOf(1) == 3);
         Capture(g.Cam, "Logs/shots/pre_start.png");
+        run(0.6f);
+        check("first Firework use shows its tutorial card", g.PopupOpen);
+        g.TapWorld(JellyGame.PopupButtonPos);       // Continue
+        run(0.3f);
+        check("Continue closes the tutorial card", !g.PopupOpen);
 
         int cells0 = g.CellsLeft;
         g.TapWorld(g.HolderItemPos(true));
@@ -1125,8 +1130,14 @@ public static class JellyTools
         run(1f);
         g.DebugShowPause(); run(0.3f); Capture(g.Cam, "Logs/panels/ours_pause.png"); g.DebugClosePopup();
         g.DebugFail(); run(1f); Capture(g.Cam, "Logs/panels/ours_out_of_space.png");
+        for (int f = 0; f < 12; f++) { run(0.2f); Capture(g.Cam, "Logs/panels/ours_oos_loop" + f.ToString("00") + ".png"); }
         g.TapWorld(JellyGame.PopupClosePos); run(0.3f); Capture(g.Cam, "Logs/panels/ours_areyousure.png");
         g.TapWorld(JellyGame.PopupClosePos); run(0.3f); Capture(g.Cam, "Logs/panels/ours_levelcard.png");
+        g.LoadLevel(17); run(0.6f); g.DebugFwTutorial();
+        for (int f = 1; f <= 12; f++) { g.Tick(dt); Capture(g.Cam, "Logs/panels/ours_fwtut_pop" + f.ToString("00") + ".png"); }
+        run(0.75f - 12 * dt); Capture(g.Cam, "Logs/panels/ours_fwtut.png");
+        for (int f = 0; f < 12; f++) { run(0.25f); Capture(g.Cam, "Logs/panels/ours_fwtut_loop" + f.ToString("00") + ".png"); }
+        g.TapWorld(JellyGame.PopupButtonPos); run(0.3f);
         g.LoadLevel(2); run(0.6f); g.DebugWin(); run(2.6f); Capture(g.Cam, "Logs/panels/ours_win.png");
         capW = 540; capH = 960;
         Debug.Log("PANELS DONE");

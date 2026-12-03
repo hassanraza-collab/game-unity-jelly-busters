@@ -90,3 +90,12 @@ Backdrops:
 - In the Out of Space illustration, a jelly moves on the belt (looping).
 - The tutorial card ("Firework") scales in from small over about 0.3 s.
 - ✕ on the quit "Are You Sure?" returns straight to gameplay, not to pause.
+
+**Now built in the clone:**
+
+- **Firework tutorial card** (`ShowFireworkTutorial`):
+  - Shows the first time a Firework pre-booster is used, 0.3 s after the level starts.
+  - Pop-in and loop timings are as recorded.
+  - The picture is the original `Firework_BG` with a cube block, jellies, the Firework and the glove hand (`hand_normal`/`hand_press`) animated on a 2.75 s loop.
+  - Continue sets `tut_fw`.
+- **Out of Space picture:** the original `Icon_Play On_BG` and the `Play On_Shooter_*` sprites, animated on a 2.2 s loop (`UpdateOosScene`).

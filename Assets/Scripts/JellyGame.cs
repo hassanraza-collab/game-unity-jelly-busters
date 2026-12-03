@@ -1104,6 +1104,8 @@ namespace JellyBusters
             UpdateBullets();
             UpdatePopupAnim();
             UpdateCelebration();
+            UpdateTutorialCard();
+            UpdateOosScene();
             UpdateClawBanner();
             UpdateClawFx();
             UpdateFtue();
@@ -2599,8 +2601,146 @@ namespace JellyBusters
                 j.t.localScale = Vector3.one * 0.30f;
                 j.label.Set("");
                 PlaceInHolder(j);
+                if (PlayerPrefs.GetInt("tut_fw", 0) == 0) Schedule(0.3f, ShowFireworkTutorial);
             }
             for (int i = 0; i < 3; i++) preSel[i] = false;
+        }
+
+        // ---- first-use booster card (real: level 17 after Play with the free Firework; firework_tutorial.png) -------------
+        // Card: beige panel with blue rim x 117-783 y 290-1265, blue ribbon x 172-728 y 192-380 ("Firework" at y 272),
+        // animated picture in a blue frame x 238-662 y 420-872, two brown lines at y 918 / 966, button holder from y 1015,
+        // framed green Continue 350 x 150 at (450, 1112). It pops in: the backdrop fades in over 0.3 s while the card
+        // scales from 0.1 to 1.08 and settles at 1 (about 0.35 s in all).
+        Transform tutCard, tutScene;
+        SpriteRenderer tutDim;
+        float tutT = -10f;
+        SpriteRenderer tutYellow, tutFw, tutHand, tutBoom;
+        readonly List<GameObject> tutHole = new List<GameObject>();
+        bool tutOpen;
+
+        void ShowFireworkTutorial()
+        {
+            if (gstate != GState.Playing || CurrentScreen != GameScreen.Game) return;
+            ClearPopup();
+            float k = 0.010375f;
+            tutDim = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0f, 0.008f, 0.06f, 0f));
+            tutDim.transform.localScale = new Vector3(60f, 60f, 1f);
+            tutCard = new GameObject("TutCard").transform;
+            tutCard.SetParent(popupRoot, false);
+            tutCard.position = P9(450, 780);
+            var cr = tutCard;
+            Vector3 L(float px, float py) { return P9(px, py) - P9(450, 780); }
+            var bg = MakeSliced(cr, S("Art/Popup/GenericPopups_Base_Generic_BG"), Vector3.zero, 1f, 1f, 201);
+            bg.transform.localPosition = L(450, 785); bg.size = new Vector2(694 * k, 1003 * k);
+            var hold = S("Art/Popup/GenericPopups_Base_ButtonHolderRevamp");
+            if (hold != null) { var hr = MakeSprite(cr, hold, Vector3.zero, 1f, 202); hr.transform.localPosition = L(450, 1128); hr.transform.localScale = new Vector3((626 * k) / hold.bounds.size.x, (232 * k) / hold.bounds.size.y, 1f); }
+            var hs = MakeSliced(cr, S("Art/Popup/GenericPopups_Base_Generic_Header"), Vector3.zero, 595 * k, 215 * k, 203);
+            hs.transform.localPosition = L(450, 288);
+            var title = MakeOutlinedLabel(cr, "Firework", 0.105f, 205, Vector3.zero, Color.white, 0.3f);
+            title.main.transform.parent.localPosition = L(450, 272);
+            // picture frame + background
+            MakeRoundRect(cr, Vector3.zero, 426 * k, 454 * k, 0.34f, new Color(20 / 255f, 60 / 255f, 150 / 255f), 203);
+            MakeRoundRect(cr, Vector3.zero, 418 * k, 446 * k, 0.3f, new Color(40 / 255f, 110 / 255f, 240 / 255f), 203);
+            for (int i = cr.childCount - 2; i < cr.childCount; i++) cr.GetChild(i).localPosition = L(450, 646);
+            var fbg = S("Art/Popup/Firework_BG");
+            var fb = MakeSprite(cr, fbg, Vector3.zero, (404 * k) / fbg.bounds.size.x, 204);
+            fb.transform.localPosition = L(450, 646);
+            tutScene = new GameObject("Scene").transform;
+            tutScene.SetParent(cr, false);
+            tutHole.Clear();
+            int[] rowCol = { 0, 3, 12, 12, 12 };
+            for (int y = 0; y < 5; y++)
+                for (int x = 0; x < 7; x++)
+                {
+                    var c = MakeSprite(tutScene, cellSprite, Vector3.zero, 22.5f * k, 205, Palette.Colors[rowCol[y]] * (0.95f + 0.08f * ((x * 7 + y * 3) % 5) / 4f));
+                    c.sharedMaterial = cellMat;
+                    c.transform.localPosition = L(386 + x * 23.4f, 469 + y * 23f);
+                    if (y < 2 && x >= 2 && x <= 4) tutHole.Add(c.gameObject);
+                }
+            var sk = S("Art/Belt/Skate_single");
+            SpriteRenderer J(int col, float px, float py)
+            {
+                var js = S("Art/Jellies/Jelly_" + col);
+                var r = MakeSprite(tutScene, js, Vector3.zero, (66 * k) / js.bounds.size.x, 207);
+                r.transform.localPosition = L(px, py);
+                return r;
+            }
+            J(0, 405, 712); J(12, 405, 790);
+            tutYellow = J(3, 497, 712);
+            if (sk != null)
+            {
+                // deck lies along the belt under the jelly (real: 78 px long at the jelly's feet)
+                var b = MakeSprite(tutYellow.transform, sk, new Vector3(0, -0.26f / tutYellow.transform.localScale.y, 0), 1f, 206);
+                b.transform.localRotation = Quaternion.Euler(0, 0, 90f);
+                b.transform.localScale = Vector3.one * ((78 * k) / Mathf.Max(sk.bounds.size.x, sk.bounds.size.y) / tutYellow.transform.localScale.x);
+                b.gameObject.name = "deck"; b.gameObject.SetActive(false);
+            }
+            var fs = S("Art/UI/Pre_Firework");
+            tutFw = MakeSprite(tutScene, fs, Vector3.zero, (60 * k) / fs.bounds.size.x, 208);
+            tutBoom = MakeSprite(tutScene, circleSprite, Vector3.zero, 1f, 209, new Color(1f, 0.6f, 0.15f, 0f));
+            var hand = S("Art/Popup/hand_normal");
+            tutHand = MakeSprite(tutScene, hand, Vector3.zero, (88 * k) / hand.bounds.size.x, 210);
+            var brown = new Color(112 / 255f, 22 / 255f, 0f).linear;
+            var l1 = MakeLabel(cr, "Tap it to launch and blast cubes", 0.059f, brown, 205, Vector3.zero); l1.main.transform.parent.localPosition = L(450, 918);
+            var l2 = MakeLabel(cr, "from the board!", 0.059f, brown, 205, Vector3.zero); l2.main.transform.parent.localPosition = L(450, 966);
+            // framed Continue (built at the card origin, then moved)
+            int before = cr.childCount;
+            MakeRoundRect(cr, Vector3.zero, 350 * k, 150 * k, 0.32f, new Color(190 / 255f, 136 / 255f, 87 / 255f), 203);
+            var bs = MakeSliced(cr, S("Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp"), Vector3.zero, 338 * k, 138 * k, 204);
+            var ct = MakeOutlinedLabel(cr, "Continue", 0.08f, 206, Vector3.zero, Color.white, 0.3f);
+            for (int i = before; i < cr.childCount; i++) cr.GetChild(i).localPosition = L(450, 1112) + (i == cr.childCount - 1 ? new Vector3(0, 0.03f, 0) : Vector3.zero);
+            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = () => { PlayerPrefs.SetInt("tut_fw", 1); tutOpen = false; ClearPopup(); } });
+            popupOpenT = -10f;
+            tutT = Now;
+            tutOpen = true;
+            UpdateTutorialCard();
+        }
+
+        void UpdateTutorialCard()
+        {
+            if (!tutOpen || tutCard == null) { tutOpen = false; return; }
+            float k = 0.010375f;
+            float t = Now - tutT;
+            // pop-in measured at 30 fps: backdrop fades 0-0.3 s; card 0.1 -> 1.08 by 0.27 s, back to 1 by 0.37 s
+            tutDim.color = new Color(0f, 0f, 0f, 0.975f * Mathf.Clamp01(t / 0.3f));        // real 15,12,13
+            float s = t < 0.27f ? Mathf.Lerp(0.1f, 1.08f, Mathf.SmoothStep(0f, 1f, t / 0.27f)) : t < 0.37f ? Mathf.Lerp(1.08f, 1f, (t - 0.27f) / 0.1f) : 1f;
+            tutCard.localScale = new Vector3(s, s, 1f);
+            Vector3 L(float px, float py) { return P9(px, py) - P9(450, 780); }
+            // picture loop, 2.75 s (recorded): tap yellow -> it hops onto the belt and rides off; Firework steps up;
+            // tap Firework -> it flies into the block and blasts a 3 x 2 hole; reset
+            float tt = Mathf.Repeat(t, 2.75f);
+            Vector3 slotTop = L(497, 712), slotBot = L(497, 790), beltIn = L(300, 603);
+            var deck = tutYellow.transform.Find("deck");
+            if (tt < 0.15f) { tutYellow.transform.localPosition = slotTop; if (deck) deck.gameObject.SetActive(false); }
+            else if (tt < 0.35f)
+            {
+                float u = (tt - 0.15f) / 0.2f;
+                tutYellow.transform.localPosition = Vector3.Lerp(slotTop, beltIn, u) + new Vector3(0, Mathf.Sin(u * Mathf.PI) * 0.45f, 0);
+            }
+            else
+            {
+                if (deck) deck.gameObject.SetActive(true);
+                tutYellow.transform.localPosition = beltIn + new Vector3((tt - 0.35f) * 175f * k, 0, 0);
+            }
+            tutYellow.enabled = tutYellow.transform.localPosition.x < L(640, 0).x;
+            if (deck) deck.GetComponent<SpriteRenderer>().enabled = tutYellow.enabled;
+            Vector3 hit = L(457, 492);
+            if (tt < 0.35f) { tutFw.transform.localPosition = slotBot; tutFw.enabled = true; }
+            else if (tt < 0.55f) tutFw.transform.localPosition = Vector3.Lerp(slotBot, slotTop, (tt - 0.35f) / 0.2f);
+            else if (tt < 0.95f) tutFw.transform.localPosition = slotTop;
+            else if (tt < 1.25f) tutFw.transform.localPosition = Vector3.Lerp(slotTop, hit, Mathf.Pow((tt - 0.95f) / 0.3f, 1.6f));
+            else tutFw.enabled = false;
+            bool holeOpen = tt >= 1.25f && tt < 2.6f;
+            foreach (var g in tutHole) g.SetActive(!holeOpen);
+            float bt = (tt - 1.25f) / 0.3f;
+            tutBoom.transform.localPosition = hit;
+            tutBoom.transform.localScale = Vector3.one * ((40f + 90f * Mathf.Clamp01(bt)) * k / circleSprite.bounds.size.x);
+            tutBoom.color = new Color(1f, 0.6f, 0.15f, bt >= 0f && bt < 1f ? 0.9f * (1f - bt) : 0f);
+            // hand rests just right of the slot and dips on each tap (0.05 s and 0.9 s)
+            float press = Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(tt - 0.08f) / 0.08f), Mathf.Clamp01(1f - Mathf.Abs(tt - 0.9f) / 0.08f));
+            tutHand.transform.localPosition = L(540, 735) + new Vector3(-0.05f * press, -0.05f * press, 0);
+            tutHand.sprite = S(press > 0.4f ? "Art/Popup/hand_press" : "Art/Popup/hand_normal");
+            tutHand.transform.localScale = new Vector3(-1f, 1f, 1f) * ((88 * k) / tutHand.sprite.bounds.size.x) * (1f - 0.1f * press);   // glove points up-left
         }
 
         void PlaceInHolder(Jelly j)
@@ -2907,8 +3047,7 @@ namespace JellyBusters
             ClearPopup();
             BlueCard(205, 1062, 400, 780, 527, "Out of Space!", ShowAreYouSure);
             float k = 0.010375f;
-            var art = S("Art/Popup/OutOfSpace_Art");
-            if (art != null) MakeSprite(popupRoot, art, P9(450, 540), (355 * k) / art.bounds.size.x, 204);
+            BuildOosScene();
             var brown = new Color(112 / 255f, 22 / 255f, 0f).linear;
             MakeLabel(popupRoot, "Clear the conveyor and free", 0.0525f, brown, 205, P9(450, 700));
             MakeLabel(popupRoot, "up a slot to", 0.0525f, brown, 205, P9(347, 734));
@@ -2924,6 +3063,79 @@ namespace JellyBusters
             outOfSpaceOpen = true;
         }
         bool outOfSpaceOpen;
+
+        // Out of Space picture (original Icon_Play On_BG + Play On_Shooter sprites), animated like the recording
+        // (fail_flow.mp4, 2.2 s loop): full holder with red-glowing slots and a cyan jelly on the belt; the red jelly in the
+        // last slot hops up to the belt next to the cyan one; both shrink into the conveyor entrance; reset.
+        // Picture x 272-627, y 423-660; slots at x 320/385/449/514/580, y 591; cyan rider at (405, 462).
+        Transform oosScene;
+        SpriteRenderer oosRed, oosCyan;
+        readonly List<SpriteRenderer> oosGlow = new List<SpriteRenderer>();
+        float oosT;
+
+        void BuildOosScene()
+        {
+            float k = 0.010375f;
+            oosScene = new GameObject("OosScene").transform;
+            oosScene.SetParent(popupRoot, false);
+            var bg = S("Art/Popup/PlayOn_BG");
+            MakeSprite(oosScene, bg, P9(450, 541), (355 * k) / bg.bounds.size.x, 204);
+            oosGlow.Clear();
+            string[] cols = { "Red", "Blue", "Blue", "Orange", "Red" };
+            float[] sx = { 320, 385, 449, 514, 580 };
+            SpriteRenderer Jel(string c, float px, float py)
+            {
+                var sp = S("Art/Popup/PlayOn_" + c);
+                return MakeSprite(oosScene, sp, P9(px, py), (50 * k) / sp.bounds.size.x, 207);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                var g = MakeSprite(oosScene, RoundSprite(), P9(sx[i], 591), 1f, 205, new Color(1f, 0.15f, 0.1f, 0.5f));
+                g.drawMode = SpriteDrawMode.Sliced; float sc = 0.16f / 0.6f; g.size = new Vector2(62 * k / sc + 0.08f, 58 * k / sc + 0.08f); g.transform.localScale = new Vector3(sc, sc, 1f);
+                oosGlow.Add(g);
+                if (i < 4) Jel(cols[i], sx[i], 583);
+            }
+            oosRed = Jel("Red", 580, 583);
+            oosCyan = Jel("Turquoise", 405, 456);
+            var sk = S("Art/Popup/PlayOn_Skates");
+            if (sk != null) { var b = MakeSprite(oosCyan.transform, sk, Vector3.zero, 1f, 206); b.transform.position = P9(405, 476); b.transform.localScale = Vector3.one * ((50 * k) / sk.bounds.size.x / oosCyan.transform.localScale.x); }
+            oosT = Now;
+        }
+
+        void UpdateOosScene()
+        {
+            if (!outOfSpaceOpen || oosScene == null) return;
+            float k = 0.010375f;
+            float tt = Mathf.Repeat(Now - oosT, 2.2f);
+            float s0 = (50 * k) / oosRed.sprite.bounds.size.x;
+            Vector3 slot = P9(580, 583), up = P9(420, 505), rest = P9(340, 534), cyanBelt = P9(405, 456), cyanRest = P9(394, 532);
+            bool full = tt < 0.45f;
+            float pulse = 0.35f + 0.25f * Mathf.Sin((Now - oosT) * 9f);
+            foreach (var g in oosGlow) g.color = new Color(1f, 0.15f, 0.1f, full ? pulse : 0f);
+            if (tt < 0.45f) { oosRed.transform.position = slot; oosRed.transform.localScale = Vector3.one * s0; }
+            else if (tt < 0.7f)
+            {
+                float u = (tt - 0.45f) / 0.25f;
+                oosRed.transform.position = Vector3.Lerp(slot, up, u) + new Vector3(0, Mathf.Sin(u * Mathf.PI) * 0.35f, 0);
+                oosRed.transform.localRotation = Quaternion.Euler(0, 0, 25f * Mathf.Sin(u * Mathf.PI));
+            }
+            else if (tt < 0.95f)
+            {
+                float u = (tt - 0.7f) / 0.25f;
+                oosRed.transform.position = Vector3.Lerp(up, rest, u);
+                oosRed.transform.localScale = Vector3.one * s0 * Mathf.Lerp(1f, 0.62f, u);
+                oosRed.transform.localRotation = Quaternion.identity;
+            }
+            else { oosRed.transform.position = rest; oosRed.transform.localScale = Vector3.one * s0 * 0.62f; }
+            if (tt < 0.7f) { oosCyan.transform.position = cyanBelt + new Vector3(-0.1f * tt, 0, 0); oosCyan.transform.localScale = Vector3.one * s0; }
+            else if (tt < 0.95f)
+            {
+                float u = (tt - 0.7f) / 0.25f;
+                oosCyan.transform.position = Vector3.Lerp(cyanBelt + new Vector3(-0.07f, 0, 0), cyanRest, u);
+                oosCyan.transform.localScale = Vector3.one * s0 * Mathf.Lerp(1f, 0.7f, u);
+            }
+            else { oosCyan.transform.position = cyanRest; oosCyan.transform.localScale = Vector3.one * s0 * 0.7f; }
+        }
 
         // Blue card measured on the real game (900 x 1600): body x 130-768, y 302-1242; beige inset x 180-720;
         // ribbon title at y 370; red X 86 px at (753, 420); green button 350 x 106 at y 1071.
@@ -3494,6 +3706,7 @@ namespace JellyBusters
         public string DebugWinForTest(int level) { var r = ApplyWinMeta(level); coins += r.coins; return r.coins + "|" + r.streak + "|" + r.chest; }
         public void DebugLoseLifeForTest() { LoseLife(); }
         public bool PopupOpen { get { return popupButtons.Count > 0; } }
+        public void DebugFwTutorial() { ShowFireworkTutorial(); }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
         public void ForceHolderFull() { for (int i = 0; i < holderCap; i++) if (holder[i] == null) { var j = NewJelly(0, 5, -1); j.state = JState.Holder; j.slot = i; holder[i] = j; j.home = HolderPos(i); j.t.position = j.home; } }
