@@ -74,8 +74,10 @@ namespace JellyBusters
             // and its cells are ~18.1 px tall (ours were 17.5)
             Vector2 centre = P(690f, 712.5f) + new Vector2(0f, -0.4565f);
             float areaW = 970f * PxW, areaH = 1069f * PxW;
-            float cs = Mathf.Min(areaW / w, areaH / h);
-            return new Layout { cs = cs, left = centre.x - w * cs * 0.5f, bottom = centre.y - h * cs * 0.5f };
+            // the bottom row shows a front face 0.65 cell tall (3D cubes): the whole block (rows + front) is centred
+            const float front = 0.65f;
+            float cs = Mathf.Min(areaW / w, areaH / (h + front));
+            return new Layout { cs = cs, left = centre.x - w * cs * 0.5f, bottom = centre.y - (h + front) * cs * 0.5f + front * cs };
         }
 
         static readonly Dictionary<int, float[]> laneCache = new Dictionary<int, float[]>();

@@ -106,7 +106,7 @@ namespace JellyBusters
         Mesh jellyMesh;
         public static bool Use3DJellies = true;
         Font font;
-        Sprite whiteSprite, cellSprite, circleSprite, trailSprite;
+        Sprite whiteSprite, cellSprite, circleSprite, trailSprite, cellFrontSprite;
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
         readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
         AudioSource sfx, music;
@@ -118,6 +118,8 @@ namespace JellyBusters
         LevelData level;
         BoardGrid grid;
         GameObject[] cellObjs;
+        GameObject[] cellViews;       // every visible cube (cellObjs empties at shoot time, this at pop time)
+        GameObject[] cellFronts;      // its front face, shown while the cell below is empty
         float cellSize, gridLeft, gridBottom;
         Transform boardRoot, jellyRoot, holderRoot, uiRoot, popupRoot, fxRoot, staticRoot, lobbyRoot;
         public enum GameScreen { Lobby, Game }
@@ -228,6 +230,7 @@ namespace JellyBusters
 
             whiteSprite = MakeWhite();
             cellSprite = MakeCellSprite();
+            cellFrontSprite = MakeCellFrontSprite();
             circleSprite = MakeCircle();
             trailSprite = MakeTrail();
 
@@ -363,13 +366,13 @@ namespace JellyBusters
                     float hx = CellHeight(u + eps, v, out o2, out o2) - CellHeight(u - eps, v, out o2, out o2);
                     float hy = CellHeight(u, v + eps, out o2, out o2) - CellHeight(u, v - eps, out o2, out o2);
                     Vector3 n = new Vector3(-hx * 2.2f, -hy * 2.2f, 1f).normalized;
-                    float diff = 1.03f + 2.0f * (Vector3.Dot(n, L) - flat);         // flat face = 1.03 x palette colour; real left edge ~0.7
+                    float diff = 1.03f + 1.15f * (Vector3.Dot(n, L) - flat);         // flat face = 1.03 x palette colour; real left edge ~0.7
                     float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, H)), 12f) * 0.35f * (1f - h);   // whitish highlight on the lit (right / top) bevel
                     float gx = (u - 0.5f) / 0.27f, gy = (v - 0.33f) / 0.055f;       // wide soft whitish streak ~2/3 down the face
                     float streak = Mathf.Clamp01(1f - (gx * gx + gy * gy)); streak = streak * streak * 0.55f;
                     spec = Mathf.Max(spec, streak);
                     bool corner = (u < 0.08f || u > 0.92f) && (v < 0.08f || v > 0.92f);
-                    float shade = Mathf.Lerp(diff, corner ? 0.05f : 0.5f, ol);      // seam: the cube's colour darkened (real 176,43,0 on orange), black only at the corners
+                    float shade = Mathf.Lerp(diff, corner ? 0.05f : 0.16f, ol);      // seam: the cube's colour darkened (real 176,43,0 on orange), black only at the corners
                     spec *= 1f - ol;
                     t.SetPixel(x, y, new Color(Mathf.Clamp01(shade * 0.8f), Mathf.Clamp01(spec), 0f, cv));   // R stored /1.25 so shade > 1 fits
                 }
@@ -377,6 +380,28 @@ namespace JellyBusters
             t.Apply();
             t.filterMode = FilterMode.Bilinear;
             return Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
+        }
+
+        // front face of a cube: a darker, saturated band (top 0.82 -> bottom 0.66 of the colour, real 25,140,240 under cyan)
+        // with the black seam along its sides and bottom; same R=shade/1.25, G=spec, A=cover encoding as the top face
+        static Sprite MakeCellFrontSprite()
+        {
+            const int W = 64, H = 42;
+            var t = new Texture2D(W, H, TextureFormat.RGBA32, false, true);
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = (x + 0.5f) / W, v = (y + 0.5f) / H;        // v = 1 at the top (touching the top face)
+                    float shade = Mathf.Lerp(0.42f, 0.55f, v);                 // deep: real cyan front 25,140,240
+                    shade *= 0.92f + 0.08f * Mathf.Clamp01(u * 3f);    // a touch darker at the left edge
+                    bool seam = u < 0.025f || u > 0.975f || v < 0.06f;
+                    if (seam) shade = 0.04f;
+                    t.SetPixel(x, y, new Color(Mathf.Clamp01(shade * 0.8f), 0f, 0f, 1f));
+                }
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.Apply();
+            t.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), W);     // 1 x 0.66 units; scaled to 1 x CellFrontH
         }
 
         // tapered streak: full width and opaque at the top (the ball end), thin and transparent at the bottom
@@ -741,6 +766,8 @@ namespace JellyBusters
             gridBottom = lay.bottom;
 
             cellObjs = new GameObject[level.w * level.h];
+            cellViews = new GameObject[level.w * level.h];
+            cellFronts = new GameObject[level.w * level.h];
             for (int y = 0; y < level.h; y++)
             {
                 for (int x = 0; x < level.w; x++)
@@ -750,7 +777,17 @@ namespace JellyBusters
                     var tone = 0.97f + 0.06f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;     // original: slight per-cell tone spread
                     var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize, 8, CellFace(c) * tone);
                     sr.sharedMaterial = cellMat;
+                    sr.gameObject.name = "c" + (y * level.w + x);
                     cellObjs[y * level.w + x] = sr.gameObject;
+                    cellViews[y * level.w + x] = sr.gameObject;
+                    // front face (real game: cubes are 3D blocks seen slightly from the front; wherever a cube has nothing
+                    // below it, its ~0.65-cell-tall front shows - this is what gives the board its slab-like depth)
+                    var fr = MakeSprite(sr.transform, cellFrontSprite, Vector3.zero, 1f, 7, CellFace(c) * tone);
+                    fr.sharedMaterial = cellMat;
+                    fr.transform.localPosition = new Vector3(0f, -0.5f - CellFrontH * 0.5f, 0f);
+                    fr.transform.localScale = new Vector3(1f, CellFrontH * 64f / 42f, 1f);   // sprite is 1 x 0.656 units
+                    fr.gameObject.SetActive(y == 0);
+                    cellFronts[y * level.w + x] = fr.gameObject;
                 }
             }
 
@@ -1972,8 +2009,23 @@ namespace JellyBusters
             }
         }
 
+        const float CellFrontH = 0.65f;     // measured: bottom-row front face ~12 px under an 18 px cube
+
+        // a cube left the board: the cube above it now shows its front face
+        void ExposeAbove(GameObject cell)
+        {
+            if (cell == null || cellViews == null || !cell.name.StartsWith("c")) return;
+            int idx;
+            if (!int.TryParse(cell.name.Substring(1), out idx) || idx < 0 || idx >= cellViews.Length) return;
+            cellViews[idx] = null;
+            if (cellFronts[idx] != null) cellFronts[idx].SetActive(false);
+            int up = idx + level.w;
+            if (up < cellViews.Length && cellViews[up] != null && cellFronts[up] != null) cellFronts[up].SetActive(true);
+        }
+
         void PopCell(GameObject cell)
         {
+            ExposeAbove(cell);
             // original Cell_Destroy_Animation: scale out to (1.5, 1.2) in 0.033 s, then to 0 by 0.217 s; no particles
             cellPops.Add(new CellPop { t = cell.transform, s0 = cell.transform.localScale, start = Now });
             CellPopsPlayed++;
@@ -2853,7 +2905,7 @@ namespace JellyBusters
                     destroyed++;
                     var cell = cellObjs[i];
                     cellObjs[i] = null;
-                    if (cell != null) Shrink(cell.transform, 0.2f + 0.02f * (k++ % 12));
+                    if (cell != null) { ExposeAbove(cell); Shrink(cell.transform, 0.2f + 0.02f * (k++ % 12)); }
                 }
             Play("ClawIn");
             Vanish(fw);
