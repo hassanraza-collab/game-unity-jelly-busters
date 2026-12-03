@@ -1025,15 +1025,18 @@ namespace JellyBusters
             }
         }
 
+        static readonly Color IceNumber = new Color(16 / 255f, 52 / 255f, 96 / 255f);
         Jelly NewIce(int counter)
         {
             var j = new Jelly { color = 0, ammo = 0, group = -1, ice = counter };
             var ice = S("Art/UI/Ice_Cube");
-            var sr = MakeSprite(jellyRoot, ice, Vector3.zero, 1.0f, 20);
+            var sr = MakeSprite(jellyRoot, ice, Vector3.zero, 1.0f, 20, new Color(0.82f, 0.96f, 1f));   // real ice reads a deeper cyan than the raw sprite
             j.sr = sr;
             j.t = sr.transform;
             j.sizeMul = 1.04f / (ice.bounds.size.x * JellyQueueScale);    // real ice block: ~100 px = 1.04 u wide
-            j.label = MakeOutlinedLabel(j.t, counter.ToString(), 0.095f / j.sizeMul, 21, new Vector3(0, 0f, 0));
+            // real ice (reference capture): plain dark navy number, no outline, about 40 % of the block height
+            j.label = MakeLabel(j.t, counter.ToString(), 0.08f / j.sizeMul, IceNumber, 21, new Vector3(0, 0f, 0));
+            j.label.shadow.gameObject.SetActive(false);
             jellies.Add(j);
             return j;
         }
@@ -1138,10 +1141,11 @@ namespace JellyBusters
                 bool vis = clawView ? r < 6 : r < VisibleRows;
                 j.t.gameObject.SetActive(vis);
                 if (r == 0 && j.hidden) Reveal(j);
-                float a = (r == 0 || clawView) ? 1f : 0.55f;
+                float a = (r == 0 || clawView || j.ice > 0) ? 1f : 0.55f;   // real ice blocks stay solid in the back rows
                 if (j.hidden) a = 1f; // mystery jellies stay bright so they stand out in the queue
                 j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(1, 1, 1, a);
-                if (a < 0.99f && !j.hidden && j.ice <= 0 && j.cone <= 0 && j.color >= 0 && j.color < Palette.Count) j.label.SetInside(Palette.Colors[j.color]);
+                if (j.ice > 0) j.label.main.color = IceNumber;
+                else if (a < 0.99f && !j.hidden && j.cone <= 0 && j.color >= 0 && j.color < Palette.Count) j.label.SetInside(Palette.Colors[j.color]);
                 else j.label.SetInside(null);
                 if (snap) j.t.position = j.home;
             }

@@ -44,17 +44,27 @@ Shader "JellyBusters/JellyLit"
                 o.n = UnityObjectToWorldNormal(v.normal);
                 return o;
             }
+            // candy look (reference captures): light glowing centre, edges deepening to a rich saturated shade, a crisp white
+            // gloss highlight top-left on top of a broad soft sheen
             fixed4 frag(v2f i) : SV_Target
             {
                 float3 n = normalize(i.n);
                 float3 L = normalize(float3(-0.38, 0.6, -0.7));
                 float3 V = float3(0, 0, -1);
+                float ndv = saturate(dot(n, V));
                 float d = saturate(dot(n, L));
-                float3 c = _Color.rgb * (0.9 + 0.55 * d);      // real jellies: body brighter than the palette (pink 255,38,148), soft shading only
+                float3 col = _Color.rgb;
+                float lum = dot(col, float3(0.3, 0.59, 0.11));
+                float3 deep = saturate(lerp(lum.xxx, col, 1.3) * 0.74);          // richer, darker toward the silhouette
+                float3 light = saturate(col * 1.1 + 0.05);                            // glowing centre
+                float3 c = lerp(deep, light, pow(ndv, 0.6));
+                c *= 0.88 + 0.22 * d;                                               // soft key light
                 float3 H = normalize(L + V);
-                c += pow(saturate(dot(n, H)), _Gloss) * _Spec;
-                c += _Color.rgb * pow(1.0 - saturate(dot(n, V)), 2.5) * 0.08;
-                return fixed4(c, 1);                                 // real: queue jellies behind the front keep full colour (only the number fades)
+                float nh = saturate(dot(n, H));
+                c += pow(nh, 70.0) * 0.85;                                          // crisp gloss
+                c += pow(nh, 9.0) * 0.12;                                           // broad sheen
+                c += col * pow(1.0 - ndv, 4.0) * 0.18;                              // thin bright rim (subsurface)
+                return fixed4(saturate(c), 1);
             }
             ENDCG
         }
