@@ -321,8 +321,23 @@ namespace JellyBusters
         }
 
         // real faces: palette colour, except near-black which the original shows as a lifted charcoal (measured 52,59,63)
+        // Real cube face colours measured on the level 17 board (hud_static2.png, 3x3 at the flat centre of each cube);
+        // the real renderer shifts some hues (pink bluer, orange redder), so a single curve can't reproduce them.
+        static readonly Dictionary<string, Color32> RealFace = new Dictionary<string, Color32>
+        {
+            { "03_orange", new Color32(253, 134, 0, 255) },
+            { "04_yellow", new Color32(255, 214, 6, 255) },      // golden (cube profile 255,206..226,1)
+            { "08_pink", new Color32(241, 0, 135, 255) },
+            { "19_cyan", new Color32(0, 239, 253, 255) },
+            { "22_green", new Color32(77, 245, 64, 255) },
+            { "28_white", new Color32(243, 243, 243, 255) },
+            { "31_black", new Color32(49, 57, 61, 255) },
+            { "32_green", new Color32(45, 105, 65, 255) },
+        };
+
         static Color CellFace(int c)
         {
+            if (RealFace.TryGetValue(Palette.Names[c], out var rf)) return (Color)rf;
             var k = Palette.Colors[c];
             if (k.r + k.g + k.b < 0.35f) return new Color(52 / 255f, 59 / 255f, 63 / 255f);
             float l = 0.3f * k.r + 0.59f * k.g + 0.11f * k.b;           // real faces are more saturated (orange 253,134,0)
