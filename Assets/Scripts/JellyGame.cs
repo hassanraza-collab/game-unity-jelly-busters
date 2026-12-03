@@ -218,6 +218,7 @@ namespace JellyBusters
             cam.transform.position = new Vector3(0, 0, -10);
             float aspect = AspectOverride > 0f ? AspectOverride : (float)Screen.width / Mathf.Max(1, Screen.height);
             cam.orthographicSize = Mathf.Max(8.3f, 4.67f / Mathf.Max(0.3f, aspect));
+            if (AspectOverride > 0f) cam.aspect = AspectOverride;     // tests / captures: canvases are sized from cam.aspect
 
             // A material asset in Resources (created by JellyTools) guarantees the shader is included in player builds;
             // Shader.Find alone fails in builds when no asset references the shader.
@@ -561,12 +562,20 @@ namespace JellyBusters
                 float hW = lbg.rect.height * scr * kpx;
                 var bgr = MakeSprite(root, lbg, new Vector3(0, 8.3f - hW * 0.5f, 0), 1f, 1, LevelLit);
                 bgr.transform.localScale = Vector3.one * (lbg.rect.width * scr * kpx / lbg.bounds.size.x);
+                // tall phones show more than 8.3 u above the centre: continue the texture's top colour up to the view edge
+                float viewTop = cam.orthographicSize;
+                if (viewTop > 8.3f)
+                {
+                    var fill = MakeSprite(root, whiteSprite, new Vector3(0, 8.3f + (viewTop - 8.3f) * 0.5f + 0.02f, 0), 1f, 1, new Color(140 / 255f, 126 / 255f, 130 / 255f));
+                    fill.transform.localScale = new Vector3(30f, viewTop - 8.3f + 0.1f, 1f);
+                }
             }
             // booster bar: navy from y 1440 px to the bottom (measured)
-            var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.47f, 0), 1f, 3, new Color(0.02f, 0.05f, 0.38f));
+            barY = -cam.orthographicSize + 0.83f;                 // pinned to the bottom of the screen like the booster UI
+            var bar = MakeSprite(root, whiteSprite, new Vector3(0, barY, 0), 1f, 3, new Color(0.02f, 0.05f, 0.38f));
             bar.transform.localScale = new Vector3(30f, 1.66f, 1f);
             barStrip = bar.transform;
-            var barLine = MakeSprite(root, whiteSprite, new Vector3(0, -6.64f, 0), 1f, 4, new Color(0.01f, 0.02f, 0.2f));
+            var barLine = MakeSprite(root, whiteSprite, new Vector3(0, barY + 0.83f, 0), 1f, 4, new Color(0.01f, 0.02f, 0.2f));
             barLine.transform.localScale = new Vector3(30f, 0.05f, 1f);
             barStripLine = barLine.transform;
 
@@ -2198,7 +2207,8 @@ namespace JellyBusters
         Vector3 producerBase;
         const float ClawScroll = 2.13f;
         Vector3 camBase = new Vector3(0f, 0f, -10f);
-        Transform barStrip, barStripLine;     // the bar's dark backing: slides away with the booster bar in the Claw view
+        Transform barStrip, barStripLine;
+        float barY = -7.47f;     // the bar's dark backing: slides away with the booster bar in the Claw view
         float clawScrollNow, lastDt = 1f / 60f;
 
         void UpdateLevelMove()
@@ -2219,8 +2229,8 @@ namespace JellyBusters
                 popupRoot.position = new Vector3(-x, -ease, 0f);
                 float slide = -ease - 2.6f * (ease / ClawScroll);
                 if (boosterRoot != null) boosterRoot.position = new Vector3(-x, slide, 0f);   // slides off the bottom
-                if (barStrip != null) barStrip.position = new Vector3(barStrip.position.x, -7.47f + slide, 0f);
-                if (barStripLine != null) barStripLine.position = new Vector3(barStripLine.position.x, -6.64f + slide, 0f);
+                if (barStrip != null) barStrip.position = new Vector3(barStrip.position.x, barY + slide, 0f);
+                if (barStripLine != null) barStripLine.position = new Vector3(barStripLine.position.x, barY + 0.83f + slide, 0f);
             }
             // skateboard producer nudge when a board is taken (original Skateboard_Queue_Taken, 0.267 s)
             if (producerT != null)
@@ -3829,9 +3839,10 @@ namespace JellyBusters
             cv.sortingOrder = order;
             var rt = (RectTransform)canvasGo.transform;
             float viewH = cam.orthographicSize * 2f;
-            const float RefH = 2436f;
-            rt.sizeDelta = new Vector2(RefH * cam.aspect, RefH);
-            rt.localScale = Vector3.one * (viewH / RefH);
+            const float RefH = 2436f, MinW = 1125f;   // original reference 1125 x 2436: narrower screens match width (expand)
+            float cw = Mathf.Max(MinW, RefH * cam.aspect), ch = cw / cam.aspect;
+            rt.sizeDelta = new Vector2(cw, ch);
+            rt.localScale = Vector3.one * (viewH / ch);
             rt.position = new Vector3(cam.transform.position.x, cam.transform.position.y, 0f);
             var go = Instantiate(Resources.Load<GameObject>(resource), rt, false);
             var grt = (RectTransform)go.transform;
@@ -4306,6 +4317,18 @@ namespace JellyBusters
         // ---- lobby -------------------------------------------------------------------------------------------------
         // ---- lobby: layout measured on the real game (BlueStacks 900x1600; 1 px = 0.010375 world units) -------------------
         static Vector3 Px(float px, float py) { return new Vector3((px - 450f) * 0.010375f, 8.3f - py * 0.010375f, 0f); }
+        // top-bar sprites follow the UI canvas on every screen shape: anchored to the top-left / top-right corner of the view and
+        // scaled like the canvas (expand: never narrower than the original's 1125 units)
+        float UiK
+        {
+            get
+            {
+                float ch = Mathf.Max(1125f, 2436f * cam.aspect) / cam.aspect;
+                return (cam.orthographicSize * 2f / ch) / (16.6f / 2436f);
+            }
+        }
+        Vector3 TopLeft(float px, float py) { float k = 0.010375f * UiK; return new Vector3(-cam.orthographicSize * cam.aspect + px * k, cam.orthographicSize - py * k, 0f); }
+        Vector3 TopRight(float px, float py) { float k = 0.010375f * UiK; return new Vector3(cam.orthographicSize * cam.aspect - (900f - px) * k, cam.orthographicSize - py * k, 0f); }
 
         // crisp rounded rectangle: one 9-sliced 128 px sprite with a 60 px anti-aliased corner (ppu 100 => 0.6 u corner),
         // scaled so the corner radius is r
@@ -4359,7 +4382,7 @@ namespace JellyBusters
 
             // top bar: avatar, coins, lives, piggy bank, menu
             var av = S("Art/Lobby/avatar");
-            if (av != null) MakeSprite(lobbyRoot, av, Px(73, 131), 1.0375f, 52);
+            if (av != null) MakeSprite(lobbyRoot, av, TopLeft(73, 131), 1.0375f * UiK, 52);
             MakePill(lobbyRoot, Px(234, 132), 1.9f, 0.5f, new Color(0.06f, 0.05f, 0.07f, 0.96f), 50);
             MakeSprite(lobbyRoot, S("Art/UI/Coin_1"), Px(175, 132), 0.62f, 52);
             var plus = MakeSprite(lobbyRoot, circleSprite, Px(198, 155), 1f, 54, new Color(0.1f, 0.65f, 0.2f));
@@ -4508,9 +4531,9 @@ namespace JellyBusters
             // pink piggy and the "Level 20" (Super Booster) badge: cut from the real capture (originals are Spine animations).
             // The red "No Ads" button is a real-money offer and is not cloned.
             var rp = S("Art/Lobby/Real_Piggy");
-            if (rp != null) MakeSprite(lobbyRoot, rp, Px(739, 129), (86 * 0.010375f) / rp.bounds.size.x, 72);
+            if (rp != null) MakeSprite(lobbyRoot, rp, TopRight(739, 129), (86 * 0.010375f * UiK) / rp.bounds.size.x, 72);
             var rb = S("Art/Lobby/Real_Level20_Badge");
-            if (rb != null) { lobbyBadge = MakeSprite(lobbyRoot, rb, Px(810, 276), (136 * 0.010375f) / rb.bounds.size.x, 72); }
+            if (rb != null) { lobbyBadge = MakeSprite(lobbyRoot, rb, TopRight(810, 276), (136 * 0.010375f * UiK) / rb.bounds.size.x, 72); }
             if (rp != null) foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == rp) { var pr = r; lobbyButtons.Insert(0, new Btn { sr = pr, go = pr.gameObject, act = () => { PressSprite(pr.transform); Toast("The Infinity Bank is a real-money offer: not in this version"); } }); }
             if (lobbyBadge != null) { var bd = lobbyBadge; lobbyButtons.Insert(0, new Btn { sr = bd, go = bd.gameObject, act = () => { PressSprite(bd.transform); ShowTooltip(bd.transform, "Reach level 20 to unlock"); } }); }
             foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == S("Art/Lobby/avatar")) { var ar = r; lobbyButtons.Insert(0, new Btn { sr = ar, go = ar.gameObject, act = () => { PressSprite(ar.transform); ShowEditProfile(); } }); break; }
@@ -4606,7 +4629,9 @@ namespace JellyBusters
             for (int i = 0; i < 5; i++)
             {
                 var rt = navRoots[i]; if (rt == null) continue;
-                float w = 900f * f[i] / sum;
+                var cv = rt.parent as RectTransform;
+                float totalPx = cv != null ? cv.rect.width / NavK : 900f;   // the canvas width in capture px (wider on tablets)
+                float w = totalPx * f[i] / sum;
                 rt.sizeDelta = new Vector2(w * NavK, 168f * NavK);
                 rt.anchoredPosition = new Vector2(x * NavK, 0f);
                 x += w;
