@@ -34,6 +34,7 @@ namespace JellyBusters
         public bool firework;         // Firework pre-booster item sitting in the holder
         public int cone;              // > 0: this is a cone locking the column until that many picture cells are destroyed
         public float revealT = -10f;
+        public bool prop;             // flying with the Propeller booster (moved by UpdatePropeller)
     }
 
     public class Label
@@ -553,8 +554,10 @@ namespace JellyBusters
             // booster bar: navy from y 1440 px to the bottom (measured)
             var bar = MakeSprite(root, whiteSprite, new Vector3(0, -7.47f, 0), 1f, 3, new Color(0.02f, 0.05f, 0.38f));
             bar.transform.localScale = new Vector3(30f, 1.66f, 1f);
+            barStrip = bar.transform;
             var barLine = MakeSprite(root, whiteSprite, new Vector3(0, -6.64f, 0), 1f, 4, new Color(0.01f, 0.02f, 0.2f));
             barLine.transform.localScale = new Vector3(30f, 0.05f, 1f);
+            barStripLine = barLine.transform;
 
             // conveyor frame (+ a soft drop shadow for depth, like the original's Conveyor_Shadow layer)
             var fsprite = S("Art/UI/Level_View_Conveyor_IMG");
@@ -894,7 +897,7 @@ namespace JellyBusters
             Color body = j.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[j.color];
             if (!j.hidden && body.r + body.g + body.b < 0.35f) body = new Color(50 / 255f, 62 / 255f, 72 / 255f);   // real black jelly: charcoal
             float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
-            j.mpb.SetColor("_Color", Color.Lerp(body, Color.black, 0.25f)); j.mpb.SetFloat("_Dim", dim);
+            j.mpb.SetColor("_Color", Color.Lerp(body, Color.black, 0.8f)); j.mpb.SetFloat("_Dim", dim);   // face submesh: original PixelFightFace_M is black
             j.mesh.SetPropertyBlock(j.mpb, 0);
             j.mpb.SetColor("_Color", body);
             j.mesh.SetPropertyBlock(j.mpb, 1);
@@ -1062,31 +1065,22 @@ namespace JellyBusters
         // Claw view: the original shows the whole queue (5 rows x 3 columns); we pack the rows closer and over the holder.
         bool clawView;
         const float ClawY0 = -3.0f, ClawRowSpacing = 0.78f;
-        Transform clawBanner;
+        // booster selection windows: the original PixelFight_Boosters_Selection_Windows in the HUD prefab (Propeller_In /
+        // Picker_In scenarios: the window's GameObject on, Booster_Selection_In 0.32 s pop; Selection_Window_Out 0.25 s)
+        Transform selWin; Animator selAnim; RectTransform[] selClose = new RectTransform[2]; int selShown = -1;
         void UpdateClawBanner()
         {
-            bool want = clawView && clawBannerOn && CurrentScreen == GameScreen.Game;
-            if (want && clawBanner == null)
+            if (selWin == null) return;
+            int want = CurrentScreen != GameScreen.Game || gstate != GState.Playing ? -1 : mode == Mode.Propeller ? 0 : (clawView && clawBannerOn) ? 1 : -1;
+            if (want == selShown) return;
+            if (want >= 0)
             {
-                clawBanner = new GameObject("ClawBanner").transform;
-                clawBanner.SetParent(uiRoot, false);
-                float cy = 8.3f - 845f * 0.010375f;
-                MakeRoundRect(clawBanner, new Vector3(0, cy - 0.06f, 0), 6.3f, 2.25f, 0.32f, new Color(0.04f, 0.12f, 0.55f), 70);
-                MakeRoundRect(clawBanner, new Vector3(0, cy, 0), 6.15f, 2.1f, 0.3f, new Color(0.18f, 0.5f, 0.98f), 71);
-                MakeRoundRect(clawBanner, new Vector3(0, cy + 0.32f, 0), 5.9f, 1.1f, 0.25f, new Color(0.35f, 0.65f, 1f, 0.6f), 72);
-                var ic = S("Art/UI/Booster_Icon_Claw");
-                MakeSprite(clawBanner, ic, new Vector3(-1.92f, cy, 0), 1.5f / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 73);
-                MakeLabel(clawBanner, "Claw", 0.1f, new Color(1f, 0.8f, 0.15f), 74, new Vector3(0.98f, cy + 0.45f, 0));
-                MakeLabel(clawBanner, "Choose a Jelly from\ndeeper in the queue!", 0.055f, new Color(0.04f, 0.08f, 0.3f), 74, new Vector3(0.98f, cy - 0.42f, 0));
-                var x = MakeSprite(clawBanner, S("Art/UI/Button_Close"), new Vector3(3.06f, cy + 1.0f, 0), 0.55f, 75);
-                hudButtons.Add(new Btn { sr = x, go = x.gameObject, act = () => EndMode() });   // HUD button: jelly taps stay allowed
-                clawCloseGo = x.gameObject;
+                selWin.Find("Boosters_Selection_Holder/Booster_Selection_Propeller").gameObject.SetActive(want == 0);
+                selWin.Find("Boosters_Selection_Holder/Booster_Selection_Picker").gameObject.SetActive(want == 1);
+                PlayAnim(selAnim, "Booster_Selection_In", 0.32f);
             }
-            else if (!want && clawBanner != null)
-            {
-                hudButtons.RemoveAll(bb => bb.go == clawCloseGo);
-                Kill(clawBanner.gameObject); clawBanner = null;
-            }
+            else PlayAnim(selAnim, "Booster_Selection_Out", 0.25f);
+            selShown = want;
         }
         bool clawBannerOn = true;
         GameObject clawCloseGo;
@@ -1228,6 +1222,7 @@ namespace JellyBusters
                 else { lr.localScale = Vector3.one; lr.localPosition = counterBase; beltCounter.SetColor(Color.white); }
             }
             UpdateBullets();
+            UpdatePropeller();
             UpdateDrivenAnimators(dt);
             FixNavAfterAnimators();
             UpdatePopupAnim();
@@ -1338,7 +1333,7 @@ namespace JellyBusters
             }
             if (cam != null)
             {
-                Vector3 basePos = new Vector3(0f, 0f, -10f);
+                Vector3 basePos = camBase;            // level slide-in / Claw scroll position (UpdateLevelMove); shake around it
                 if (Now < shakeUntil)
                 {
                     float m = shakeMag * Mathf.Clamp01((shakeUntil - Now) / 0.25f);
@@ -1432,6 +1427,8 @@ namespace JellyBusters
                 foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
                 return;
             }
+            for (int k = 0; k < 2; k++)
+                if (selShown == k && selClose[k] != null && UiHit(selClose[k], wp)) { PressAnim(selClose[k]); Play("Tap"); EndMode(); return; }   // regret: cancels the booster
             foreach (var b in hudButtons)
             {
                 if (clawView && boosterRoot != null && b.go != null && b.go.transform.IsChildOf(boosterRoot)) continue;   // booster bar has slid away
@@ -1816,6 +1813,7 @@ namespace JellyBusters
             for (int i = jellies.Count - 1; i >= 0; i--)
             {
                 var j = jellies[i];
+                if (j.prop) continue;
                 switch (j.state)
                 {
                     case JState.Queue:
@@ -2135,6 +2133,8 @@ namespace JellyBusters
         Transform producerT;
         Vector3 producerBase;
         const float ClawScroll = 2.13f;
+        Vector3 camBase = new Vector3(0f, 0f, -10f);
+        Transform barStrip, barStripLine;     // the bar's dark backing: slides away with the booster bar in the Claw view
         float clawScrollNow, lastDt = 1f / 60f;
 
         void UpdateLevelMove()
@@ -2144,15 +2144,19 @@ namespace JellyBusters
             if (moveInClip != null && t < moveInClip.length) x = AnimLib.SampleTrack(moveInClip, "LevelGrid", "pos", 0, t);
             // Claw view (real game): the level scrolls up 205 px (2.13 u) in ~0.3 s; HUD stays, booster bar slides away
             float want = clawView ? ClawScroll : 0f;
-            clawScrollNow = Mathf.MoveTowards(clawScrollNow, want, Time.deltaTime > 0f ? Mathf.Max(lastDt, 1f / 60f) * ClawScroll / 0.3f : 0f);
+            clawScrollNow = Mathf.MoveTowards(clawScrollNow, want, lastDt * ClawScroll / 0.3f);
             float ease = Mathf.SmoothStep(0f, 1f, clawScrollNow / ClawScroll) * ClawScroll;
             if (cam != null && CurrentScreen == GameScreen.Game)
             {
                 var cp = cam.transform.position;
                 cam.transform.position = new Vector3(-x, -ease, cp.z);
+                camBase = cam.transform.position;
                 uiRoot.position = new Vector3(-x, -ease, 0f);
                 popupRoot.position = new Vector3(-x, -ease, 0f);
-                if (boosterRoot != null) boosterRoot.position = new Vector3(-x, 0f, 0f);
+                float slide = -ease - 2.6f * (ease / ClawScroll);
+                if (boosterRoot != null) boosterRoot.position = new Vector3(-x, slide, 0f);   // slides off the bottom
+                if (barStrip != null) barStrip.position = new Vector3(barStrip.position.x, -7.47f + slide, 0f);
+                if (barStripLine != null) barStripLine.position = new Vector3(barStripLine.position.x, -6.64f + slide, 0f);
             }
             // skateboard producer nudge when a board is taken (original Skateboard_Queue_Taken, 0.267 s)
             if (producerT != null)
@@ -2276,9 +2280,7 @@ namespace JellyBusters
             if (mode == m) { EndMode(); return; }
             mode = m;
             SetClawView(m == Mode.Claw);
-            hintHeld = true;
-            Hint(m == Mode.Propeller ? "Propeller: pick a jelly that flies over the edges!" : "Claw: pick any jelly from the queue!");
-            RefreshHud();
+            RefreshHud();                         // the selection window explains it (UpdateClawBanner)
         }
 
         void EndMode() { mode = Mode.None; SetClawView(false); hintHeld = false; Hint(""); RefreshHud(); }
@@ -2365,30 +2367,139 @@ namespace JellyBusters
             RefreshHud();
         }
 
+        // ---- Propeller (original PixelFightPropellerBoosterController): the picked jelly gets propeller blades, lifts out
+        // of its slot, flies to the board edge next to its first target and then circles the board counter-clockwise just
+        // outside the cells, firing at its colour as it passes. Targets are peeled from the outside in, round-robin over the
+        // bottom, right, top and left edges (FindBottomEdge / FindRightEdge / FindTopEdge / FindLeftEdge). Ammo left over:
+        // it flies back to its slot; spent: it is destroyed like any empty jelly.
+        class PropFlight { public Jelly j; public Vector3 home; public List<Vector3> path; public List<float> at; public List<Vector2Int> shots; public float t0, total; public int next; public Transform blades; public bool spent; }
+        PropFlight prop;
+        static Sprite bladeSprite;
+
+        List<Vector2Int> PropellerTargets(int color, int max)
+        {
+            var left = new HashSet<int>();
+            for (int i = 0; i < level.w * level.h; i++) if (grid.c[i] == color || (color == BoardGrid.JOKER && grid.c[i] >= 0)) left.Add(i);
+            var res = new List<Vector2Int>();
+            int W = level.w, H = level.h;
+            while (res.Count < max && left.Count > 0)
+            {
+                int before = res.Count;
+                // bottom edge: per column the lowest cell, left to right
+                for (int x = 0; x < W && res.Count < max; x++) for (int y = 0; y < H; y++) { int i = y * W + x; if (left.Contains(i)) { left.Remove(i); res.Add(new Vector2Int(x, y)); break; } }
+                // right edge: per row the rightmost, bottom to top
+                for (int y = 0; y < H && res.Count < max; y++) for (int x = W - 1; x >= 0; x--) { int i = y * W + x; if (left.Contains(i)) { left.Remove(i); res.Add(new Vector2Int(x, y)); break; } }
+                // top edge: per column the highest, right to left
+                for (int x = W - 1; x >= 0 && res.Count < max; x--) for (int y = H - 1; y >= 0; y--) { int i = y * W + x; if (left.Contains(i)) { left.Remove(i); res.Add(new Vector2Int(x, y)); break; } }
+                // left edge: per row the leftmost, top to bottom
+                for (int y = H - 1; y >= 0 && res.Count < max; y--) for (int x = 0; x < W; x++) { int i = y * W + x; if (left.Contains(i)) { left.Remove(i); res.Add(new Vector2Int(x, y)); break; } }
+                if (res.Count == before) break;
+            }
+            return res;
+        }
+
         void UsePropeller(Jelly j)
         {
-            if (j.ice > 0 || j.cone > 0 || j.firework) { Toast("That cannot be picked"); return; }
+            if (j.ice > 0 || j.cone > 0 || j.firework || prop != null) { scen.Play("Shooter_Wiggle", j, Now); return; }
             Reveal(j);
-            var targets = new List<Vector2Int>();
-            for (int y = 0; y < level.h; y++)
-                for (int x = 0; x < level.w; x++)
-                    if (grid.c[y * level.w + x] == j.color && !grid.Covered(x, y)) targets.Add(new Vector2Int(x, y));
-            if (targets.Count == 0) { Toast("Nothing of this colour is left"); return; }
-            Vector2 c = new Vector2(level.w * 0.5f, level.h * 0.5f);
-            targets.Sort((a, b) => (a - c).sqrMagnitude.CompareTo((b - c).sqrMagnitude));
-            int n = Mathf.Min(j.ammo, targets.Count);
-            for (int i = 0; i < n; i++)
-            {
-                var t = targets[i];
-                grid.DestroyCell(t.y * level.w + t.x);
-                Shoot(j, t.x, t.y, 0.05f + i * 0.025f);
-            }
-            j.ammo -= n;
-            j.label.Set(j.ammo.ToString());
+            var targets = PropellerTargets(j.color, j.ammo);
+            if (targets.Count == 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Nothing of this colour is left"); return; }
+            foreach (var t in targets) grid.DestroyCell(t.y * level.w + t.x);    // resolved now, shown as the jelly flies past
+            int shown = j.ammo;                   // the counter ticks down shot by shot as it flies
+            j.ammo -= targets.Count;
             stock[0]--;
-            Play("ClawIn");
             EndMode();
-            if (j.ammo <= 0) OnSpent(j);
+            Play("ClawIn");
+            // perimeter just outside the cells; each target is fired from the point beside it on its edge
+            float m = cellSize * 1.4f;
+            float L = gridLeft - cellSize * 0.5f - m, R = gridLeft + (level.w - 0.5f) * cellSize + m;
+            float B = gridBottom - cellSize * 0.5f - m, T = gridBottom + (level.h - 0.5f) * cellSize + m;
+            float P = 2f * (R - L) + 2f * (T - B);
+            Func<Vector3, float> param = q =>
+            {
+                // nearest perimeter position, counter-clockwise from the bottom-left corner (bottom, right, top, left)
+                float db = Mathf.Abs(q.y - B), dr = Mathf.Abs(q.x - R), dt = Mathf.Abs(q.y - T), dl = Mathf.Abs(q.x - L);
+                float mn = Mathf.Min(Mathf.Min(db, dr), Mathf.Min(dt, dl));
+                if (mn == db) return Mathf.Clamp(q.x, L, R) - L;
+                if (mn == dr) return (R - L) + Mathf.Clamp(q.y, B, T) - B;
+                if (mn == dt) return (R - L) + (T - B) + (R - Mathf.Clamp(q.x, L, R));
+                return 2f * (R - L) + (T - B) + (T - Mathf.Clamp(q.y, B, T));
+            };
+            Func<float, Vector3> point = s2 =>
+            {
+                s2 = Mathf.Repeat(s2, P);
+                if (s2 < R - L) return new Vector3(L + s2, B, 0f); s2 -= R - L;
+                if (s2 < T - B) return new Vector3(R, B + s2, 0f); s2 -= T - B;
+                if (s2 < R - L) return new Vector3(R - s2, T, 0f); s2 -= R - L;
+                return new Vector3(L, T - s2, 0f);
+            };
+            var f = new PropFlight { j = j, home = j.t.position, path = new List<Vector3>(), at = new List<float>(), shots = targets, t0 = Now, spent = j.ammo <= 0 };
+            const float Lift = 0.45f, Speed = 16f, MinGap = 0.06f;
+            float s0 = param(CellPos(targets[0].x, targets[0].y));
+            Vector3 start = point(s0);
+            float tcur = Lift + Vector3.Distance(f.home, start) / Speed;
+            f.path.Add(f.home); f.at.Add(0f);
+            f.path.Add(f.home + new Vector3(0f, 0.6f, 0f)); f.at.Add(Lift);
+            f.path.Add(start); f.at.Add(tcur);
+            var shotAt = new List<float>();
+            float sPrev = s0;
+            foreach (var tg in targets)
+            {
+                float sp = param(CellPos(tg.x, tg.y));
+                float ds = Mathf.Repeat(sp - sPrev, P);
+                // walk the perimeter (corner by corner) to this target
+                int steps = Mathf.Max(1, Mathf.CeilToInt(ds / (cellSize * 2f)));
+                for (int k = 1; k <= steps; k++) { tcur += ds / steps / Speed; f.path.Add(point(sPrev + ds * k / steps)); f.at.Add(tcur); }
+                tcur += MinGap;
+                f.path.Add(point(sp)); f.at.Add(tcur);
+                shotAt.Add(tcur);
+                sPrev = sp;
+            }
+            tcur += 0.25f;
+            f.path.Add(f.spent ? point(sPrev) + new Vector3(0f, 0.4f, 0f) : f.home); f.at.Add(tcur + (f.spent ? 0.2f : Vector3.Distance(point(sPrev), f.home) / Speed));
+            f.total = f.at[f.at.Count - 1];
+            f.at.TrimExcess();
+            for (int i = 0; i < targets.Count; i++) { var tg = targets[i]; int left = shown - i - 1; Schedule(shotAt[i], () => { if (j.t != null) { Shoot(j, tg.x, tg.y, 0f); j.label.Set(left.ToString()); } }); }
+            // blades: the top of the original Propeller booster icon, spinning (scale-x flip) above the jelly
+            if (bladeSprite == null) { var ic = S("Art/UI/Booster_Icon_Propeller"); if (ic != null) { var r = ic.rect; bladeSprite = Sprite.Create(ic.texture, new Rect(r.x, r.y + r.height * 0.58f, r.width, r.height * 0.42f), new Vector2(0.5f, 0.15f), ic.pixelsPerUnit); } }
+            if (bladeSprite != null)
+            {
+                var bs = MakeSprite(fxRoot, bladeSprite, j.t.position, 1f, 120);
+                bs.transform.localScale = Vector3.one * (0.9f / bladeSprite.bounds.size.x);
+                f.blades = bs.transform;
+            }
+            j.prop = true;
+            prop = f;
+            RefreshHud();
+        }
+
+        void UpdatePropeller()
+        {
+            if (prop == null) return;
+            var f = prop; var j = f.j;
+            float t = Now - f.t0;
+            if (j.t == null) { if (f.blades != null) Kill(f.blades.gameObject); prop = null; return; }
+            int i = 1; while (i < f.at.Count - 1 && f.at[i] < t) i++;
+            float a = f.at[i - 1], b = f.at[i];
+            float k = b <= a ? 1f : Mathf.Clamp01((t - a) / (b - a));
+            if (i <= 2) k = Mathf.SmoothStep(0f, 1f, k);
+            j.t.position = Vector3.Lerp(f.path[i - 1], f.path[i], k);
+            float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale;
+            float lift = Mathf.Clamp01(t / 0.3f) * Mathf.Clamp01((f.total - t) / 0.3f);
+            j.t.localScale = Vector3.one * baseScale * (1f + 0.15f * lift);
+            if (f.blades != null)
+            {
+                f.blades.position = j.t.position + new Vector3(0f, 0.55f + 0.1f * lift, 0f);
+                float spin = Mathf.Cos(t * 40f);
+                f.blades.localScale = new Vector3(Mathf.Abs(spin) * 0.85f + 0.15f, 1f, 1f) * (0.9f / bladeSprite.bounds.size.x) * Mathf.Clamp01(t / 0.25f + 0.01f);
+            }
+            if (t >= f.total)
+            {
+                if (f.blades != null) Kill(f.blades.gameObject);
+                j.prop = false;
+                prop = null;
+                if (f.spent) OnSpent(j); else j.t.position = f.home;
+            }
         }
 
         float sendFlyOverride;
@@ -3679,6 +3790,21 @@ namespace JellyBusters
             foreach (var r in uiRoot.GetComponentsInChildren<Renderer>(true)) if (hintLabel == null || !r.transform.IsChildOf(hintLabel.main.transform.parent)) r.enabled = false;
             foreach (var r in boosterRoot.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             var top = InstantiateUi("UI/JBPlayScreen", uiRoot, 60).transform;
+            selWin = top.Find("PixelFight_Boosters_Selection_Windows");
+            if (selWin != null)
+            {
+                selAnim = selWin.GetComponent<Animator>();
+                string[] wn = { "Booster_Selection_Propeller", "Booster_Selection_Picker" }, art = { "Art/UI/Booster_Icon_Propeller", "Art/UI/Booster_Icon_Claw" };
+                for (int k = 0; k < 2; k++)
+                {
+                    var w = selWin.Find("Boosters_Selection_Holder/" + wn[k]);
+                    var bi = FindDeep(w, "Booster_Image"); var im = bi != null ? bi.GetComponent<UnityEngine.UI.Image>() : null;
+                    if (im != null) { im.sprite = S(art[k]); im.color = Color.white; im.preserveAspect = true; }
+                    selClose[k] = FindDeep(w, "Close_Button_Interactive_Area") as RectTransform;
+                }
+                PlayAnim(selAnim, "Booster_Selection_Disabled", 0f);
+                selShown = -1;
+            }
             top.Find("Boosters").gameObject.SetActive(false);
             top.Find("SafeArea/BoardHolder").gameObject.SetActive(false);
             var tu = top.Find("SafeArea/TopFrame/TopUI");
@@ -4749,6 +4875,7 @@ namespace JellyBusters
         {
             ClearLevel();
             CurrentScreen = GameScreen.Lobby;
+            camBase = new Vector3(0f, 0f, -10f); clawScrollNow = 0f;
             gstate = GState.Playing;
             staticRoot.gameObject.SetActive(false);
             uiRoot.gameObject.SetActive(false);
