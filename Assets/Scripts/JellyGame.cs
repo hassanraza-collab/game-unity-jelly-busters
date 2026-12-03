@@ -3049,22 +3049,7 @@ namespace JellyBusters
         // y 540) and the two-line message at y 717; green "Play On (coin) 800" 455 x 160 at y 890; "Hold to see the board" y 1522
         void ShowFail()
         {
-            ClearPopup();
-            BlueCard(205, 1062, 400, 780, 527, "Out of Space!", ShowAreYouSure);
-            float k = 0.010375f;
-            BuildOosScene();
-            var brown = new Color(112 / 255f, 22 / 255f, 0f).linear;
-            MakeLabel(popupRoot, "Clear the conveyor and free", 0.0525f, brown, 205, P9(450, 700));
-            MakeLabel(popupRoot, "up a slot to", 0.0525f, brown, 205, P9(347, 734));
-            MakeLabel(popupRoot, "keep playing!", 0.0525f, new Color(229 / 255f, 38 / 255f, 61 / 255f).linear, 205, P9(538, 734));
-            var pos = P9(450, 890);
-            var bs = MakeSliced(popupRoot, S("Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp"), pos, 455 * k, 160 * k, 203);
-            MakeOutlinedLabel(popupRoot, "Play On", 0.1f, 205, P9(345, 894), Color.white, 0.3f);
-            var coin = S("Art/UI/Coin_1");
-            MakeSprite(popupRoot, coin, P9(497, 890), (60 * k) / coin.bounds.size.x, 206);
-            MakeOutlinedLabel(popupRoot, PlayOnCost.ToString(), 0.1f, 205, P9(595, 894), Color.white, 0.3f);
-            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
-            MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
+            ShowAysPopup("Out of Space!", "UI/JBPlayOnImage_Revamp", false, ShowAreYouSure);
             outOfSpaceOpen = true;
         }
         bool outOfSpaceOpen;
@@ -3188,25 +3173,53 @@ namespace JellyBusters
 
         void ShowAreYouSureFor(bool fromPause)
         {
-            ClearPopup();
-            BlueCard(205, 1062, 400, 780, 527, "Are You Sure?", fromPause ? (Action)ClearPopup : () => { LoseLife(); ShowLevelCard(); });
-            var hrt = S("Art/Popup/Broken_Heart");
-            if (hrt != null) MakeSprite(popupRoot, hrt, P9(450, 535), (215 * 0.010375f) / hrt.bounds.size.x, 204);
-            MakeLabel(popupRoot, "You will lose", 0.064f, new Color(112 / 255f, 22 / 255f, 0f).linear, 205, P9(396, 693));
-            MakeLabel(popupRoot, "a life!", 0.064f, new Color(229 / 255f, 38 / 255f, 61 / 255f).linear, 205, P9(565, 693));
-            if (fromPause) BigButton(P9(450, 890), 455 * 0.010375f, 160 * 0.010375f, "Quit", () => { LoseLife(); ShowLobby(); }, true);
-            else
-            {
-                float k = 0.010375f;
-                var bs = MakeSliced(popupRoot, S("Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp"), P9(450, 890), 455 * k, 160 * k, 203);
-                MakeOutlinedLabel(popupRoot, "Play On", 0.1f, 205, P9(345, 894), Color.white, 0.3f);
-                var coin = S("Art/UI/Coin_1");
-                MakeSprite(popupRoot, coin, P9(497, 890), (60 * k) / coin.bounds.size.x, 206);
-                MakeOutlinedLabel(popupRoot, PlayOnCost.ToString(), 0.1f, 205, P9(595, 894), Color.white, 0.3f);
-                popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
-                MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
-            }
+            ShowAysPopup("Are You Sure?", "UI/LoseALifeImage", fromPause, fromPause ? (Action)ClearPopup : () => { LoseLife(); ShowLevelCard(); });
             areYouSureOpen = true;
+        }
+
+        // Out of Space / Are You Sure: the original AreYouSurePopup prefab (Resources/areyousure), with the original picture
+        // prefab put in AreYouSureContentHolder (JBPlayOnImage_Revamp animates the conveyor; LoseALifeImage is the
+        // broken heart). Button: green "Play On (coin) 800" (Offer_Text_BG (2)) on the fail path, red QuitButton from Pause.
+        // The paid offer banner and coin counter stay off (real-money offers are not cloned).
+        const string AysBase = "PopUp_Holder/Popup_Art/PopupElements/AYSWindowHolder/";
+        RectTransform uiMainButton;
+        void ShowAysPopup(string title, string content, bool quit, Action onClose)
+        {
+            ClearPopup();
+            var go = ShowOriginalPopup("UI/AreYouSurePopup");
+            var root = go.transform;
+            root.Find("PopUp_Holder/Popup_Art/PopupElements").gameObject.SetActive(true);
+            // the original script plays MainPopupAC's AYSPopupEnter (0.13 s: switches the panel pieces on); its idle state
+            // would otherwise keep them off. Step it to the end so batch runs (no Unity time) see the finished popup.
+            var anim = root.Find("PopUp_Holder/Popup_Art").GetComponent<Animator>();
+            if (anim != null)
+            {
+                anim.Play("AYSPopupEnter", 0, 0f); anim.Update(0.2f);
+                anim.Play("TextPopIn", 0, 0f); anim.Update(0.25f);     // fades in "Hold to see the board" (no write-defaults)
+            }
+            var header = root.Find(AysBase + "Background/BackgroundImageHolder/Background_Regular/HeaderBGRegular/HeaderTextRegular");
+            if (header != null) header.GetComponent<TMPro.TextMeshProUGUI>().text = title;
+            var holder = root.Find(AysBase + "AreYouSureContentHolder");
+            var pic = Instantiate(Resources.Load<GameObject>(content), holder, false);
+            if (content.EndsWith("JBPlayOnImage_Revamp"))
+            {
+                var t = pic.transform.Find("TextHolder/Button_Text");
+                if (t != null) t.GetComponent<TMPro.TextMeshProUGUI>().text = "Clear the conveyor and free up a slot to<#E5253C> keep playing!</color>";
+            }
+            string btn = quit ? "PopupComponent/ButtonComponent/QuitButton" : "PopupComponent/ButtonComponent/Offer_Text_BG (2)";
+            var b = root.Find(AysBase + btn);
+            b.gameObject.SetActive(true);
+            if (!quit)
+            {
+                var ot = b.Find("Image/Offer Text");
+                if (ot != null) ot.GetComponent<TMPro.TextMeshProUGUI>().text = "Play On <sprite=0>" + PlayOnCost;
+            }
+            UiButton(root, AysBase + btn, quit ? (Action)(() => { LoseLife(); ShowLobby(); }) : PlayOn);
+            UiButton(root, AysBase + "PopupComponent/CloseButtonClickingArea", onClose);
+            uiMainButton = (RectTransform)b;
+            Canvas.ForceUpdateCanvases();
+            lastClosePos = UiCenter((RectTransform)root.Find(AysBase + "PopupComponent/CloseButtonClickingArea"));
+            popupOpenT = -10f;
         }
         bool areYouSureOpen;
 
@@ -3714,7 +3727,7 @@ namespace JellyBusters
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
-        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen)) return P9(450, 890); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen) && Instance.uiMainButton != null) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }

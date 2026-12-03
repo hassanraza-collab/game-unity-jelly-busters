@@ -84,9 +84,69 @@ public static class OriginalUiImport
     [System.Serializable] class TextMat { public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
     [System.Serializable] class TextMatList { public string prefab; public TextMat[] items; }
 
+    /// <summary>Finishes every prefab imported by tools/ui_import.py (one Logs/ui_textmats_*.json per prefab).</summary>
     public static void BatchUiFinish()
     {
-        var list = JsonUtility.FromJson<TextMatList>(File.ReadAllText("Logs/ui_textmats.json"));
+        AssetDatabase.Refresh();
+        foreach (var f in Directory.GetFiles("Logs", "ui_textmats_*.json")) FinishOne(f);
+    }
+
+    /// <summary>
+    /// The original "ButtonCoin_TMP" sprite asset used by "Play On <sprite=0>800": coin big.png, 256 x 256 glyph,
+    /// bearing Y 206.78, advance 261.1, scale 1.3. Rebuilt with the same metrics on our TMP sprite shader.
+    /// </summary>
+    static TMP_SpriteAsset CoinSpriteAsset()
+    {
+        const string path = "Assets/UI/Fonts/ButtonCoin_TMP.asset";
+        var sa = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(path);
+        if (sa != null)
+        {
+            if (sa.spriteGlyphTable.Count == 0) FillCoinTables(sa);
+            if (sa.material == null)            // first version lost its material sub-asset
+            {
+                var m2 = new Material(Shader.Find("TextMeshPro/Sprite")) { name = "ButtonCoin_TMP Material" };
+                m2.SetTexture("_MainTex", sa.spriteSheet);
+                AssetDatabase.AddObjectToAsset(m2, sa);
+                sa.material = m2;
+                EditorUtility.SetDirty(sa);
+                AssetDatabase.SaveAssets();
+            }
+            return sa;
+        }
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Original/Res/areyousure/assets/materials/coin big.png");
+        sa = ScriptableObject.CreateInstance<TMP_SpriteAsset>();
+        sa.name = "ButtonCoin_TMP";
+        sa.spriteSheet = tex;
+        var mat = new Material(Shader.Find("TextMeshPro/Sprite")) { name = "ButtonCoin_TMP Material" };
+        mat.SetTexture("_MainTex", tex);
+        sa.material = mat;
+        AssetDatabase.CreateAsset(sa, path);
+        AssetDatabase.AddObjectToAsset(mat, sa);
+        sa.material = mat;
+        FillCoinTables(sa);
+        return sa;
+    }
+
+    // Sets the version first so TMP's legacy upgrade (which rebuilds the tables from the empty old sprite list) never runs.
+    static void FillCoinTables(TMP_SpriteAsset sa)
+    {
+        var so = new SerializedObject(sa);
+        so.FindProperty("m_Version").stringValue = "1.1.0";
+        so.ApplyModifiedPropertiesWithoutUndo();
+        var fi = sa.faceInfo; fi.pointSize = 256; fi.scale = 1f; fi.ascentLine = 206.78f; fi.descentLine = -49.22f; fi.lineHeight = 256f;
+        sa.faceInfo = fi;
+        sa.spriteGlyphTable.Clear(); sa.spriteCharacterTable.Clear();
+        var glyph = new TMP_SpriteGlyph(0, new UnityEngine.TextCore.GlyphMetrics(256, 256, 0, 206.78f, 261.1f), new UnityEngine.TextCore.GlyphRect(0, 0, 256, 256), 1.3f, 0);
+        sa.spriteGlyphTable.Add(glyph);
+        sa.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xFFFE, glyph) { name = "coin big", scale = 1f });
+        sa.UpdateLookupTables();
+        EditorUtility.SetDirty(sa);
+        AssetDatabase.SaveAssets();
+    }
+
+    static void FinishOne(string jsonPath)
+    {
+        var list = JsonUtility.FromJson<TextMatList>(File.ReadAllText(jsonPath));
         var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontPath);
         Directory.CreateDirectory("Assets/UI/Materials");
         var root = PrefabUtility.LoadPrefabContents(list.prefab);
@@ -127,6 +187,7 @@ public static class OriginalUiImport
             EditorUtility.SetDirty(m);
             tmp.font = font;
             tmp.fontSharedMaterial = m;
+            if (tmp.text.Contains("<sprite")) tmp.spriteAsset = CoinSpriteAsset();
             n++;
         }
         // AssetRipper trims a sprite's rect to its visible pixels when the texture is its own (e.g. the green button is

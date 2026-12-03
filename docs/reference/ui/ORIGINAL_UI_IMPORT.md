@@ -28,6 +28,20 @@ Compare in the running Editor, not only in batch renders:
 - Capture the Game view with `unity command editor_window --window Game`.
 - Run `Logs/editor_cmp.ps1` to put the capture beside the BlueStacks still at 900×1600.
 
+## More importer behaviour (added for Out of Space / Are You Sure)
+
+- **Script mapping:**
+  - The original's own subclasses are mapped by their serialized fields: TMP text subclasses become TextMeshProUGUI, and MoonActive button subclasses become Button.
+  - Everything else from the original game's code is stripped.
+- **Text styles:**
+  - Each original material's keywords are honoured: no `OUTLINE_ON` means no outline, and no `UNDERLAY_ON` / `SHADOW_ON` means no shadow.
+  - Plain body text such as "Clear the conveyor…" stays plain.
+- **Animator controllers and clips:**
+  - They are copied with their GUIDs. Script references inside the clips are remapped so curves on TMP text still bind (for example, `TextPopIn` fades "Hold to see the board").
+  - Copies go to `Assets/UI/Original/Res/...`, not a `Resources` folder.
+- **Coin icon:** `<sprite=0>` in "Play On" uses `ButtonCoin_TMP`, rebuilt from the original sprite asset's metrics (coin big.png, 256 px, bearing 206.78, advance 261.1, scale 1.3).
+- **One file per prefab:** `Logs/ui_textmats_<Name>.json`. `BatchUiFinish` processes all of them.
+
 ## Status
 
 **Pause** (`GamePausedPopupHole`) is done, checked in the Editor against `rec/pause_static.png`.
@@ -35,3 +49,8 @@ Compare in the running Editor, not only in batch renders:
 - Known differences:
   - Our text outline is still slightly heavier than the original.
   - The original button press-scale script is not ported yet.
+
+**Out of Space and Are You Sure** (`AreYouSurePopup`, with `JBPlayOnImage_Revamp` or `LoseALifeImage` in `AreYouSureContentHolder`) are done. They were checked in the Editor against `rec/out_of_space_static.png`, `rec/ays_fail_static.png` and `rec/quit_areyousure_static.png`.
+- **Matches:** card, ribbon, inset, ✕, Play On with the coin, the red Quit, "Hold to see the board", and the original conveyor animation (the `JBPlayOnAnim` 3 s loop with red slot frames).
+- **Intentionally missing:** the paid Welcome Pack banner and the coin counter.
+- **Known difference:** the whole card sits about 8 px higher than in the capture.
