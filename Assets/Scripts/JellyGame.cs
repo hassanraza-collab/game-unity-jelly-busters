@@ -1317,6 +1317,7 @@ namespace JellyBusters
             UpdateTooltip();
             if (CurrentScreen == GameScreen.Lobby) { UpdateTabs(); RefreshMoreLives(); UpdateLobbyGlow(); UpdatePiggy(); }
             UpdateCelebration();
+            UpdateBits(dt);
             UpdateTutorialCard();
             UpdateOosScene();
             UpdateClawBanner();
@@ -3529,7 +3530,65 @@ namespace JellyBusters
         // win celebration (seen in the real game): screen goes dark, a big golden word, the jelly pops up riding its skateboard
         Transform celebRoot, celebJelly, celebWord, celebGlow;
         float celebT = -10f;
-        SpinePlayer celebSpine; SpriteRenderer celebGlowSr;
+        SpinePlayer celebSpine; SpriteRenderer celebGlowSr; bool celebBurst, celebConfetti;
+
+        // ---- win confetti and sparkles (level 20 video): as the jelly lands, warm sparkles burst out around it; then
+        // multicoloured confetti strips rain over the whole screen, tumbling, and keep falling over the win screen.
+        // They live under fxRoot, drawn above the win canvas, so the win screen replacing the celebration keeps them.
+        class Bit { public Transform t; public SpriteRenderer sr; public Vector3 v; public float spin, life, t0, size, flutter; public bool confetti; }
+        readonly List<Bit> bits = new List<Bit>();
+        static readonly Color[] ConfettiCols = { new Color(1f, 0.25f, 0.5f), new Color(0.3f, 0.85f, 1f), new Color(1f, 0.85f, 0.2f), new Color(0.45f, 1f, 0.35f), new Color(0.75f, 0.4f, 1f), new Color(1f, 0.55f, 0.15f) };
+
+        void SpawnWinSparkles(Vector3 c)
+        {
+            for (int i = 0; i < 36; i++)
+            {
+                float a = UnityEngine.Random.value * Mathf.PI * 2f, sp = UnityEngine.Random.Range(3f, 6.5f);
+                var col = UnityEngine.Random.value < 0.6f ? new Color(1f, 0.75f, 0.3f) : new Color(1f, 0.97f, 0.85f);
+                var sr = MakeSprite(fxRoot, softGlow != null ? softGlow : SoftGlowSprite(), c, 1f, 212, col);   // behind the jelly (213), in front of the glow (211)
+                float size = UnityEngine.Random.Range(0.3f, 0.6f);
+                bits.Add(new Bit { t = sr.transform, sr = sr, v = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * sp, life = UnityEngine.Random.Range(0.5f, 0.9f), t0 = Now, size = size });
+            }
+        }
+
+        void SpawnConfetti()
+        {
+            float halfW = cam.orthographicSize * cam.aspect, top = cam.orthographicSize;
+            for (int i = 0; i < 70; i++)
+            {
+                var sr = MakeSprite(fxRoot, whiteSprite, new Vector3(UnityEngine.Random.Range(-halfW, halfW), top + UnityEngine.Random.Range(-1.5f, 2.5f), 0f), 1f, 1105, ConfettiCols[i % ConfettiCols.Length]);
+                bits.Add(new Bit { t = sr.transform, sr = sr, v = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), -UnityEngine.Random.Range(2.2f, 4.2f), 0f), spin = UnityEngine.Random.Range(-500f, 500f), life = UnityEngine.Random.Range(2.6f, 3.6f), t0 = Now + UnityEngine.Random.Range(0f, 0.6f), size = UnityEngine.Random.Range(0.08f, 0.13f), flutter = UnityEngine.Random.value * 6f, confetti = true });
+            }
+        }
+
+        void UpdateBits(float dt)
+        {
+            for (int i = bits.Count - 1; i >= 0; i--)
+            {
+                var b = bits[i];
+                if (b.t == null) { bits.RemoveAt(i); continue; }
+                float age = Now - b.t0;
+                if (age < 0f) { b.sr.enabled = false; continue; }
+                b.sr.enabled = true;
+                if (age > b.life) { Kill(b.t.gameObject); bits.RemoveAt(i); continue; }
+                float k = age / b.life;
+                if (b.confetti)
+                {
+                    b.t.position += (b.v + new Vector3(Mathf.Sin(age * 4f + b.flutter) * 0.8f, 0f, 0f)) * dt;
+                    b.t.rotation = Quaternion.Euler(0f, 0f, b.spin * age);
+                    b.t.localScale = new Vector3(b.size * Mathf.Abs(Mathf.Cos(age * 5f + b.flutter)) + 0.02f, b.size * 2.2f, 1f);   // tumbling strip
+                    var c = b.sr.color; c.a = k > 0.85f ? (1f - k) / 0.15f : 1f; b.sr.color = c;
+                }
+                else
+                {
+                    b.v *= Mathf.Exp(-3f * dt);
+                    b.t.position += b.v * dt;
+                    float s = b.size * (k < 0.2f ? k / 0.2f : 1f - (k - 0.2f) / 0.8f);
+                    b.t.localScale = Vector3.one * (s / b.sr.sprite.bounds.size.x) * 2f;
+                    var c = b.sr.color; c.a = 1f - k * k; b.sr.color = c;
+                }
+            }
+        }
         static Sprite softGlow;
         static Sprite SoftGlowSprite()
         {
@@ -3570,7 +3629,7 @@ namespace JellyBusters
             }
             // real "SUPERB!": gold (255,248,113 top to 244,201,57) with an orange-brown outline, 322 px wide at y 145
             celebWord = MakeOutlinedLabel(celebRoot, CelebWords[UnityEngine.Random.Range(0, CelebWords.Length)], 0.128f, 214, new Vector3(0, 3.4f, 0), new Color(1f, 0.89f, 0.33f).linear, 0.3f).main.transform.parent;
-            celebT = Now;
+            celebT = Now; celebBurst = false; celebConfetti = false;
             Confetti();
             Haptics.Play(HapticType.Hard, Now);
         }
@@ -3588,6 +3647,8 @@ namespace JellyBusters
                 celebJelly.localRotation = Quaternion.identity;
                 float st = Mathf.Max(0f, t - 0.1f);
                 celebSpine.SetTime(st);
+                if (!celebBurst && st >= 0.3f) { celebBurst = true; SpawnWinSparkles(celebJelly.position + new Vector3(0f, 1.6f, 0f)); }
+                if (!celebConfetti && st >= 0.45f) { celebConfetti = true; SpawnConfetti(); }
                 if (celebGlowSr != null)
                 {
                     // fades in as the jelly lands (0.2-0.35 s), magenta -> blue by 0.6 s, stays after the jelly leaves
