@@ -906,6 +906,34 @@ namespace JellyBusters
         static readonly Quaternion BeltTilt = Quaternion.Euler(-70f, 0f, 0f);   // board_exit.mp4: top of the head, chin to the outside
 
         readonly Dictionary<int, Vector3> meshOffsets = new Dictionary<int, Vector3>();
+        float meshK;
+        Mesh[] skateMeshes; Material skateMat;
+        // the original Skateboard prefab: Board at y 0.0675, Wheels1 / Wheels2 at x -/+0.312; it hangs under the shooter at
+        // Skateboard_Holder (0, -0.265, 0) in the shooter's own space, so it is built in the jelly mesh's space and tilt
+        Transform BuildSkateModel(Transform parent)
+        {
+            if (skateMeshes == null)
+            {
+                skateMeshes = new[] { Resources.Load<Mesh>("Meshes/Skate/Skate_Board"), Resources.Load<Mesh>("Meshes/Skate/Skate_Wheels1"), Resources.Load<Mesh>("Meshes/Skate/Skate_Wheels2") };
+                skateMat = Resources.Load<Material>("SkateLit");
+            }
+            if (skateMeshes[0] == null || skateMat == null || meshK <= 0f) return null;
+            var model = new GameObject("skate3d").transform;
+            model.SetParent(parent, false);
+            model.localRotation = BeltTilt;
+            model.localScale = new Vector3(1.05f, 1f, 1.1f) * meshK;   // real: the deck sticks out ~20 px past each side of the jelly
+            model.localPosition = meshOffsets[1] + BeltTilt * new Vector3(0f, -0.265f, 0f) * meshK;
+            float[] xs = { 0f, -0.3117596f, 0.3117596f };
+            for (int i = 0; i < 3; i++)
+            {
+                var go = new GameObject(i == 0 ? "Board" : "Wheels" + i, typeof(MeshFilter), typeof(MeshRenderer));
+                go.transform.SetParent(model, false);
+                go.transform.localPosition = new Vector3(xs[i], 0.06753291f, 0f);
+                go.GetComponent<MeshFilter>().sharedMesh = skateMeshes[i];
+                var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterial = skateMat; mr.sortingOrder = 24;
+            }
+            return model;
+        }
         Vector3 MeshCentre(Quaternion tilt, float k)
         {
             Vector3 mn = Vector3.one * 1e9f, mx = -Vector3.one * 1e9f;
@@ -933,7 +961,7 @@ namespace JellyBusters
             go.transform.localRotation = MeshTilt;
             go.transform.localScale = Vector3.one * k;
             go.transform.localPosition = new Vector3(-ctr.x * k, -ctr.y * k, 0f);
-            if (!meshOffsets.ContainsKey(0)) { meshOffsets[0] = go.transform.localPosition; meshOffsets[1] = MeshCentre(BeltTilt, k); }
+            if (!meshOffsets.ContainsKey(0)) { meshOffsets[0] = go.transform.localPosition; meshOffsets[1] = MeshCentre(BeltTilt, k); meshK = k; }
             j.mesh = smr;
             j.mpb = new MaterialPropertyBlock();
             j.sr.enabled = false;
@@ -1676,14 +1704,14 @@ namespace JellyBusters
             j.idleOffset = Vector3.zero;
             j.lapHits = 0;
             belt.Add(j);
-            j.beltScale = JellyQueueScale * 0.65f;        // real: belt jelly ~73 px vs 113 px in the queue
+            j.beltScale = JellyQueueScale * 0.84f;        // real belt jelly ~125 px across with its board (board_exit.mp4)
             j.t.rotation = Quaternion.identity;
             bool has = false; foreach (var bv in boards) if (bv.j == j) { bv.onBelt = true; has = true; }
             if (!has) { CreateBoard(j); boards[boards.Count - 1].onBelt = true; boards[boards.Count - 1].t0 = Now - 1f; }
         }
 
         // ---- skateboards: the original's jellies ride on a skateboard produced at the gate ------------------------------
-        class BoardView { public Jelly j; public Transform t; public float t0; public bool onBelt; }
+        class BoardView { public Jelly j; public Transform t; public float t0; public bool onBelt, model3d; }
         readonly List<BoardView> boards = new List<BoardView>();
 
         // Board under a belt jelly, measured on the real game (fail_flow.mp4 at 6 s, 900 x 1600): a ~100 x 38 px deck
@@ -1694,6 +1722,13 @@ namespace JellyBusters
             root.SetParent(jellyRoot, false);
             Vector3 gate = path.Eval(0f);
             root.position = new Vector3(gate.x - 0.5f, gate.y, 0);
+            if (BuildSkateModel(root) != null)
+            {
+                root.localScale = Vector3.one * JellyQueueScale * 0.84f;
+                boards.Add(new BoardView { j = j, t = root, t0 = Now, model3d = true });
+                skateStackShown = -1;
+                return;
+            }
             const float L = 1.0f, W = 0.40f;
             var off = new Vector3(0f, -0.04f, 0f);                         // toward the outer edge (board-local down)
             var wheel = new Color(0.98f, 0.55f, 0.12f);
@@ -1949,8 +1984,17 @@ namespace JellyBusters
                     Vector3 from = new Vector3(gate.x - 0.62f, gate.y + 0.08f, 0f), to = new Vector3(gate.x, gate.y, 0f);
                     b.t.position = Vector3.Lerp(from, to, e) + new Vector3(0f, 0.22f * Mathf.Sin(Mathf.PI * k), 0f);
                     b.t.rotation = Quaternion.Euler(0f, 0f, 55f * (1f - e));
-                    b.t.localScale = new Vector3(Mathf.Lerp(0.5f, 1f, e), 1f, 1f);          // standing board seen end-on -> full length
+                    float bs = b.model3d ? JellyQueueScale * 0.84f : 1f;
+                    b.t.localScale = new Vector3(Mathf.Lerp(0.5f, 1f, e), 1f, 1f) * bs;          // standing board seen end-on -> full length
                     if (!b.onBelt) continue;
+                }
+                if (b.model3d)
+                {
+                    // rides under the jelly in its own space: same position, turn and squash as the jelly
+                    b.t.position = new Vector3(b.j.t.position.x, b.j.t.position.y, 0f);
+                    b.t.rotation = b.j.t.rotation;
+                    b.t.localScale = b.j.t.localScale;
+                    continue;
                 }
                 b.t.localScale = Vector3.one;
                 Vector2 p = path.Eval(b.j.d);
@@ -2078,6 +2122,10 @@ namespace JellyBusters
             if (j.state != JState.Belt) return;
             if (j.d >= path.Length) { OnLapEnd(j); return; }
             Vector2 p = path.Eval(j.d);
+            // real: the jelly rides on the inner half of the lane (its body overlaps the inner rail, toward the board)
+            Vector2 tn = path.Eval(Mathf.Min(path.Length, j.d + 0.08f)) - path.Eval(Mathf.Max(0f, j.d - 0.08f));
+            Vector2 inward = tn.sqrMagnitude > 1e-8f ? new Vector2(-tn.y, tn.x).normalized : Vector2.up;
+            p += inward * BeltInset;
             j.t.position = new Vector3(p.x, p.y, 0);
             Vector2 tq = path.Eval(Mathf.Min(path.Length, j.d + 0.08f)) - path.Eval(Mathf.Max(0f, j.d - 0.08f));
             float want = Mathf.Atan2(tq.y, tq.x) * Mathf.Rad2Deg;
@@ -2086,6 +2134,7 @@ namespace JellyBusters
             j.label.main.transform.parent.rotation = Quaternion.identity;   // the ammo number stays upright
         }
 
+        const float BeltInset = 0.3f;
         void FireBetween(Jelly j, float a, float b)
         {
             for (int i = 0; i < laneDist.Length; i++)
@@ -2192,7 +2241,7 @@ namespace JellyBusters
                     if (b.trail != null)
                     {
                         // trail: a tapered streak behind the ball, up to ~1.2 u (seen on the real game; TrailRenderer width 0.2)
-                        float back01 = Mathf.Max(0f, k - 1.2f / Mathf.Max(0.01f, Vector3.Distance(b.from, b.to)));
+                        float back01 = Mathf.Max(0f, k - 0.6f / Mathf.Max(0.01f, Vector3.Distance(b.from, b.to)));   // real: ~60 px streak (pb_p4.png)
                         Vector3 back = Vector3.Lerp(b.from, b.to, back01);
                         Vector3 d = p - back;
                         if (d.sqrMagnitude > 1e-6f)
@@ -2200,7 +2249,7 @@ namespace JellyBusters
                             if (!b.trail.gameObject.activeSelf) b.trail.gameObject.SetActive(true);
                             b.trail.position = (p + back) * 0.5f;
                             b.trail.rotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
-                            b.trail.localScale = new Vector3(0.19f / trailSprite.bounds.size.x, d.magnitude / trailSprite.bounds.size.y, 1f);
+                            b.trail.localScale = new Vector3(0.13f / trailSprite.bounds.size.x, d.magnitude / trailSprite.bounds.size.y, 1f);
                         }
                     }
                 }
