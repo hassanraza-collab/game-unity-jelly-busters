@@ -39,3 +39,54 @@ The layout was already matched earlier.
 ## Shop / offers (`real_shop.png`)
 
 Real-money offers (Welcome Pack, Ad-Free Pack, Shop). These are out of scope for the non-commercial clone and must never be tapped.
+
+## Recapture 2026-12-03 (BlueStacks, level 17, `rec/`)
+
+Clean stills: `pause_static.png`, `out_of_space_static.png`, `ays_fail_static.png`, `quit_areyousure_static.png`, `restart_card_static.png`, `level_card_17_selected.png`, `firework_tutorial.png`, `win_static.png`. Recordings: `pause_open`, `quit_flow`, `fail_flow`, `fail_close`, `card_play_to_level`, `lobby_play_to_card`, `prebooster_select`, `win_claim_to_next` (`.mp4` plus `_sheet.png`).
+
+**Colours.** Popups use the plain texture colours, both in-level and over the lobby. The earlier "in-level popups are darker (pow 2.2)" note was wrong: those frames were caught mid-fade. Sample colours:
+
+| Element | Colour (sRGB) |
+|---|---|
+| Blue body | 35,133,255 |
+| Ribbon | 95,77,254 |
+| Beige inset | 255,237,208 |
+| Pause beige | 255,241,218 |
+| Button holder | 255,242,229 with a 190,137,89 base |
+| Button frame ring | 190,136,87 |
+| Body text | 112,22,0 |
+| Red highlight text | 229,38,61 |
+
+Backdrops:
+
+| Popup | Backdrop (sRGB) |
+|---|---|
+| Pause | 16,13,14 |
+| Out of Space / Are You Sure | 1,2,15 |
+| Level card after a fail | Pure black |
+| Card over the lobby | 0,11,32 (lobby shows through) |
+| Win | 4,3,6, with the HUD hidden |
+
+**Geometry (900×1600):**
+
+- **Pause:** panel x 120–780, y 445–1112; lower button holder 718–1093; framed Continue (y 807) and Quit (y 951), 494×126.
+- **Blue card:** the ribbon top is the reference.
+  - Body from ribbon top + 95 px, 672 px wide.
+  - Ribbon 500 px wide, centred at +86.
+  - Title at +66; ✕ (96 px) at (753, +119).
+- **Out of Space / Are You Sure:** ribbon top 205, body bottom 1062, inset 527×380 (y 400–780).
+- **Level card:**
+  - Ribbon top 305, body bottom 1270, inset 574×454 (y 518–972).
+  - Button 390×180 at (448, 1096).
+  - Slots 152 px. A selected slot shows the green background and a check. An unlocked, free slot shows a green FREE pill. A locked slot shows a "Lvl n" pill and a lock.
+- **Win:**
+  - "Up Next" panel x 118–782, y 1030–1238.
+  - Claim / Claim x2 use the rewarded-ads revamp buttons (320×160, thin black outline) and the blue film icon at (490, 1305).
+
+**Animations:**
+
+- Pause, Out of Space, Are You Sure and the level card all appear instantly.
+- Out of Space → ✕ → Are You Sure → ✕ → restart card: each step is an instant swap.
+- In the Out of Space illustration, a jelly moves on the belt (looping).
+- The tutorial card ("Firework") scales in from small over about 0.3 s.
+- ✕ on the quit "Are You Sure?" returns straight to gameplay, not to pause.

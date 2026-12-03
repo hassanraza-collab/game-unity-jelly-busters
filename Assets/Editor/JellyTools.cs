@@ -46,6 +46,8 @@ public class ArtImporter : AssetPostprocessor
             case "PrelevelPopup_CentralBGRevamp": b = new Vector4(124, 124, 124, 124); ppu = 160; return true;
             case "Popup_Tall_PlayOn_Button_GreenRevamp": b = new Vector4(105, 98, 105, 98); ppu = 160; return true;
             case "Popup_Tall_PlayOn_Button_OrangeRevamp": b = new Vector4(105, 98, 105, 98); ppu = 160; return true;
+            case "Rewarded_Ads_Revamp_Green_Button": b = new Vector4(70, 75, 70, 70); ppu = 130; return true;
+            case "Rewarded_Ads_Revamp_Blue_Button": b = new Vector4(70, 75, 70, 70); ppu = 130; return true;
             case "Button_FrameRevamp": b = new Vector4(115, 115, 115, 115); ppu = 160; return true;
         }
         b = Vector4.zero; ppu = 100; return false;

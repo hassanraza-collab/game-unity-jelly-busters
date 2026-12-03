@@ -112,3 +112,4 @@ InitTestScene*.unity*
 # Jelly Busters clone: batch-test output and private notes
 /[Ll]ogs/
 CLAUDE.local.md
+docs/reference/ui/rec/*.mp4
