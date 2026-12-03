@@ -217,7 +217,10 @@ namespace JellyBusters
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.transform.position = new Vector3(0, 0, -10);
             float aspect = AspectOverride > 0f ? AspectOverride : (float)Screen.width / Mathf.Max(1, Screen.height);
-            cam.orthographicSize = Mathf.Max(8.3f, 4.67f / Mathf.Max(0.3f, aspect));
+            // tall phones: keep the 9:16 width (4.67 / aspect) but zoom the play area in up to 11 % so it uses the extra
+            // height; the belt still has side margin (only the gate box, which already runs off the left edge, is trimmed)
+            float fitW = 4.67f / Mathf.Max(0.3f, aspect);
+            cam.orthographicSize = Mathf.Max(8.3f, fitW / Mathf.Clamp(fitW / 8.3f, 1f, 1.11f));
             if (AspectOverride > 0f) cam.aspect = AspectOverride;     // tests / captures: canvases are sized from cam.aspect
 
             // A material asset in Resources (created by JellyTools) guarantees the shader is included in player builds;
@@ -604,6 +607,7 @@ namespace JellyBusters
             levelLabel = MakeLabel(uiRoot, "Level 1", 0.055f, Color.white, 53, new Vector3(0f, 7.38f, 0));
             var pauseS = S("Art/UI/Pause_Button_Normal");
             var pause = MakeSprite(uiRoot, pauseS, new Vector3(3.953f, 7.408f, 0), 0.89f / pauseS.bounds.size.x, 52);
+            pauseHit = pause;
             AddHudButton(pause, ShowPause);
 
             hintLabel = MakeLabel(uiRoot, "", 0.045f, Color.white, 60, new Vector3(0, -0.98f, 0));
@@ -736,6 +740,19 @@ namespace JellyBusters
                 beltArrows[i].rotation = Quaternion.Euler(0, 0, ang);
             }
         }
+
+        SpriteRenderer pauseHit;
+        // the hidden tap sprites sit at 9:16 positions; on other screen shapes the visible (canvas) buttons move, so each tap
+        // area is moved onto its button
+        void SnapHit(SpriteRenderer hit, Transform ui)
+        {
+            if (hit == null || !(ui is RectTransform rt)) return;
+            var c = UiCenter(rt);
+            float k = UiK, s0 = hit.transform.localScale.x;
+            hit.transform.position = new Vector3(c.x, c.y, hit.transform.position.z);
+            if (!snapScaled.Contains(hit)) { hit.transform.localScale *= k; snapScaled.Add(hit); }
+        }
+        readonly HashSet<SpriteRenderer> snapScaled = new HashSet<SpriteRenderer>();
 
         Btn AddHudButton(SpriteRenderer sr, Action a)
         {
@@ -3902,6 +3919,9 @@ namespace JellyBusters
                 if (ctr != null) { ctr.gameObject.SetActive(true); hudCounts[i] = ctr.Find("TMP_CounterText").GetComponent<TMPro.TextMeshProUGUI>(); }
             }
             hudBottom = bot;
+            SnapHit(pauseHit, tu.Find("BTN_Settings"));
+            var bs = new[] { propBtn, clawBtn, mergerBtn, slotBtn };
+            for (int i = 0; i < 4; i++) if (bs[i] != null) SnapHit(bs[i].sr, bot.Find(lg + HudBoosters[i]));
         }
 
         void UiButton(Transform root, string path, Action act)

@@ -1,0 +1,16 @@
+var sb = new System.Text.StringBuilder(); var bf = System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+foreach (var asp in new[]{ 9f/20f, 9f/16f, 3f/4f }) {
+  foreach (var r in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()) if (r.name != "Main Camera") UnityEngine.Object.DestroyImmediate(r);
+  JellyBusters.JellyGame.AspectOverride = asp;
+  var go = new UnityEngine.GameObject("JellyGame"); var g = go.AddComponent<JellyBusters.JellyGame>(); g.startInLobby = true; g.Init();
+  g.GetType().GetMethod("StartLevel", bf).Invoke(g, new object[]{17}); for (int i = 0; i < 60; i++) g.Tick(1f/30f);
+  var hb = (UnityEngine.Transform)g.GetType().GetField("hudBottom", bf).GetValue(g); var ht = (UnityEngine.Transform)g.GetType().GetField("hudTop", bf).GetValue(g);
+  System.Func<UnityEngine.Transform, UnityEngine.Vector3> ctr = t => { var c = new UnityEngine.Vector3[4]; ((UnityEngine.RectTransform)t).GetWorldCorners(c); return (c[0]+c[2])*0.5f; };
+  UnityEngine.Transform claw = null, pz = null; foreach (var t in hb.GetComponentsInChildren<UnityEngine.Transform>(true)) if (t.name=="HM_Booster_Claw") claw=t; foreach (var t in ht.GetComponentsInChildren<UnityEngine.Transform>(true)) if (t.name=="BTN_Settings") { pz=t; break; }
+  g.TapWorld(ctr(claw)); string m = g.DebugMode; g.GetType().GetMethod("EndMode", bf).Invoke(g,null);
+  g.TapWorld(ctr(pz)); bool p = g.PopupOpen;
+  sb.Append(asp.ToString("0.00")+": claw->"+m.Split(' ')[0]+" pause->"+p+"; ");
+}
+foreach (var r in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects()) if (r.name != "Main Camera") UnityEngine.Object.DestroyImmediate(r);
+JellyBusters.JellyGame.AspectOverride = 0f;
+return sb.ToString();
