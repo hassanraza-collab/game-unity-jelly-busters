@@ -45,7 +45,8 @@ Shader "JellyBusters/CellSprite"
                     float3 h = rgb2hsv(col);
                     float toward = 0.75 - h.x;                         // shortest way round the hue circle to purple (270 deg)
                     toward -= round(toward);
-                    h.x = frac(h.x + toward * saturate(d * d * 0.28 / max(abs(toward), 1e-3)));   // weak on bevels, strong on the front face
+                    float cool = smoothstep(0.25, 0.4, h.x) * (1.0 - smoothstep(0.62, 0.72, h.x));   // only cyan / blue / green shift
+                    h.x = frac(h.x + toward * cool * saturate(d * d * 0.28 / max(abs(toward), 1e-3)));   // warm hues (orange, yellow, pink) keep their hue
                     h.y = saturate(h.y + d * 0.6 * step(0.08, h.y));   // greys (white / charcoal) stay neutral
                     h.z *= 1.0 - d * 0.22;
                     c = hsv2rgb(h);
