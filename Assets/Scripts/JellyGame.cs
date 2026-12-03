@@ -3982,6 +3982,19 @@ namespace JellyBusters
 
 
         int lobbyMapLevel = -1;
+        readonly Dictionary<int, LevelData> previewCache = new Dictionary<int, LevelData>();
+        LevelData LevelForPreview(int n)
+        {
+            if (previewCache.TryGetValue(n, out var d)) return d;
+            d = RealLevels.Load(n);
+            if (d == null)
+            {
+                var tex = PictureLibrary.For(n);
+                if (tex != null) d = LevelGenerator.FromTexture(tex, ParamsFor(n));
+            }
+            previewCache[n] = d;
+            return d;
+        }
         void RefreshOriginalLobbyMap()
         {
             if (lobbyUi == null || lobbyMapLevel == levelNum) return;
@@ -3994,11 +4007,11 @@ namespace JellyBusters
                 var lt = node.Find("Level_Text_Holder/Level_Preview_Level_Text");
                 if (lt != null) lt.GetComponent<TMPro.TextMeshProUGUI>().text = n.ToString();
                 var img = node.Find("Level_Preview_Image_Holder/Level_Preview_Image");
-                var real = RealLevels.Load(n);
-                var tex0 = real == null ? PictureLibrary.For(n) : null;
-                if (img != null && (real != null || tex0 != null))
+                // preview = the level's own cell grid (real file, or the generated level the player will actually get)
+                var real = LevelForPreview(n);
+                if (img != null && real != null)
                 {
-                    var tex = real != null ? RealLevels.Preview(real) : PixelThumb(tex0, LevelParams.For(n).width);
+                    var tex = RealLevels.Preview(real);
                     var im = img.GetComponent<UnityEngine.UI.Image>();
                     im.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
                     im.preserveAspect = true;
