@@ -867,6 +867,15 @@ namespace JellyBusters
         const float BakeSize = 1.77f, BakePad = 1.16f;
         static readonly Quaternion BeltTilt = Quaternion.Euler(-70f, 0f, 0f);   // board_exit.mp4: top of the head, chin to the outside
 
+        readonly Dictionary<int, Vector3> meshOffsets = new Dictionary<int, Vector3>();
+        Vector3 MeshCentre(Quaternion tilt, float k)
+        {
+            Vector3 mn = Vector3.one * 1e9f, mx = -Vector3.one * 1e9f;
+            foreach (var v in jellyMesh.vertices) { var w = tilt * v; mn = Vector3.Min(mn, w); mx = Vector3.Max(mx, w); }
+            var c = (mn + mx) * 0.5f;
+            return new Vector3(-c.x * k, -c.y * k, 0f);
+        }
+
         void AttachMesh(Jelly j)
         {
             if (jellyMesh == null || jellyMat == null || jellyOutlineMat == null) return;
@@ -886,6 +895,7 @@ namespace JellyBusters
             go.transform.localRotation = MeshTilt;
             go.transform.localScale = Vector3.one * k;
             go.transform.localPosition = new Vector3(-ctr.x * k, -ctr.y * k, 0f);
+            if (!meshOffsets.ContainsKey(0)) { meshOffsets[0] = go.transform.localPosition; meshOffsets[1] = MeshCentre(BeltTilt, k); }
             j.mesh = smr;
             j.mpb = new MaterialPropertyBlock();
             j.sr.enabled = false;
@@ -911,8 +921,13 @@ namespace JellyBusters
             if (j.mesh.sortingOrder != j.sr.sortingOrder) j.mesh.sortingOrder = j.sr.sortingOrder;
             // real belt jellies are seen from above facing the board (horns toward the cubes, the mouth pouch bulging at them
             // on every shot, the face's dashes showing as they turn the corners); in the queue / holder they face the camera
-            var wantTilt = j.state == JState.Belt ? BeltTilt : MeshTilt;
-            if (j.mesh.transform.localRotation != wantTilt) j.mesh.transform.localRotation = wantTilt;
+            bool onBelt = j.state == JState.Belt;
+            var wantTilt = onBelt ? BeltTilt : MeshTilt;
+            if (j.mesh.transform.localRotation != wantTilt)
+            {
+                j.mesh.transform.localRotation = wantTilt;
+                j.mesh.transform.localPosition = meshOffsets[onBelt ? 1 : 0];   // each tilt keeps the body centred on the jelly's spot
+            }
             float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
             if (Mathf.Abs(dim - j.lastDim) > 0.01f) SetJellyColor(j);
             j.mesh.SetBlendShapeWeight(0, p.shoot);
