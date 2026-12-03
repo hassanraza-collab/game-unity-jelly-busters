@@ -394,13 +394,15 @@ namespace JellyBusters
         }
 
         // number like the real game: white, bold, thick dark outline all round
-        Label MakeOutlinedLabel(Transform parent, string text, float size, int order, Vector3 pos)
+        Label MakeOutlinedLabel(Transform parent, string text, float size, int order, Vector3 pos) { return MakeOutlinedLabel(parent, text, size, order, pos, Color.white, 0.42f); }
+
+        Label MakeOutlinedLabel(Transform parent, string text, float size, int order, Vector3 pos, Color col, float thick)
         {
             var root = new GameObject("label");
             root.transform.SetParent(parent, false);
             root.transform.localPosition = pos;
             var l = new Label();
-            float o = size * 0.42f;
+            float o = size * thick;
             var ring = new List<TextMesh>();
             for (int k = 0; k < 8; k++)
             {
@@ -409,7 +411,7 @@ namespace JellyBusters
             }
             l.ring = ring.ToArray();
             l.shadow = ring[6];
-            l.main = MakeText(root.transform, text, size, Color.white, order + 1, Vector3.zero);
+            l.main = MakeText(root.transform, text, size, col, order + 1, Vector3.zero);
             return l;
         }
 
@@ -2427,7 +2429,7 @@ namespace JellyBusters
         {
             if (dim)
             {
-                var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.72f));
+                var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.995f));
                 d.transform.localScale = new Vector3(60f, 60f, 1f);
             }
             MakeSliced(popupRoot, S("Art/Popup/GenericPopups_Base_Generic_BG"), centre, w, h, 201);
@@ -2444,7 +2446,7 @@ namespace JellyBusters
         SpriteRenderer GreenButton(Vector3 pos, float w, float h, string text, Action act, Sprite custom = null)
         {
             SpriteRenderer bs = custom != null ? MakeSprite(popupRoot, custom, pos, 0.7f, 202) : MakeSliced(popupRoot, S("Art/Popup/Green_Button"), pos, w, h, 202);
-            MakeLabel(popupRoot, text, text.Length > 12 ? 0.055f : 0.065f, Color.white, 204, pos + new Vector3(0, 0.02f, 0));
+            MakeOutlinedLabel(popupRoot, text, text.Length > 12 ? 0.075f : 0.1f, 205, pos + new Vector3(0, 0.02f, 0), Color.white, 0.3f);
             popupButtons.Add(new Btn { sr = bs, act = act, go = bs.gameObject });
             return bs;
         }
@@ -2452,7 +2454,8 @@ namespace JellyBusters
         void CloseButton(Vector3 pos, Action onClose)
         {
             lastClosePos = pos;
-            var x = MakeSprite(popupRoot, S("Art/UI/Button_Close"), pos, 0.55f, 206);
+            var cs = S("Art/Popup/Close_ButtonRevamp") ?? S("Art/UI/Button_Close");
+            var x = MakeSprite(popupRoot, cs, pos, (90 * 0.010375f) / cs.bounds.size.x, 206);
             popupButtons.Add(new Btn { sr = x, act = onClose, go = x.gameObject });
         }
 
@@ -2777,7 +2780,7 @@ namespace JellyBusters
             ClearPopup();
             celebRoot = new GameObject("Celebration").transform;
             celebRoot.SetParent(popupRoot, false);
-            var d = MakeSprite(celebRoot, whiteSprite, Vector3.zero, 1f, 210, new Color(0, 0, 0, 0.86f));
+            var d = MakeSprite(celebRoot, whiteSprite, Vector3.zero, 1f, 210, new Color(0, 0, 0, 0.995f));
             d.transform.localScale = new Vector3(60f, 60f, 1f);
             var glow = MakeSprite(celebRoot, circleSprite, new Vector3(0, 0.6f, 0), 1f, 211, new Color(1f, 0.75f, 0.25f, 0.18f));
             glow.transform.localScale = Vector3.one * (5.5f / circleSprite.bounds.size.x);
@@ -2807,40 +2810,58 @@ namespace JellyBusters
         // Real win screen (video): the celebration stays; a progress bar to the next unlock slides in (booster icon at each
         // end, "n/m"), then a green "Claim (coin) 30" button. No separate popup panel.
         static readonly int[] UnlockAt = { 5, 7, 9, 11, 13, 17, 20, 23, 27 };
+        // Real win screen (BlueStacks, 900 x 1600): gold "SUPERB!" at y 145, the Jelly Busters logo (428 x 212 at y 328),
+        // an "Up Next" panel (664 x 205 at y 1133) with a progress bar to the next unlock and its icon, then two buttons:
+        // green "Claim (coin) 30" at (272, 1365) and blue "Claim x2 (coin) 60" at (627, 1365), each 318 x 160.
+        static readonly string[] UnlockIcon = { "Art/UI/Booster_Icon_Propeller", "Art/UI/Booster_Icon_Claw", "Art/UI/Booster_Icon_Claw", "Art/UI/Booster_Icon_Merger", "Art/UI/Booster_Icon_Add_Slot", "Art/Popup/Prebooster_Firework", "Art/Popup/Prebooster_Joker", "Art/Popup/Prebooster_ExtraSkateboard", "Art/Popup/Streak_Bubble_Locked" };
         void ShowWin()
         {
             var r = ApplyWinMeta(levelNum);
             if (celebRoot == null) ShowCelebration();
+            if (celebJelly != null) celebJelly.gameObject.SetActive(false);
             float k = 0.010375f;
-            // progress to the next unlock
-            int prev = 1, next = UnlockAt[UnlockAt.Length - 1];
-            foreach (var u in UnlockAt) { if (u > levelNum) { next = u; break; } prev = u; }
+            if (celebWord != null) celebWord.position = P9(450, 145);
+            var logo = S("Art/Popup/JB_Logo");
+            if (logo != null) MakeSprite(celebRoot, logo, P9(450, 328), (428 * k) / logo.bounds.size.x, 214);
+            int prev = 1, next = UnlockAt[UnlockAt.Length - 1], ni = UnlockAt.Length - 1;
+            for (int i = 0; i < UnlockAt.Length; i++) { if (UnlockAt[i] > levelNum) { next = UnlockAt[i]; ni = i; break; } prev = UnlockAt[i]; }
             int span = Mathf.Max(1, next - prev), done = Mathf.Clamp(levelNum + 1 - prev, 0, span);
-            var bar = new GameObject("UnlockBar").transform;
-            bar.SetParent(celebRoot, false);
-            MakeRoundRect(bar, P9(450, 1080), 560 * k, 46 * k, 0.24f, new Color(0.05f, 0.05f, 0.08f), 215);
-            MakeRoundRect(bar, P9(450 - 270 * (1f - done / (float)span) , 1080), 540 * k * done / span + 0.01f, 32 * k, 0.17f, new Color(0.35f, 0.82f, 0.2f), 216);
-            MakeLabel(bar, done + "/" + span, 0.05f, Color.white, 217, P9(450, 1080));
-            MakeSprite(bar, circleSprite, P9(150, 1080), (90 * k) / circleSprite.bounds.size.x, 216, new Color(0.93f, 0.9f, 0.85f));
-            MakeSprite(bar, circleSprite, P9(750, 1080), (90 * k) / circleSprite.bounds.size.x, 216, new Color(0.93f, 0.9f, 0.85f));
-            var ic = S("Art/UI/Booster_Icon_Propeller");
-            if (ic != null) MakeSprite(bar, ic, P9(750, 1080), (70 * k) / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 217);
-            // claim button
-            var pos = P9(450, 1290);
-            var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), pos, 300 * k, 120 * k, 218);
-            MakeLabel(popupRoot, "Claim", 0.075f, Color.white, 220, pos + new Vector3(0, 0.16f, 0));
-            var coin = S("Art/UI/Coin_1");
-            MakeSprite(popupRoot, coin, pos + new Vector3(-0.3f, -0.22f, 0), (44 * k) / coin.bounds.size.x, 220);
-            MakeLabel(popupRoot, r.coins.ToString(), 0.06f, Color.white, 220, pos + new Vector3(0.22f, -0.21f, 0));
-            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = () =>
+            MakeSliced(celebRoot, S("Art/Popup/GenericPopups_Base_NormalRevamp"), P9(450, 1133), 664 * k, 205 * k, 215);
+            MakeOutlinedLabel(celebRoot, "Up Next", 0.075f, 217, P9(450, 1083), Color.white, 0.28f);
+            MakeRoundRect(celebRoot, P9(409, 1147), 462 * k, 66 * k, 0.33f, new Color(0.98f, 0.66f, 0.2f), 216);
+            MakeRoundRect(celebRoot, P9(409, 1147), 446 * k, 52 * k, 0.26f, new Color(0.17f, 0.17f, 0.62f), 217);
+            if (done > 0) MakeRoundRect(celebRoot, P9(186 + 223 * done / (float)span, 1147), 446 * k * done / span, 52 * k, 0.26f, new Color(0.35f, 0.82f, 0.2f), 218);
+            MakeOutlinedLabel(celebRoot, done + "/" + span, 0.075f, 219, P9(450, 1147), Color.white, 0.28f);
+            var ic = S(UnlockIcon[ni]);
+            if (ic != null) MakeSprite(celebRoot, ic, P9(670, 1135), (115 * k) / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 220);
+            Action claim = () =>
             {
                 coins += r.coins;
                 PlayerPrefs.SetInt("coins", coins);
                 Play("Coin");
                 if (levelNum >= PreUnlock[0] && levelNum % 3 == 0) SetPreStock(levelNum / 3 % 3, PreStock(levelNum / 3 % 3) + 1);
                 GoToLevel(levelNum + 1);
-            } });
+            };
+            Action claim2 = () => { coins += r.coins; claim(); };      // clone: double without an ad
+            WinButton(P9(272, 1365), "Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp", "Claim", r.coins, claim, false);
+            WinButton(P9(627, 1365), "Art/Popup/Blue_Button", "Claim x2", r.coins * 2, claim2, true);
             Play("BarAppear");
+        }
+
+        void WinButton(Vector3 pos, string art, string text, int amount, Action act, bool video)
+        {
+            float k = 0.010375f;
+            var bs = MakeSliced(popupRoot, S(art), pos, 318 * k, 160 * k, 221);
+            MakeOutlinedLabel(popupRoot, text, 0.085f, 223, pos + new Vector3(0, 0.33f, 0), Color.white, 0.3f);
+            var coin = S("Art/UI/Coin_1");
+            MakeSprite(popupRoot, coin, pos + new Vector3(-0.35f, -0.2f, 0), (50 * k) / coin.bounds.size.x, 223);
+            MakeOutlinedLabel(popupRoot, amount.ToString(), 0.085f, 223, pos + new Vector3(0.25f, -0.18f, 0), Color.white, 0.3f);
+            if (video)
+            {
+                var vi = S("Art/Popup/Popup_Button_RV_IconRevamp");
+                if (vi != null) MakeSprite(popupRoot, vi, pos + new Vector3(-1.4f, 0.78f, 0), (62 * k) / vi.bounds.size.x, 224);
+            }
+            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = act });
         }
 
         void ShowAllClear()
@@ -2880,11 +2901,11 @@ namespace JellyBusters
             if (art != null) MakeSprite(popupRoot, art, P9(450, 540), (355 * k) / art.bounds.size.x, 204);
             MakeLabel(popupRoot, "Clear the conveyor and free\nup a slot to keep playing!", 0.055f, new Color(0.3f, 0.08f, 0.02f), 205, P9(450, 717));
             var pos = P9(450, 890);
-            var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), pos, 455 * k, 160 * k, 203);
-            MakeLabel(popupRoot, "Play On", 0.1f, Color.white, 205, P9(352, 892));
+            var bs = MakeSliced(popupRoot, S("Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp"), pos, 455 * k, 160 * k, 203);
+            MakeOutlinedLabel(popupRoot, "Play On", 0.1f, 205, P9(345, 894), Color.white, 0.3f);
             var coin = S("Art/UI/Coin_1");
-            MakeSprite(popupRoot, coin, P9(495, 890), (62 * k) / coin.bounds.size.x, 205);
-            MakeLabel(popupRoot, PlayOnCost.ToString(), 0.1f, Color.white, 205, P9(590, 892));
+            MakeSprite(popupRoot, coin, P9(497, 890), (60 * k) / coin.bounds.size.x, 206);
+            MakeOutlinedLabel(popupRoot, PlayOnCost.ToString(), 0.1f, 205, P9(595, 894), Color.white, 0.3f);
             popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
             MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
             outOfSpaceOpen = true;
@@ -2893,32 +2914,27 @@ namespace JellyBusters
 
         // Blue card measured on the real game (900 x 1600): body x 130-768, y 302-1242; beige inset x 180-720;
         // ribbon title at y 370; red X 86 px at (753, 420); green button 350 x 106 at y 1071.
+        // Built from the original revamp art (areyousure/uirevamp): blue body GenericPopups_Base_NormalRevamp (9-slice),
+        // beige inset PrelevelPopup_CentralBGRevamp, ribbon Header_Normal_GenericRevamp, Close_ButtonRevamp, tall green
+        // Popup_Tall_PlayOn_Button_GreenRevamp. Sizes from the real 900 x 1600 screenshots.
         void BlueCard(float top, float bottom, float insetTop, float insetBottom, string title, Action onClose)
         {
-            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.82f));
+            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.995f));
             d.transform.localScale = new Vector3(60f, 60f, 1f);
             float k = 0.010375f;
-            Vector3 c = P9(449, (top + bottom) * 0.5f);
-            float w = 638 * k, h = (bottom - top) * k;
-            MakeRoundRect(popupRoot, c + new Vector3(0, -0.08f, 0), w + 0.1f, h + 0.06f, 0.55f, new Color(0.03f, 0.08f, 0.45f), 201);
-            MakeRoundRect(popupRoot, c, w, h, 0.55f, new Color(0.1f, 0.3f, 0.95f), 201);
-            MakeRoundRect(popupRoot, c + new Vector3(0, 0.05f, 0), w - 0.16f, h - 0.16f, 0.48f, new Color(0.13f, 0.38f, 1f), 201);
-            Vector3 ic = P9(450, (insetTop + insetBottom) * 0.5f);
-            float ih = (insetBottom - insetTop) * k;
-            MakeRoundRect(popupRoot, ic + new Vector3(0, -0.05f, 0), 548 * k, ih + 0.06f, 0.36f, new Color(0.04f, 0.12f, 0.55f), 202);
-            MakeRoundRect(popupRoot, ic, 540 * k, ih, 0.34f, new Color(0.84f, 0.62f, 0.36f), 202);
-            MakeRoundRect(popupRoot, ic + new Vector3(0, -0.02f, 0), 524 * k, ih - 0.08f, 0.3f, new Color(1f, 0.87f, 0.64f), 202);
-            var hs = S("Art/Popup/GenericPopups_Base_Generic_Header");
-            MakeSliced(popupRoot, hs, P9(450, top + 75), 470 * k, 175 * k, 203);
-            MakeLabel(popupRoot, title, title.Length > 12 ? 0.085f : 0.1f, Color.white, 205, P9(450, top + 65));
+            MakeSliced(popupRoot, S("Art/Popup/GenericPopups_Base_NormalRevamp"), P9(449, (top + bottom) * 0.5f + 10), 670 * k, (bottom - top + 40) * k, 201);
+            MakeSliced(popupRoot, S("Art/Popup/PrelevelPopup_CentralBGRevamp"), P9(450, (insetTop + insetBottom) * 0.5f), 540 * k, (insetBottom - insetTop) * k, 202);
+            var hs = S("Art/Popup/Header_Normal_GenericRevamp");
+            MakeSprite(popupRoot, hs, P9(450, top + 62), (520 * k) / hs.bounds.size.x, 203);
+            MakeOutlinedLabel(popupRoot, title, title.Length > 12 ? 0.105f : 0.12f, 205, P9(450, top + 58), Color.white, 0.32f);
             if (onClose != null) CloseButton(P9(753, top + 118), onClose);
         }
 
         void BigButton(Vector3 pos, float w, float h, string text, Action act, bool red = false)
         {
-            var spr = S(red ? "Art/Popup/Red_Button" : "Art/Popup/Green_Button");
+            var spr = S(red ? "Art/Popup/Red_Button" : "Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp");
             var bs = MakeSliced(popupRoot, spr, pos, w, h, 203);
-            MakeLabel(popupRoot, text, 0.11f, Color.white, 205, pos + new Vector3(0, 0.02f, 0));
+            MakeOutlinedLabel(popupRoot, text, 0.14f, 205, pos + new Vector3(0, 0.04f, 0), Color.white, 0.3f);
             popupButtons.Add(new Btn { sr = bs, act = act, go = bs.gameObject });
         }
 
@@ -2936,11 +2952,11 @@ namespace JellyBusters
             else
             {
                 float k = 0.010375f;
-                var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), P9(450, 890), 455 * k, 160 * k, 203);
-                MakeLabel(popupRoot, "Play On", 0.1f, Color.white, 205, P9(352, 892));
+                var bs = MakeSliced(popupRoot, S("Art/Popup/Popup_Tall_PlayOn_Button_GreenRevamp"), P9(450, 890), 455 * k, 160 * k, 203);
+                MakeOutlinedLabel(popupRoot, "Play On", 0.1f, 205, P9(345, 894), Color.white, 0.3f);
                 var coin = S("Art/UI/Coin_1");
-                MakeSprite(popupRoot, coin, P9(495, 890), (62 * k) / coin.bounds.size.x, 205);
-                MakeLabel(popupRoot, PlayOnCost.ToString(), 0.1f, Color.white, 205, P9(590, 892));
+                MakeSprite(popupRoot, coin, P9(497, 890), (60 * k) / coin.bounds.size.x, 206);
+                MakeOutlinedLabel(popupRoot, PlayOnCost.ToString(), 0.1f, 205, P9(595, 894), Color.white, 0.3f);
                 popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
                 MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
             }
@@ -3038,14 +3054,14 @@ namespace JellyBusters
         {
             if (gstate != GState.Playing) return;
             ClearPopup();
-            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.8f));
+            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.995f));
             d.transform.localScale = new Vector3(60f, 60f, 1f);
             MakeSliced(popupRoot, S("Art/Popup/GenericPopups_Base_Generic_BG"), P9(450, 780), 650 * 0.010375f, 660 * 0.010375f, 201);
             var div = MakeSprite(popupRoot, whiteSprite, P9(450, 718), 1f, 202, new Color(0.93f, 0.86f, 0.78f));
             div.transform.localScale = new Vector3(600 * 0.010375f, 0.04f, 1f);
             var hs = S("Art/Popup/GenericPopups_Base_Generic_Header");
             MakeSliced(popupRoot, hs, P9(450, 430), 500 * 0.010375f, 190 * 0.010375f, 203);
-            MakeLabel(popupRoot, "Game Paused", 0.085f, Color.white, 205, P9(450, 415));
+            MakeOutlinedLabel(popupRoot, "Game Paused", 0.105f, 205, P9(450, 415), Color.white, 0.3f);
             string[] on = { "Pause_Music_On", "Pause_Sound_On", "Pause_Haptic_On", "Pause_Support" };
             string[] off = { "Pause_Music_Off", "Pause_Sound_Off", "Pause_Haptic_Off", "Pause_Support" };
             float[] bx = { 245, 380, 517, 653 };
@@ -3067,7 +3083,7 @@ namespace JellyBusters
             }
             GreenButton(P9(450, 805), 490 * 0.010375f, 120 * 0.010375f, "Continue", ClearPopup);
             var rb = MakeSliced(popupRoot, S("Art/Popup/Red_Button"), P9(450, 950), 490 * 0.010375f, 120 * 0.010375f, 202);
-            MakeLabel(popupRoot, "Quit", 0.065f, Color.white, 204, P9(450, 952));
+            MakeOutlinedLabel(popupRoot, "Quit", 0.1f, 205, P9(450, 952), Color.white, 0.3f);
             popupButtons.Add(new Btn { sr = rb, go = rb.gameObject, act = () => ShowAreYouSureFor(true) });
             CloseButton(P9(745, 470), ClearPopup);
             popupOpenT = -10f;                             // real: no open animation

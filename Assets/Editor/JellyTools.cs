@@ -41,6 +41,12 @@ public class ArtImporter : AssetPostprocessor
             case "GenericPopups_Base_Generic_BG": b = new Vector4(511, 386, 511, 360); ppu = 190; return true;
             case "Green_Button": b = new Vector4(38, 85, 39, 71); ppu = 170; return true;
             case "Red_Button": b = new Vector4(110, 93, 110, 93); ppu = 210; return true;
+            case "Blue_Button": b = new Vector4(110, 93, 110, 93); ppu = 210; return true;
+            case "GenericPopups_Base_NormalRevamp": b = new Vector4(512, 372, 512, 372); ppu = 160; return true;
+            case "PrelevelPopup_CentralBGRevamp": b = new Vector4(124, 124, 124, 124); ppu = 160; return true;
+            case "Popup_Tall_PlayOn_Button_GreenRevamp": b = new Vector4(105, 98, 105, 98); ppu = 160; return true;
+            case "Popup_Tall_PlayOn_Button_OrangeRevamp": b = new Vector4(105, 98, 105, 98); ppu = 160; return true;
+            case "Button_FrameRevamp": b = new Vector4(115, 115, 115, 115); ppu = 160; return true;
         }
         b = Vector4.zero; ppu = 100; return false;
     }
@@ -1099,5 +1105,28 @@ public static class JellyTools
         var sb = new System.Text.StringBuilder();
         for (int c = 0; c < L.columns.Length; c++) { sb.Append(" col" + c + ":"); for (int r = 0; r < Mathf.Min(6, L.columns[c].Count); r++) { var j = L.columns[c][r]; sb.Append(" " + j.color + "/" + j.ammo + (j.group >= 0 ? "g" + j.group : "") + (j.ice > 0 ? "i" + j.ice : "") + (j.cone > 0 ? "c" + j.cone : "") + (j.hidden ? "h" : "")); } }
         Debug.Log("PLANPROBE solve=" + solve + " nodes=" + st + " plan=" + plan + " holder=" + L.holderSlots + sb);
+    }
+
+    /// <summary>Renders our panels at 900x1600 for side-by-side checks with docs/reference/ui/real_*.png.</summary>
+    public static void BatchPanelShots()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 16);
+        PlayerPrefs.SetInt("ftue_ice", 1);
+        JellyGame.AspectOverride = 9f / 16f;
+        Directory.CreateDirectory("Logs/panels");
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        const float dt = 1f / 30f;
+        System.Action<float> run = secs => { for (float t = 0; t < secs; t += dt) g.Tick(dt); };
+        capW = 900; capH = 1600;
+        run(1f);
+        g.DebugShowPause(); run(0.3f); Capture(g.Cam, "Logs/panels/ours_pause.png"); g.DebugClosePopup();
+        g.DebugFail(); run(1f); Capture(g.Cam, "Logs/panels/ours_out_of_space.png");
+        g.TapWorld(JellyGame.PopupClosePos); run(0.3f); Capture(g.Cam, "Logs/panels/ours_areyousure.png");
+        g.TapWorld(JellyGame.PopupClosePos); run(0.3f); Capture(g.Cam, "Logs/panels/ours_levelcard.png");
+        g.LoadLevel(2); run(0.6f); g.DebugWin(); run(2.6f); Capture(g.Cam, "Logs/panels/ours_win.png");
+        capW = 540; capH = 960;
+        Debug.Log("PANELS DONE");
     }
 }
