@@ -574,26 +574,27 @@ public static class JellyTools
         g.TapWorld(JellyGame.PreSlotPos(1));          // joker is locked until 20: must stay unselected
         g.TapWorld(JellyGame.PrePlayPos);
         run(0.3f);
-        check("level starts and the firework (only) is in the holder", g.CurrentScreen == JellyGame.GameScreen.Game && g.FireworkCount == 1 && g.JokerCount == 0);
+        check("level starts and the firework (only) waits in the queue", g.CurrentScreen == JellyGame.GameScreen.Game && g.FireworkQueued == 1 && g.JokerCount == 0);
         check("firework stock used (3 -> 2), locked joker untouched", g.PreStockOf(0) == 2 && g.PreStockOf(1) == 3);
         Capture(g.Cam, "Logs/shots/pre_start.png");
-        run(0.6f);
+        run(1.3f);                                   // the card's Continue pops in at 0.67 s (Popup_In_VisualFrame)
         check("first Firework use shows its tutorial card", g.PopupOpen);
-        g.TapWorld(JellyGame.PopupButtonPos);       // Continue
+        g.TapWorld(g.UiPopupButtonPos("ContinueButton"));   // the original card's Continue
         run(0.3f);
         check("Continue closes the tutorial card", !g.PopupOpen);
 
         int cells0 = g.CellsLeft;
-        g.TapWorld(g.HolderItemPos(true));
+        g.DebugFireworkToFront();
+        g.TapWorld(g.FireworkPos);
         run(1f);
-        check("firework destroys an area of cells (" + cells0 + " -> " + g.CellsLeft + ")", g.CellsLeft < cells0 - 5 && g.FireworkCount == 0);
+        check("firework launches and blasts a 3x3 area (" + cells0 + " -> " + g.CellsLeft + ")", g.CellsLeft <= cells0 - 5 && g.CellsLeft >= cells0 - 9 && g.FireworkQueued == 0);
 
         // a later level unlocks all three
         g.DebugGoToLevelForTest(23);
         g.TapWorld(JellyGame.PreSlotPos(1)); g.TapWorld(JellyGame.PreSlotPos(2));
         g.TapWorld(JellyGame.PrePlayPos);
         run(0.3f);
-        check("joker is in the holder and the holder has an extra slot", g.JokerCount == 1 && g.HolderCap == 6);
+        check("joker is in the holder and the belt has an extra skateboard (6/6)", g.JokerCount == 1 && g.HolderCap == 5 && g.BeltCap == 6);
         int c1 = g.CellsLeft;
         g.TapWorld(g.HolderItemPos(false));            // joker
         bool hit = runUntil(() => g.CellsLeft < c1, 60f);
@@ -609,7 +610,7 @@ public static class JellyTools
         g.TapWorld(JellyGame.LobbyPlayPos);
         g.TapWorld(JellyGame.PreSlotPos(1)); g.TapWorld(JellyGame.PreSlotPos(2));
         g.TapWorld(JellyGame.PrePlayPos);
-        check("second run: joker in holder and 6 slots", g.JokerCount == 1 && g.HolderCap == 6);
+        check("second run: joker in holder and 6 skateboards", g.JokerCount == 1 && g.BeltCap == 6);
         g.auto = true;
         bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3500f);
         Debug.Log("PREDBG end: " + g.DebugState() + " jokers=" + g.JokerCount);

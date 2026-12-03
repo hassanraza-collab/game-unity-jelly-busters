@@ -95,7 +95,7 @@ namespace JellyBusters
         static float BeltSpeed { get { return BeltGeometry.Speed; } }
         static float EntrySpacing { get { return BeltGeometry.EntrySpacing; } }
         readonly ScenarioPlayer scen = new ScenarioPlayer();
-        const int BeltCapacity = 5;
+        int BeltCapacity = 5;            // 6 with the Extra Skateboard pre-booster (belt counter 6/6)
         // Measured on the real game (BlueStacks, 900x1600) and the original Level View prefab: camera ortho size 8.3,
         // holder slots / queue rows / queue columns all 1.3 apart, holder at y -3.25, first queue row at y -4.5.
         const float HolderY = -3.25f;
@@ -767,6 +767,7 @@ namespace JellyBusters
         public void LoadLevel(int n)
         {
             levelNum = Mathf.Max(1, n);
+            BeltCapacity = 5;
             PlayerPrefs.SetInt("level", levelNum);
             ClearLevel();
 
@@ -2751,6 +2752,8 @@ namespace JellyBusters
         }
         string predictMove;
 
+        public static int AutoBudgetMul = 1;   // tools: deeper search when solving a hard level offline
+        public readonly List<string> autoMoves = new List<string>();   // what the auto player tapped (q<col> / h<slot>)
         void AutoStep(float dt)
         {
             autoTimer -= dt;
@@ -2765,8 +2768,8 @@ namespace JellyBusters
             }
 
             List<Jelly> unit;
-            bool planned = PlanLive(out unit, 12000, true);
-            if (planned && LevelGenerator.LastUsedFallback) planned = PlanLive(out unit, 80000, true);   // search deeper before guessing
+            bool planned = PlanLive(out unit, 12000 * AutoBudgetMul, true);
+            if (planned && LevelGenerator.LastUsedFallback) planned = PlanLive(out unit, 80000 * AutoBudgetMul, true);   // search deeper before guessing
             if (planned)
             {
                 if (LevelGenerator.LastUsedFallback) Debug.Log("AUTOFALLBACK " + DebugState() + " wallHp=" + (grid.walls.Length > 0 ? WallHpTotal : 0) + " unit=" + unit.Count + " nodes=" + LevelGenerator.LastNodes);
@@ -2778,6 +2781,7 @@ namespace JellyBusters
                 predictRemaining = fastLoop ? -1 : sim.remaining;
                 predictedSumm = LevelGenerator.LastUsedFallback ? null : LevelGenerator.LastPredicted;
                 predictMove = string.Join(",", System.Array.ConvertAll(cs, x => x.ToString())) + " ammo " + string.Join(",", System.Array.ConvertAll(am, x => x.ToString()));
+                autoMoves.Add(unit[0].state == JState.Queue ? "q" + unit[0].col : "h" + unit[0].slot);
                 TrySend(unit, false);
                 return;
             }
@@ -3085,9 +3089,12 @@ namespace JellyBusters
         {
             if (preSel[2] && PreStock(2) > 0)
             {
+                // original PreBoosterTutorial_ExtraSkateboard: "Add an extra skateboard to your conveyor to carry more jellies
+                // at once!" - the belt counter goes 5/5 -> 6/6 with a "+1" pop (ExtraSkateboardPreboosterAnim), holder unchanged
                 SetPreStock(2, PreStock(2) - 1);
-                holderCap = Mathf.Min(7, holderCap + 1);
-                LayoutHolderSlots();
+                BeltCapacity = 6;
+                skateStackShown = -1;
+                if (beltCounter != null) { var lr = beltCounter.main.transform.parent; FloatText("+1", lr.position + new Vector3(0.1f, 0.4f, 0f)); }
             }
             if (preSel[1] && PreStock(1) > 0)
             {
@@ -5171,7 +5178,7 @@ namespace JellyBusters
         readonly List<FloatTextFx> floatTexts = new List<FloatTextFx>();
         void FloatText(string text, Vector3 at)
         {
-            var l = MakeOutlinedLabel(lobbyRoot, text, 0.07f, 92, at);
+            var l = MakeOutlinedLabel(CurrentScreen == GameScreen.Game ? uiRoot : lobbyRoot, text, 0.07f, 92, at);
             floatTexts.Add(new FloatTextFx { l = l, t = l.main.transform.parent, from = at, t0 = Now });
         }
         void UpdateFloatTexts()
@@ -5588,6 +5595,16 @@ namespace JellyBusters
         public static Vector3 PrePlayPos { get { return Instance != null && Instance.uiPlayButton != null ? UiCenter(Instance.uiPlayButton) : P9(448, 1096); } }
         public int PreStockOf(int i) { return PreStock(i); }
         public void SetPreStockForTest(int i, int v) { SetPreStock(i, v); }
+        public int BeltCap { get { return BeltCapacity; } }
+        public Vector3 UiPopupButtonPos(string name) { var t = uiPopup != null ? FindDeep(uiPopup.transform, name) as RectTransform : null; return t != null ? UiCenter(t) : Vector3.zero; }
+        public int FireworkQueued { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Queue) n++; return n; } }
+        public Vector3 FireworkPos { get { foreach (var j in jellies) if (j.firework && j.state == JState.Queue) return j.home; return Vector3.zero; } }
+        public void DebugFireworkToFront()
+        {
+            for (int c = 0; c < columns.Length; c++)
+                for (int r = 0; r < columns[c].Count; r++)
+                    if (columns[c][r].firework) { var j = columns[c][r]; columns[c].RemoveAt(r); columns[c].Insert(0, j); LayoutColumn(c, true); return; }
+        }
         public int FireworkCount { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Holder) n++; return n; } }
         public int JokerCount { get { int n = 0; foreach (var j in jellies) if (j.color == BoardGrid.JOKER && j.state != JState.Gone) n++; return n; } }
         public Vector3 HolderItemPos(bool firework) { foreach (var j in jellies) if (j.state == JState.Holder && (j.firework == firework) && (firework || j.color == BoardGrid.JOKER)) return j.home; return Vector3.zero; }
