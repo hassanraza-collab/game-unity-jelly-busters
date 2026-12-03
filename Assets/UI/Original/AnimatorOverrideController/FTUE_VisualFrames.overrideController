@@ -1,0 +1,15 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FTUE_VisualFrames
+  m_Controller: {fileID: 9100000, guid: a437eaaf49f0cd445a14cfec483f77ea, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: 1413dcbdc36b1394faaaddf3dcdd802c, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 5b10ebdeb60247a43a5fc74ef99c9e69, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5e2fe8755f4dda1469839dd2fffa41db, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 04593072fd9b5474fb993b375043f027, type: 2}

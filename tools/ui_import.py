@@ -118,6 +118,7 @@ def copy_deps(rel, idx, copied):
 
 
 FACE_TEX = {}
+KEEP_LEGACY = os.environ.get('KEEP_LEGACY') == '1'
 
 
 def mat_style(path):
@@ -164,7 +165,7 @@ def main(src_rel, out_rel):
         t, fid = re.match(r'--- !u!(\d+) &(-?\d+)', hdr).groups()
         if 'stripped' in hdr:                # placeholder for an object of a nested prefab instance
             kept.append([t, fid, hdr, body]); continue
-        if t == '111':                       # legacy Animation
+        if t == '111' and not KEEP_LEGACY:   # legacy Animation (kept with KEEP_LEGACY=1: built-in, its clips are copied)
             strip.add(fid); continue
         if t == '114':
             m = re.search(r'm_Script: \{fileID: (-?\d+), guid: ([0-9a-f]+), type: \d\}', body)

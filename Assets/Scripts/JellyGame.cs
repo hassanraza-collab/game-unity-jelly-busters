@@ -2763,11 +2763,12 @@ namespace JellyBusters
             Schedule(0.5f, ShowDeadlock);
         }
 
+        // not in the real game (its levels never dead-lock); shown on the original Are You Sure popup with the lose-a-life
+        // picture instead of a hand-built panel
         void ShowDeadlock()
         {
             Action lose = () => { LoseLife(); ShowLevelCard(); };
-            OpenPopup("No Moves Left!", "No jelly can reach the remaining cells.", lose,
-                new PopBtn { text = "Continue", act = lose });
+            ShowAysPopup("No Moves Left!", "UI/LoseALifeImage", true, lose, lose, "Continue");
         }
 
         // ---- pre-boosters (unlock at levels 17 / 20 / 23; effects INFERRED from the original's code names) ----------------
@@ -3090,15 +3091,21 @@ namespace JellyBusters
             }
             if (levelNum == 1 && PlayerPrefs.GetInt("ftue_first", 0) == 0 && columns != null && columns.Length > 0 && columns[0].Count > 0)
             {
+                // the original JB_Tutorial_Main_Flow_Phase_1: tooltip window 01 ("Pick a Jelly...", TooltipFrame with the jelly
+                // avatar) opening with CTRL_BoosterTutorialFrame Open -> Idle, and the V2 hand (In -> Idle) on the jelly
                 ftueTarget = columns[0][0];
-                ftueRoot = new GameObject("FTUE").transform;
-                ftueRoot.SetParent(uiRoot, false);
-                MakeSliced(ftueRoot, S("Art/Popup/GenericPopups_Base_Generic_BG"), new Vector3(0.4f, 3.2f, 0), 6.2f, 1.6f, 80);
-                MakeLabel(ftueRoot, "Pick a Jelly and start\nclearing cubes!", 0.05f, new Color(0.15f, 0.2f, 0.55f), 81, new Vector3(0.8f, 3.2f, 0));
-                var hj = MakeSprite(ftueRoot, S("Art/Jellies/Jelly_0"), new Vector3(-2.1f, 3.2f, 0), 0.55f, 81);
-                var hand = MakeSprite(ftueRoot, S("Art/Popup/FTUE_hand_arrow"), ftueTarget.home, 0.6f, 82);
-                hand.name = "hand";
+                ftueRoot = InstantiateUi("UI/Ftue1", uiRoot, 85).transform;
+                foreach (var t in ftueRoot.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "RaycastBlocker" || t.name == "Background_001" || t.name == "Background _002" || t.name == "Tutorial_Test_Window_02" ||
+                        t.name == "Tutorial_Test_Window_03" || t.name == "ArrowHolder" || t.name == "TapToContinue_Text" || (t.name == "Image" && t.parent != null && t.parent.name == "TutorialCanvas"))
+                        t.gameObject.SetActive(false);
+                DriveAnimators(ftueRoot);
+                var win = FindDeep(ftueRoot, "Tutorial_Text_Window_01"); win.gameObject.SetActive(true);
+                var wa = win.GetComponent<Animator>(); PlayAnim(wa, "Open", 1f); Schedule(0.6f, () => { if (wa != null) PlayAnim(wa, "Idle", 0f); });
+                var hh = FindDeep(ftueRoot, "HandHolder"); hh.gameObject.SetActive(true);
+                var ha = hh.GetComponent<Animator>(); PlayAnim(ha, "FTUE_Hand_V2_In", 1f); Schedule(0.5f, () => { if (ha != null) PlayAnim(ha, "FTUE_Hand_V2_Idle", 0f); });
                 ftueT = Now;
+                UpdateFtue();
             }
         }
 
@@ -3110,20 +3117,21 @@ namespace JellyBusters
                 PlayerPrefs.SetInt("ftue_first", 1);
                 Kill(ftueRoot.gameObject); ftueRoot = null; ftueTarget = null; return;
             }
-            var hand = ftueRoot.Find("hand");
-            if (hand != null) { hand.position = ftueTarget.home + new Vector3(0.2f, -0.95f - Mathf.Abs(Mathf.Sin((Now - ftueT) * 3.5f)) * 0.25f, 0); hand.localScale = Vector3.one * 0.38f; }
+            var hp = FindDeep(ftueRoot, "HandParent");
+            if (hp != null) hp.position = ftueTarget.home + new Vector3(0.35f, -0.45f, 0f);   // fingertip on the jelly (the clip moves the hand)
         }
 
+        // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
+        // ribbon title, animated demo, description, framed Continue
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();
-            PopupPanel(new Vector3(0, 1.0f, 0), 7.0f, 6.0f, "New Blocker!");
-            var ic = S("Art/Popup/" + FeatureIcon[i]);
-            if (ic != null) { var sr = MakeSprite(popupRoot, ic, new Vector3(0, 1.6f, 0), 1f, 203); sr.transform.localScale = Vector3.one * (2.6f / ic.bounds.size.x); }
-            MakeLabel(popupRoot, FeatureTitle[i], 0.075f, new Color(0.1f, 0.25f, 0.7f), 204, new Vector3(0, 0.05f, 0));
-            MakeLabel(popupRoot, FeatureText[i], 0.045f, new Color(0.42f, 0.16f, 0.08f), 204, new Vector3(0, -0.55f, 0));
-            GreenButton(new Vector3(0, -1.45f, 0), 4.6f, 1.1f, "Continue", ClearPopup);
-            popupOpenT = Now;
+            var root = ShowOriginalPopup(FeatureTut[i]).transform;
+            var cg = root.GetComponent<CanvasGroup>(); if (cg != null) cg.alpha = 1f;   // its Scenario_Show (stripped) faded it in
+            DimBackdrop(root);
+            UiButtonT(FindDeep(root, "ContinueButton"), ClearPopup);
+            PlayAnim(root.GetComponent<Animator>(), "Popup_In", 0.84f);   // original Popup_In_VisualFrame: 0.83 s bounce, Continue pops in last
             Play("JourneyItem");
         }
 
@@ -3428,7 +3436,7 @@ namespace JellyBusters
         // The paid offer banner and coin counter stay off (real-money offers are not cloned).
         const string AysBase = "PopUp_Holder/Popup_Art/PopupElements/AYSWindowHolder/";
         RectTransform uiMainButton;
-        void ShowAysPopup(string title, string content, bool quit, Action onClose)
+        void ShowAysPopup(string title, string content, bool quit, Action onClose, Action mainAct = null, string mainText = null)
         {
             ClearPopup();
             var go = ShowOriginalPopup("UI/AreYouSurePopup");
@@ -3460,7 +3468,8 @@ namespace JellyBusters
                 var ot = b.Find("Image/Offer Text");
                 if (ot != null) ot.GetComponent<TMPro.TextMeshProUGUI>().text = "Play On <sprite=0>" + PlayOnCost;
             }
-            UiButton(root, AysBase + btn, quit ? (Action)(() => { LoseLife(); ShowLobby(); }) : PlayOn);
+            if (mainText != null) { var bt = b.GetComponentInChildren<TMPro.TextMeshProUGUI>(true); if (bt != null) bt.text = mainText; }
+            UiButton(root, AysBase + btn, mainAct ?? (quit ? (Action)(() => { LoseLife(); ShowLobby(); }) : PlayOn));
             UiButton(root, AysBase + "PopupComponent/CloseButtonClickingArea", onClose);
             uiMainButton = (RectTransform)b;
             Canvas.ForceUpdateCanvases();
