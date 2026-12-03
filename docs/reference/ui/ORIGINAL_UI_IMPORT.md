@@ -54,3 +54,9 @@ Compare in the running Editor, not only in batch renders:
 - **Matches:** card, ribbon, inset, ✕, Play On with the coin, the red Quit, "Hold to see the board", and the original conveyor animation (the `JBPlayOnAnim` 3 s loop with red slot frames).
 - **Intentionally missing:** the paid Welcome Pack banner and the coin counter.
 - **Known difference:** the whole card sits about 8 px higher than in the capture.
+
+**Level card** (`PreBoosterPopUp`) is done. It was checked in the Editor against `rec/level_card_17.png`, `rec/level_card_17_selected.png` and `rec/restart_card_static.png`.
+- **Prefab extras switched off:** this prefab is newer than the BlueStacks build, so its extras are off. They are the Expert banner, the Super Booster badge, the streak info popups, the race container, the difficulty or reward tag, and the bubble's info badge.
+- **Slot states:** each slot is driven through the original `PreBoosters_State_Animator` (Locked / Available / Selected / Free / Empty), in the real order Firework, Joker, Extra Skateboard.
+- **Backdrop:** black after a fail (Restart); 90 % navy over the lobby (Play).
+- **Importer:** handles the original shader's `V_COL_OUTLINE`, where the text colour tints the outline and shadow while the face stays white. It bakes the colour into a per-colour TMP material, for example the white "Level 17" with a blue outline and the white "Play" with a green outline.

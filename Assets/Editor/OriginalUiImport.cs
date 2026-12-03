@@ -81,7 +81,7 @@ public static class OriginalUiImport
         fa.faceInfo = fi;
     }
 
-    [System.Serializable] class TextMat { public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
+    [System.Serializable] class TextMat { public bool vcolOutline; public string path; public string name; public float[] face; public float[] outline; public float outlineWidth; public float dilate; public float[] underlay; public float underlayX; public float underlayY; public float underlayDilate; public float underlaySoft; }
     [System.Serializable] class TextMatList { public string prefab; public TextMat[] items; }
 
     /// <summary>Finishes every prefab imported by tools/ui_import.py (one Logs/ui_textmats_*.json per prefab).</summary>
@@ -157,11 +157,21 @@ public static class OriginalUiImport
             if (t == null) { Debug.LogWarning("UIFINISH missing " + it.path); continue; }
             var tmp = t.GetComponent<TextMeshProUGUI>();
             if (tmp == null) continue;
-            string mp = "Assets/UI/Materials/" + it.name + ".mat";
+            // V_COL_OUTLINE (original shader): the text's vertex colour tints the outline and shadow, the face stays white.
+            // TMP tints the face instead, so bake that colour into a per-colour material and make the text white.
+            Color vtint = Color.white;
+            string matName = it.name;
+            if (it.vcolOutline)
+            {
+                vtint = tmp.color;
+                matName += "_" + ColorUtility.ToHtmlStringRGB(vtint);
+                tmp.color = Color.white;
+            }
+            string mp = "Assets/UI/Materials/" + matName + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(mp);
             if (m == null)
             {
-                m = new Material(font.material) { name = it.name };
+                m = new Material(font.material) { name = matName };
                 AssetDatabase.CreateAsset(m, mp);
             }
             m.shader = Shader.Find("TextMeshPro/Distance Field");
@@ -175,10 +185,11 @@ public static class OriginalUiImport
             float ow = it.outlineWidth / 3f * 1.15f * k;
             m.SetFloat("_GradientScale", gs);
             m.SetFloat("_FaceDilate", (it.dilate + (it.outlineWidth > 0f ? 0.09f : 0f)) * k + ow);
-            m.SetColor("_OutlineColor", C(it.outline));
+            m.SetColor("_OutlineColor", C(it.outline) * vtint);
             m.SetFloat("_OutlineWidth", ow);
             if (it.outlineWidth > 0f) m.EnableKeyword("OUTLINE_ON"); else m.DisableKeyword("OUTLINE_ON");
-            m.SetColor("_UnderlayColor", C(it.underlay));
+            var ulc = C(it.underlay) * vtint; ulc.a = C(it.underlay).a;
+            m.SetColor("_UnderlayColor", ulc);
             m.SetFloat("_UnderlayOffsetX", it.underlayX);
             m.SetFloat("_UnderlayOffsetY", it.underlayY * 8f * k);   // original shadow offset units -> TMP underlay units
             m.SetFloat("_UnderlayDilate", Mathf.Min(1f, it.underlayDilate * 0.9f * k + ow));

@@ -128,7 +128,7 @@ def mat_style(path):
         m = re.search(r'(?:- )?' + k + r': ([-\d.e]+)', s)
         return float(m.group(1)) if m else d
     if 'SHADOW_ON' in s:      # the original custom shader's drop shadow == TMP underlay
-        return dict(face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
+        return dict(vcolOutline='V_COL_OUTLINE' in s,face=col('_FaceColor') or [1, 1, 1, 1], outline=col('_OutlineColor') or [0, 0, 0, 1],
                     outlineWidth=flt('_OutlineWidth') if 'OUTLINE_ON' in s else 0.0, dilate=flt('_FaceDilate'),
                     underlay=col('_ShadowColor') or [0, 0, 0, 0], underlayX=flt('_ShadowOffsetX'),
                     underlayY=flt('_ShadowOffsetY'), underlayDilate=flt('_ShadowDilate'), underlaySoft=flt('_ShadowSoftness'))

@@ -3229,66 +3229,98 @@ namespace JellyBusters
             BuildLevelCard(levelNum, Lives.Count > 0 ? "Restart" : "Get Lives", () => { if (Lives.Count > 0) GoToLevel(levelNum); else ShowNoLives(); }, ShowLobby, false);
         }
 
-        // real level card: streak row (bubble 172 px at (298, 638) + label pill x 300-670 y 568-702), "Select pre-boosters"
-        // at y 752, three 150 px slots at x 274/446/618 y 862 with "Lvl n" tags, green button at y 1071
+        // Level card: the original PreBoosterPopUp prefab. This build of the real game (BlueStacks, level 16/17) shows the
+        // revamp card with the Bubble Streak row and three pre-booster slots; the prefab's newer extras (Expert banner,
+        // Super Booster badge, streak info popups, race container) stay off. Slot states use the prefab's own pieces:
+        // locked = blue + "Lvl n" pill + lock; selected = green + check; free = FREE banner; otherwise the red counter.
+        const string CardBase = "Content_Container/PopUpContainer/Revamp_Holder/";
+        static readonly string[] CardSlots = { "PreBoosterIconBomb", "PreBoosterIconJoker", "PreBoosterIconExtraSkateboard" };
+        readonly RectTransform[] uiSlots = new RectTransform[3];
+        RectTransform uiPlayButton;
+
         void BuildLevelCard(int n, string button, Action act, Action onClose, bool selectable)
         {
-            BlueCard(305, 1270, 518, 972, 574, "Level " + n, onClose, selectable ? 0.8f : 1f);
-            float k = 0.010375f;
-            MakeRoundRect(popupRoot, P9(486, 636), 372 * k, 135 * k, 0.65f, new Color(197 / 255f, 142 / 255f, 92 / 255f), 203);
-            MakeRoundRect(popupRoot, P9(486, 633), 364 * k, 125 * k, 0.6f, new Color(1f, 226 / 255f, 179 / 255f), 203);
-            var bub = S("Art/Popup/Streak_Bubble_Locked");
-            if (bub != null) MakeSprite(popupRoot, bub, P9(298, 638), (172 * k) / bub.bounds.size.x, 205);
+            var go = ShowOriginalPopup("UI/PreBoosterPopUp");
+            var root = go.transform;
+            Action<string, bool> on = (path, v) => { var t = root.Find(path); if (t != null) t.gameObject.SetActive(v); else Debug.LogWarning("card: missing " + path); };
+            foreach (var x in new[] { "Content_Container/PopUpContainer/Expert_Levels_Prefab", "Content_Container/PopUpContainer/SuperBooster_Prefab",
+                                      "LevelWinStreakInfoPopup_3_Steps", "LevelWinStreakInfoPopup_5_StepsVariant", "RacePrelevelBottomContainer",
+                                      CardBase + "Top_Holder/LabelController" })
+                on(x, false);
+            // backdrop: black after a fail (Restart), the lobby shows through when opened from Play
+            var bg = root.Find("BackGround").GetComponent<UnityEngine.UI.Image>();
+            bg.color = selectable ? new Color(0f, 0.04f, 0.12f, 0.9f) : Color.black;   // real over the lobby: 0,11,32
+            SetText(root, CardBase + "Top_Holder/Header_Holder/Level_Number_Text", "Level " + n);
+            // streak row
+            string sh = CardBase + "Middle_Holder/Level_Win_Streak_Holder/";
+            on(sh + "LevelWinStreakPreLevelHolder_3_Steps", false);
+            string st = sh + "LevelWinStreakPreLevelHolder_5_Steps/";
             bool streakOn = n >= StreakUnlock;
-            MakeLabel(popupRoot, "Bubble Streak", 0.06f, Color.white, 206, P9(520, 603));
-            MakeLabel(popupRoot, streakOn ? "Streak " + Streak : "Unlocks at\nlevel " + StreakUnlock, 0.045f, new Color(112 / 255f, 22 / 255f, 0f).linear, 206, P9(520, 660));
-            MakeLabel(popupRoot, "Select pre-boosters", 0.065f, new Color(112 / 255f, 22 / 255f, 0f).linear, 205, P9(450, 752));
-            float[] sx = { 274, 446, 618 };
+            on(st + "Container/Locked_Holder", !streakOn);
+            on(st + "Container/Info_Image", false);          // this build shows no info badge on the bubble
+            SetText(root, st + "Container/Locked_Holder/Text_Holder/LevelStreakText", "Bubble Streak");
+            SetText(root, st + "Container/Locked_Holder/Text_Holder/Level_Streak_Description", "Unlocks at level " + StreakUnlock);
+            SetText(root, st + "Container/LevelStreakText", "Bubble Streak");
+            SetText(root, CardBase + "Middle_Holder/PreBoosterSelectionV2/BoostersText", "Select pre-boosters");
+            // slots in the real order: Firework, Joker, Extra Skateboard
+            string ih = CardBase + "Middle_Holder/PreBoosterSelectionV2/PreBoosterIconHolder/";
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                bool unlocked = n >= PreUnlock[i];
-                var pos = P9(sx[i], 858);
-                bool on = selectable && preSel[i];
-                var bgs = S(on ? "Art/Popup/PreBooster_Button_Green_BG" : "Art/Popup/PreBooster_Button_Blue_BG");
-                var slot = MakeSprite(popupRoot, bgs, pos, (152 * k) / bgs.bounds.size.x, 203);
-                var art = S(PreArt[i]);
-                if (art != null) MakeSprite(popupRoot, art, pos + new Vector3(0, 0.08f, 0), (118 * k) / art.bounds.size.x, 204);
-                if (on)
+                var slot = root.Find(ih + CardSlots[i]);
+                slot.SetSiblingIndex(i);
+                bool unlocked = n >= PreUnlock[i], sel = selectable && preSel[i], free = unlocked && n == PreUnlock[i] && PreStock(i) > 0;
+                string b = ih + CardSlots[i] + "/ButtonHolder/";
+                on(b + "BG_Holder/States/Blue", !sel);
+                on(b + "BG_Holder/States/Green", sel);
+                on(b + "BG_Holder/States/Grey", false);
+                on(b + "FreeBanner", !sel && free);
+                on(b + "Timer", false);
+                string ind = b + "Indicator/";
+                on(ind + "PlusIcon", unlocked && !sel && !free && PreStock(i) <= 0);
+                on(ind + "InfinityIcon", false);
+                on(ind + "SelectedIcon", sel);
+                on(ind + "CounterIcon", unlocked && !sel && !free && PreStock(i) > 0);
+                SetText(root, ind + "CounterIcon/CounterAmount", PreStock(i).ToString());
+                on(ind + "Lock_Text_BG", !unlocked);
+                on(ind + "BoostersText", !unlocked);
+                SetText(root, ind + "BoostersText", "Lvl " + PreUnlock[i]);
+                on(ind + "LockIcon", !unlocked);
+                // the original drives each slot through PreBoosters_State_Animator (states Locked / Available / Selected /
+                // Free / Empty); play the matching state to its end, then apply the counter / lock text
+                var sa = slot.GetComponent<Animator>();
+                if (sa != null)
                 {
-                    var ck = S("Art/Popup/PreBooster_Button_Indicator_Check");
-                    if (ck != null) MakeSprite(popupRoot, ck, P9(sx[i] + 58, 908), (58 * k) / ck.bounds.size.x, 206);
+                    string state = !unlocked ? "PreBoosters_Locked" : sel ? "PreBoosters_Selected" : free ? "PreBoosters_Free" : PreStock(i) > 0 ? "PreBoosters_Available" : "PreBoosters_Empty";
+                    sa.Play(state, 0, 1f); sa.Update(0f);
                 }
-                else
-                {
-                    var pill = S("Art/Popup/PreBooster_Button_Indicator_Locked_BG");
-                    var pr = MakeSprite(popupRoot, pill, P9(sx[i] - 14, 913), 1f, 205);
-                    pr.transform.localScale = new Vector3((117 * k) / pill.bounds.size.x, (40 * k) / pill.bounds.size.y, 1f);
-                    if (unlocked && PreStock(i) > 0)
-                    {
-                        pr.gameObject.SetActive(false);
-                        var fr = S("Art/Popup/PreBooster_Button_Indicator_Free");
-                        if (fr != null) MakeSprite(popupRoot, fr, P9(sx[i] + 4, 913), (118 * k) / fr.bounds.size.x, 206);
-                        MakeOutlinedLabel(popupRoot, "FREE", 0.058f, 207, P9(sx[i] + 4, 914), Color.white, 0.3f);
-                    }
-                    else MakeLabel(popupRoot, unlocked ? "x" + PreStock(i) : "Lvl " + PreUnlock[i], 0.05f, new Color(112 / 255f, 22 / 255f, 0f).linear, 206, P9(sx[i] - 14, 913));
-                    if (!unlocked)
-                    {
-                        var lk = S("Art/UI/Lock_Icon");
-                        if (lk != null) MakeSprite(popupRoot, lk, P9(sx[i] + 58, 910), (55 * k) / lk.bounds.size.x, 207);
-                    }
-                }
+                var icon = root.Find(b + "IconHolder/Icon_Text");
+                if (icon != null) icon.gameObject.SetActive(false);
+                uiSlots[i] = (RectTransform)slot;
                 if (selectable)
-                    popupButtons.Add(new Btn { sr = slot, go = slot.gameObject, act = () =>
+                    UiButton(root, ih + CardSlots[i], () =>
                     {
                         if (n < PreUnlock[idx]) { Toast("Unlocks at level " + PreUnlock[idx]); return; }
                         if (!preSel[idx] && PreStock(idx) <= 0) { Toast("None left"); return; }
                         preSel[idx] = !preSel[idx];
                         ShowPreCard(n);
-                    } });
+                    });
             }
-            BigButton(P9(448, 1096), 390 * k, 180 * k, button, act);
+            string pb = CardBase + "Bottom_Part/PlayButtonController/BottomBG/PlayButton";
+            SetText(root, pb + "/PlayButtonText", button);
+            UiButton(root, pb, act);
+            UiButton(root, CardBase + "Top_Holder/CloseButtonView", onClose);
+            Canvas.ForceUpdateCanvases();
+            uiPlayButton = (RectTransform)root.Find(pb);
+            lastClosePos = UiCenter((RectTransform)root.Find(CardBase + "Top_Holder/CloseButtonView"));
             popupOpenT = -10f;          // real: appears without a scale-in
+        }
+
+        static void SetText(Transform root, string path, string text)
+        {
+            var t = root.Find(path);
+            var tm = t != null ? t.GetComponent<TMPro.TextMeshProUGUI>() : null;
+            if (tm != null) tm.text = text; else Debug.LogWarning("card: no text at " + path);
         }
 
         /// <summary>Continue after "Out of Space": costs coins and adds one extra holder slot (effect inferred).</summary>
@@ -3727,7 +3759,7 @@ namespace JellyBusters
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
-        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen) && Instance.uiMainButton != null) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen) && Instance.uiMainButton != null) return UiCenter(Instance.uiMainButton); if (Instance != null && Instance.uiPopup != null && Instance.uiPlayButton != null && Instance.uiPlayButton.gameObject.activeInHierarchy) return UiCenter(Instance.uiPlayButton); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }
@@ -3754,8 +3786,8 @@ namespace JellyBusters
         public bool IceAt(int col, int row) { return columns[col].Count > row && columns[col][row].ice > 0; }
         public void DebugRemoveAllJellies() { for (int i = jellies.Count - 1; i >= 0; i--) Kill(jellies[i].t.gameObject); jellies.Clear(); for (int c = 0; c < columns.Length; c++) columns[c].Clear(); for (int i = 0; i < holder.Length; i++) holder[i] = null; belt.Clear(); }
         public int PictureCount { get { return pictures != null ? pictures.Length : 0; } }
-        public static Vector3 PreSlotPos(int i) { return P9(274 + i * 172, 858); }
-        public static Vector3 PrePlayPos { get { return P9(448, 1096); } }
+        public static Vector3 PreSlotPos(int i) { return Instance != null && Instance.uiSlots[i] != null ? UiCenter(Instance.uiSlots[i]) : P9(274 + i * 172, 858); }
+        public static Vector3 PrePlayPos { get { return Instance != null && Instance.uiPlayButton != null ? UiCenter(Instance.uiPlayButton) : P9(448, 1096); } }
         public int PreStockOf(int i) { return PreStock(i); }
         public void SetPreStockForTest(int i, int v) { SetPreStock(i, v); }
         public int FireworkCount { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Holder) n++; return n; } }
