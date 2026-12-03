@@ -669,11 +669,14 @@ namespace JellyBusters
         {
             MakeRoundRect(root, new Vector3(-4.14f, -0.95f, 0), 1.72f, 1.66f, 0.14f, new Color(0f, 0f, 0f, 0.3f), 6);
             // producer box: grey-brown top (real 114,101,95) over a darker front band (56,47,36) (pb_p4.png)
-            MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(56 / 255f, 47 / 255f, 36 / 255f), 7);
-            MakeRoundRect(root, new Vector3(-4.22f, -0.74f, 0), 1.56f, 1.36f, 0.12f, new Color(112 / 255f, 99 / 255f, 93 / 255f), 8);
-            MakeRoundRect(root, new Vector3(-3.0f, -1.03f, 0), 0.88f, 1.03f, 0.1f, new Color(0.55f, 0.24f, 0.05f), 9);
-            MakeRoundRect(root, new Vector3(-3.0f, -0.98f, 0), 0.84f, 0.97f, 0.1f, new Color(0.96f, 0.56f, 0.15f), 10);
-            MakeRoundRect(root, new Vector3(-3.0f, -0.92f, 0), 0.62f, 0.68f, 0.06f, new Color(0.2f, 0.11f, 0.05f), 11);
+            // the box sits in front of the tray and its boards (tray_real.png)
+            MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(56 / 255f, 47 / 255f, 36 / 255f), 15);
+            MakeRoundRect(root, new Vector3(-4.22f, -0.74f, 0), 1.56f, 1.36f, 0.12f, new Color(112 / 255f, 99 / 255f, 93 / 255f), 16);
+            // tray: light wood like the belt rims (real 240,190,130 top -> 170,95,40 bottom), dark slot inside
+            MakeRoundRect(root, new Vector3(-3.01f, -1.0f, 0), 0.86f, 1.0f, 0.12f, new Color(0.62f, 0.33f, 0.13f), 9);
+            MakeRoundRect(root, new Vector3(-3.01f, -0.96f, 0), 0.84f, 0.94f, 0.11f, new Color(0.87f, 0.58f, 0.31f), 10);
+            MakeRoundRect(root, new Vector3(-3.01f, -0.9f, 0), 0.78f, 0.8f, 0.1f, new Color(0.96f, 0.76f, 0.52f), 10);
+            MakeRoundRect(root, new Vector3(-3.03f, -0.84f, 0), 0.72f, 0.74f, 0.06f, new Color(0.18f, 0.12f, 0.09f), 11);
             skateStack = new GameObject("SkateStack").transform;
             skateStack.SetParent(root, false);
             producerT = skateStack;
@@ -704,7 +707,7 @@ namespace JellyBusters
             }
             int n = Mathf.Min(free, 4);
             if (n <= 0) return;
-            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.66f, -0.86f, 0), 0.47f, 12);   // rightmost board ends ~195 px, clear of the belt
+            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.56f, -0.84f, 0), 0.47f, 14);   // over the belt rim, right edge at ~205 px like the real tray   // rightmost board ends ~195 px, clear of the belt
         }
 
         void BuildBeltArrows(Transform root)
