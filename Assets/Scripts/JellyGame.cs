@@ -920,6 +920,11 @@ namespace JellyBusters
                 go.GetComponent<MeshFilter>().sharedMesh = skateMeshes[i];
                 var mr = go.GetComponent<MeshRenderer>(); mr.sharedMaterial = skateMat; mr.sortingOrder = 24;
             }
+            // centre the deck under the jelly (the jelly mesh is centred on its transform): the holder offset alone, seen through
+            // our top-down tilt, pushed the board to the outer side of the jelly
+            var deck = model.Find("Board").GetComponent<MeshRenderer>();
+            var c = parent.InverseTransformPoint(deck.bounds.center);
+            model.localPosition -= new Vector3(c.x, c.y, 0f);
             return model;
         }
         Vector3 MeshCentre(Quaternion tilt, float k)
@@ -2123,7 +2128,7 @@ namespace JellyBusters
             j.label.main.transform.parent.rotation = Quaternion.identity;   // the ammo number stays upright
         }
 
-        const float BeltInset = 0.3f;
+        const float BeltInset = 0f;   // real: jelly and board ride the middle of the track
         void FireBetween(Jelly j, float a, float b)
         {
             for (int i = 0; i < laneDist.Length; i++)
