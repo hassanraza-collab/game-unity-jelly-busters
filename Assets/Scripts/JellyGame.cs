@@ -1282,6 +1282,11 @@ namespace JellyBusters
 
         void OnTap(Vector3 wp)
         {
+            if (uiPopup != null)
+            {
+                for (int i = uiButtons.Count - 1; i >= 0; i--) if (UiHit(uiButtons[i].Key, wp)) { Play("Tap"); uiButtons[i].Value(); return; }
+                return;
+            }
             if (popupButtons.Count > 0)
             {
                 foreach (var b in popupButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
@@ -2053,7 +2058,7 @@ namespace JellyBusters
         {
             fastBlend = Mathf.MoveTowards(fastBlend, fastLoop ? 1f : 0f, dt / 0.4f);
             if (fastLoop || gstate != GState.Playing || mode != Mode.None || CurrentScreen != GameScreen.Game) return;
-            if (popupButtons.Count > 0 || grid == null || grid.remaining == 0) return;
+            if (AnyPopup || grid == null || grid.remaining == 0) return;
             int left = 0;
             foreach (var j in jellies)
             {
@@ -3310,42 +3315,95 @@ namespace JellyBusters
         // Continue 490 x 120 at y 805, Quit at y 950. Opens instantly (no scale-in), dark 80 % backdrop.
         static Vector3 P9(float px, float py) { return new Vector3((px - 450f) * 0.010375f, 8.3f - py * 0.010375f, 0f); }
 
+        // ---- original UI prefabs ----------------------------------------------------------------------------------------
+        // Popups imported from the original game (Tools/ui_import.py + OriginalUiImport) are laid out for a 1125 x 2436
+        // reference screen scaled to the screen height. They live on a world-space canvas under popupRoot, 2436 units tall
+        // = the camera's view height, so our world-space taps hit-test their buttons directly. Original sorting orders
+        // (151, 152 ...) are lifted above every game sprite.
+        readonly List<KeyValuePair<RectTransform, Action>> uiButtons = new List<KeyValuePair<RectTransform, Action>>();
+        GameObject uiPopup;
+
+        GameObject ShowOriginalPopup(string resource)
+        {
+            var canvasGo = new GameObject("UICanvas", typeof(RectTransform), typeof(Canvas));
+            canvasGo.transform.SetParent(popupRoot, false);
+            var cv = canvasGo.GetComponent<Canvas>();
+            cv.renderMode = RenderMode.WorldSpace;
+            cv.worldCamera = cam;
+            cv.sortingOrder = 1000;
+            var rt = (RectTransform)canvasGo.transform;
+            float viewH = cam.orthographicSize * 2f;
+            const float RefH = 2436f;
+            rt.sizeDelta = new Vector2(RefH * cam.aspect, RefH);
+            rt.localScale = Vector3.one * (viewH / RefH);
+            rt.position = new Vector3(cam.transform.position.x, cam.transform.position.y, 0f);
+            var go = Instantiate(Resources.Load<GameObject>(resource), rt, false);
+            var grt = (RectTransform)go.transform;
+            grt.anchorMin = Vector2.zero; grt.anchorMax = Vector2.one; grt.offsetMin = Vector2.zero; grt.offsetMax = Vector2.zero;
+            foreach (var c in go.GetComponentsInChildren<Canvas>(true)) if (c.overrideSorting) c.sortingOrder += 1000;
+            uiPopup = go;
+            return go;
+        }
+
+        void UiButton(Transform root, string path, Action act)
+        {
+            var t = root.Find(path) as RectTransform;
+            if (t == null) { Debug.LogWarning("UI button not found: " + path); return; }
+            uiButtons.Add(new KeyValuePair<RectTransform, Action>(t, act));
+        }
+
+        static readonly Vector3[] uiCorners = new Vector3[4];
+        static bool UiHit(RectTransform rt, Vector3 wp)
+        {
+            if (rt == null || !rt.gameObject.activeInHierarchy) return false;
+            rt.GetWorldCorners(uiCorners);
+            float x0 = Mathf.Min(uiCorners[0].x, uiCorners[2].x), x1 = Mathf.Max(uiCorners[0].x, uiCorners[2].x);
+            float y0 = Mathf.Min(uiCorners[0].y, uiCorners[2].y), y1 = Mathf.Max(uiCorners[0].y, uiCorners[2].y);
+            return wp.x >= x0 && wp.x <= x1 && wp.y >= y0 && wp.y <= y1;
+        }
+
+        static Vector3 UiCenter(RectTransform rt)
+        {
+            rt.GetWorldCorners(uiCorners);
+            return (uiCorners[0] + uiCorners[2]) * 0.5f;
+        }
+
+        bool AnyPopup { get { return popupButtons.Count > 0 || uiPopup != null; } }
+
+        // Pause: the original GamePausedPopupHole prefab (layout, sprites, text styles exactly as shipped).
+        // Real: opens instantly; Continue resumes, Quit opens "Are You Sure?", X resumes; toggles flip On/Off art.
+        const string PauseBase = "Art_Holder/Content_Holder/";
         void ShowPause()
         {
             if (gstate != GState.Playing) return;
             ClearPopup();
-            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.98f));
-            d.transform.localScale = new Vector3(60f, 60f, 1f);
-            float k = 0.010375f;
-            // real (pause_static.png): blue-rim panel x 120-780, y 445-1112; lower button holder 718-1093 with brown base
-            MakeSliced(popupRoot, S("Art/Popup/GenericPopups_Base_Generic_BG"), P9(450, 787), 680 * k, 695 * k, 201);
-            var hold = S("Art/Popup/GenericPopups_Base_ButtonHolderRevamp");
-            if (hold != null) { var hr = MakeSprite(popupRoot, hold, P9(450, 903), 1f, 202); hr.transform.localScale = new Vector3((626 * k) / hold.bounds.size.x, (378 * k) / hold.bounds.size.y, 1f); }
-            var hs = S("Art/Popup/GenericPopups_Base_Generic_Header");
-            MakeSliced(popupRoot, hs, P9(450, 440), 570 * k, 200 * k, 203);
-            MakeOutlinedLabel(popupRoot, "Game Paused", 0.097f, 205, P9(450, 415), Color.white, 0.3f);
-            string[] on = { "Pause_Music_On", "Pause_Sound_On", "Pause_Haptic_On", "Pause_Support" };
-            string[] off = { "Pause_Music_Off", "Pause_Sound_Off", "Pause_Haptic_Off", "Pause_Support" };
-            float[] bx = { 245, 380, 517, 653 };
+            var go = ShowOriginalPopup("UI/GamePausedPopup");
+            var art = go.transform.Find("Art_Holder");
+            art.gameObject.SetActive(true);
+            string[] holders = { "Music_Holder/Music_Button", "Sound_Holder/Sound_Button", "Vibration_Holder/Vibiration_Button", "Support_Holder/Support_Button" };
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
-                bool state = idx == 0 ? SoundBank.MusicOn : idx == 1 ? soundOn : idx == 2 ? Haptics.Enabled : true;
-                var spr = S("Art/Popup/" + (state ? on[i] : off[i]));
-                var bt = MakeSprite(popupRoot, spr, P9(bx[i], 620), (116 * 0.010375f) / spr.bounds.size.x, 203);
-                popupButtons.Add(new Btn { sr = bt, go = bt.gameObject, act = () =>
+                var bt = go.transform.Find(PauseBase + "Middle_Section/Middle_Buttons_Holder/" + holders[i]);
+                bool on = idx == 0 ? SoundBank.MusicOn : idx == 1 ? soundOn : idx == 2 ? Haptics.Enabled : true;
+                var onT = bt.Find("Button_On"); var offT = bt.Find("Button_Off");
+                if (onT != null) onT.gameObject.SetActive(on);
+                if (offT != null) offT.gameObject.SetActive(!on);
+                UiButton(go.transform, PauseBase + "Middle_Section/Middle_Buttons_Holder/" + holders[i], () =>
                 {
                     if (idx == 0) SoundBank.SetMusicOn(!SoundBank.MusicOn);
                     else if (idx == 1) ToggleSound();
                     else if (idx == 2) Haptics.Enabled = !Haptics.Enabled;
-                    else return;                          // support: nothing to open in the clone
+                    else return;                              // support: nothing to open in the clone
                     PlayerPrefs.SetInt("music", SoundBank.MusicOn ? 1 : 0);
                     ShowPause();
-                } });
+                });
             }
-            FramedButton(P9(450, 807), 494 * k, 126 * k, "Continue", ClearPopup, false);
-            FramedButton(P9(450, 951), 494 * k, 126 * k, "Quit", () => ShowAreYouSureFor(true), true);
-            CloseButton(P9(745, 475), ClearPopup, 100);
+            UiButton(go.transform, PauseBase + "Buttom_Section/Continue_Button/Button_Image", ClearPopup);
+            UiButton(go.transform, PauseBase + "Buttom_Section/Quit_Button/Button_Image", () => ShowAreYouSureFor(true));
+            UiButton(go.transform, PauseBase + "Top_Section/CloseButtonClickingArea", ClearPopup);
+            Canvas.ForceUpdateCanvases();
+            lastClosePos = UiCenter((RectTransform)go.transform.Find(PauseBase + "Top_Section/CloseButtonClickingArea"));
             popupOpenT = -10f;                             // real: no open animation
             pauseOpen = true;
         }
@@ -3405,8 +3463,10 @@ namespace JellyBusters
             areYouSureOpen = false;
             outOfSpaceOpen = false;
             celebRoot = null;
-            if (popupRoot != null && popupRoot.childCount > 0 && popupButtons.Count > 0) Play("SlideClose");
+            if (popupRoot != null && popupRoot.childCount > 0 && AnyPopup) Play("SlideClose");
             popupButtons.Clear();
+            uiButtons.Clear();
+            uiPopup = null;
             for (int i = popupRoot.childCount - 1; i >= 0; i--) Kill(popupRoot.GetChild(i).gameObject);
         }
 
@@ -3654,7 +3714,7 @@ namespace JellyBusters
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
-        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return P9(450, 805 + i * 145); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen)) return P9(450, 890); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return UiCenter(Instance.uiButtons[4 + Mathf.Min(i, 1)].Key); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen)) return P9(450, 890); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }
@@ -3705,7 +3765,7 @@ namespace JellyBusters
         public int CoinsNow { get { return coins; } }
         public string DebugWinForTest(int level) { var r = ApplyWinMeta(level); coins += r.coins; return r.coins + "|" + r.streak + "|" + r.chest; }
         public void DebugLoseLifeForTest() { LoseLife(); }
-        public bool PopupOpen { get { return popupButtons.Count > 0; } }
+        public bool PopupOpen { get { return AnyPopup; } }
         public void DebugFwTutorial() { ShowFireworkTutorial(); }
         public void StartLevelForTest(int n) { StartLevel(n); }
         public int HolderUsed { get { int c = 0; foreach (var h in holder) if (h != null) c++; return c; } }
