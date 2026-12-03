@@ -70,8 +70,10 @@ namespace JellyBusters
         /// <summary>Cell size and bottom-left corner of the picture for a w x h grid (inside the frame's lanes).</summary>
         public static Layout GridLayout(int w, int h)
         {
-            Vector2 centre = P(690f, 712.5f);
-            float areaW = 970f * PxW, areaH = 1035f * PxW;
+            // measured on the real level 17 (hud_static2.png): the picture is centred 44 screen px lower than our old centre
+            // and its cells are ~18.1 px tall (ours were 17.5)
+            Vector2 centre = P(690f, 712.5f) + new Vector2(0f, -0.4565f);
+            float areaW = 970f * PxW, areaH = 1069f * PxW;
             float cs = Mathf.Min(areaW / w, areaH / h);
             return new Layout { cs = cs, left = centre.x - w * cs * 0.5f, bottom = centre.y - h * cs * 0.5f };
         }

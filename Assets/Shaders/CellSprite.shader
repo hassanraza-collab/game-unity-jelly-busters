@@ -19,7 +19,11 @@ Shader "JellyBusters/CellSprite"
             fixed4 frag(v2f i) : SV_Target
             {
                 fixed4 t = tex2D(_MainTex, i.uv);
-                fixed3 c = i.col.rgb * t.r + t.gggg.rgb;
+                float sh = t.r * 1.25;                                  // R holds shade / 1.25
+                // real cubes: shadows get deeper AND more saturated (orange -> deep red), not greyer: darken with a power curve
+                float k = 1.0 + saturate(1.0 - sh) * 2.2;
+                fixed3 c = sh >= 1.0 ? i.col.rgb * sh : pow(max(i.col.rgb, 0.0001), k) * (0.55 + 0.45 * sh);
+                c += t.ggg * fixed3(1.0, 0.85, 0.75);                  // whitish, slightly warm highlight
                 return fixed4(c, t.a * i.col.a);
             }
             ENDCG

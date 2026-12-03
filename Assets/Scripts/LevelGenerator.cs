@@ -629,7 +629,7 @@ namespace JellyBusters
             if (removed <= 0) return;
             foreach (var col in s.cols)
                 for (int i = col.Count - 1; i >= 0; i--)
-                    if (col[i].ice > 0 && (col[i].ice -= removed) <= 0) col.RemoveAt(i);
+                    if (col[i].ice > 0 && (col[i].ice -= removed) <= 0) { if (col[i].ammo > 0) col[i].ice = 0; else col.RemoveAt(i); }   // real ice holds a jelly
         }
 
         static bool Apply(St s, Cand c, int cap)

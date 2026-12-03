@@ -50,11 +50,11 @@ Shader "JellyBusters/JellyLit"
                 float3 L = normalize(float3(-0.38, 0.6, -0.7));
                 float3 V = float3(0, 0, -1);
                 float d = saturate(dot(n, L));
-                float3 c = _Color.rgb * (0.22 + 0.95 * d);
+                float3 c = _Color.rgb * (0.9 + 0.55 * d);      // real jellies: body brighter than the palette (pink 255,38,148), soft shading only
                 float3 H = normalize(L + V);
                 c += pow(saturate(dot(n, H)), _Gloss) * _Spec;
                 c += _Color.rgb * pow(1.0 - saturate(dot(n, V)), 2.5) * 0.08;
-                return fixed4(c * _Dim, 1);
+                return fixed4(c, 1);                                 // real: queue jellies behind the front keep full colour (only the number fades)
             }
             ENDCG
         }

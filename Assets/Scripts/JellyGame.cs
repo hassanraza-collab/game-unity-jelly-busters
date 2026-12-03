@@ -10,6 +10,7 @@ namespace JellyBusters
     public class Jelly
     {
         public int color, ammo, group;
+        public int iceColor = -1, iceAmmo, iceGroup = -1;   // jelly frozen inside an ice block (real levels)
         public JState state;
         public int col, row, slot;
         public Transform t;
@@ -73,6 +74,10 @@ namespace JellyBusters
 
         // ---- layout ------------------------------------------------------------------------------------------
         const float FrameScale = BeltGeometry.FrameScale;
+        // The original draws the level view (background, conveyor, holder slots) with a lit sprite shader under a white
+        // directional light plus ambient; measured on hud_static2.png the art shows 11-18 % brighter than its texture
+        // (background 121,108,108 -> 137,124,127), slightly more in blue. Sprite colours above 1 reproduce that.
+        static readonly Color LevelLit = new Color(1.13f, 1.14f, 1.17f, 1f);
         static readonly Vector2 FrameCenter = BeltGeometry.FrameCenter;
         const float PxW = 0.01f * FrameScale;
         static float BeltSpeed { get { return BeltGeometry.Speed; } }
@@ -295,26 +300,43 @@ namespace JellyBusters
 
         // Cell sprite: a rounded 3D "pillow" lit per pixel (normals from a height field), imitating the original's lit voxel mesh with its
         // black outline pass. Texture channels: R = diffuse shade, G = specular, A = coverage (read by the JellyBusters/CellSprite shader).
+        // Cell cube, matched to the real board (hud_static2.png, level 17, cell ~18 px): the face is the plain palette colour
+        // (measured faces equal or slightly brighter than the palette), a 1 px dark seam between cubes, a small corner radius,
+        // a 2-3 px bevel that is darker on the left / bottom and lighter on the top / right, and a short light streak low on
+        // the face. The texture is linear (not sRGB) so shade 1.0 really leaves the colour unchanged.
         static float CellHeight(float u, float v, out float outline, out float cover)
         {
-            float px = u - 0.5f, py = v - 0.5f, r = 0.15f;
+            float px = u - 0.5f, py = v - 0.5f, r = 0.07f;
             float qx = Mathf.Abs(px) - (0.5f - r), qy = Mathf.Abs(py) - (0.5f - r);
             float d = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
-            cover = Mathf.Clamp01(0.5f - d * 64f);
+            cover = Mathf.Clamp01(1.5f - d * 64f);                         // opaque to the cell edge: no background gaps
             float e = -d;
-            float thick = 0.04f + 0.03f * (1f - u) + 0.035f * (1f - v);
+            const float thick = 0.022f;                                    // ~1 px seam at 18 px per cell
             outline = Mathf.Clamp01((thick - e) * 64f + 0.5f);
-            float ie = Mathf.Max(0f, e - thick);
-            float t = Mathf.Clamp01(ie / 0.13f);
-            return t * t * (3f - 2f * t) + 0.12f * Mathf.Clamp01(ie / 0.5f);
+            // separable rounded edges (no diagonal creases): each side rises over ~4 px to the flat face
+            float ex = Mathf.Min(u, 1f - u) - thick, ey = Mathf.Min(v, 1f - v) - thick;
+            float sx = Mathf.Clamp01(ex / 0.2f), sy = Mathf.Clamp01(ey / 0.2f);
+            sx = 1f - (1f - sx) * (1f - sx); sy = 1f - (1f - sy) * (1f - sy);
+            return sx * sy;
+        }
+
+        // real faces: palette colour, except near-black which the original shows as a lifted charcoal (measured 52,59,63)
+        static Color CellFace(int c)
+        {
+            var k = Palette.Colors[c];
+            if (k.r + k.g + k.b < 0.35f) return new Color(52 / 255f, 59 / 255f, 63 / 255f);
+            float l = 0.3f * k.r + 0.59f * k.g + 0.11f * k.b;           // real faces are more saturated (orange 253,134,0)
+            const float sat = 1.3f;
+            return new Color(Mathf.Clamp01(l + (k.r - l) * sat), Mathf.Clamp01(l + (k.g - l) * sat), Mathf.Clamp01(l + (k.b - l) * sat), 1f);
         }
 
         static Sprite MakeCellSprite()
         {
             const int N = 64;
-            var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
-            Vector3 L = new Vector3(-0.45f, 0.6f, 0.65f).normalized;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false, true);   // linear data
+            Vector3 L = new Vector3(0.6f, -0.55f, 0.58f).normalized;         // real (12x zoom of level 17): dark top + left bands, light bottom + right
             Vector3 H = (L + new Vector3(0, 0, 1)).normalized;
+            float flat = Vector3.Dot(new Vector3(0, 0, 1), L);
             const float eps = 1f / N;
             for (int y = 0; y < N; y++)
             {
@@ -325,16 +347,16 @@ namespace JellyBusters
                     float h = CellHeight(u, v, out ol, out cv);
                     float hx = CellHeight(u + eps, v, out o2, out o2) - CellHeight(u - eps, v, out o2, out o2);
                     float hy = CellHeight(u, v + eps, out o2, out o2) - CellHeight(u, v - eps, out o2, out o2);
-                    Vector3 n = new Vector3(-hx * 4.6f, -hy * 4.6f, 1f).normalized;
-                    float diff = 0.60f + 0.55f * Vector3.Dot(n, L) * 0.9f;
-                    diff *= 0.9f + 0.1f * v;                                     // slightly darker toward the bottom
-                    diff *= 0.78f + 0.22f * Mathf.Clamp01(h * 1.6f);              // ambient occlusion next to the outline
-                    float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, H)), 26f) * 0.38f;
-                    float gx = (u - 0.5f) / 0.17f, gy = (v - 0.29f) / 0.04f;
-                    if (gx * gx + gy * gy < 1f) spec = Mathf.Max(spec, 0.45f);      // the light streak seen on the original's cells
-                    float shade = Mathf.Lerp(diff, 0.03f, ol);
+                    Vector3 n = new Vector3(-hx * 2.2f, -hy * 2.2f, 1f).normalized;
+                    float diff = 1.03f + 2.0f * (Vector3.Dot(n, L) - flat);         // flat face = 1.03 x palette colour; real left edge ~0.7
+                    float spec = Mathf.Pow(Mathf.Max(0f, Vector3.Dot(n, H)), 12f) * 0.35f * (1f - h);   // whitish highlight on the lit (right / top) bevel
+                    float gx = (u - 0.5f) / 0.27f, gy = (v - 0.33f) / 0.055f;       // wide soft whitish streak ~2/3 down the face
+                    float streak = Mathf.Clamp01(1f - (gx * gx + gy * gy)); streak = streak * streak * 0.55f;
+                    spec = Mathf.Max(spec, streak);
+                    bool corner = (u < 0.08f || u > 0.92f) && (v < 0.08f || v > 0.92f);
+                    float shade = Mathf.Lerp(diff, corner ? 0.05f : 0.5f, ol);      // seam: the cube's colour darkened (real 176,43,0 on orange), black only at the corners
                     spec *= 1f - ol;
-                    t.SetPixel(x, y, new Color(Mathf.Clamp01(shade), Mathf.Clamp01(spec), 0f, cv));
+                    t.SetPixel(x, y, new Color(Mathf.Clamp01(shade * 0.8f), Mathf.Clamp01(spec), 0f, cv));   // R stored /1.25 so shade > 1 fits
                 }
             }
             t.Apply();
@@ -465,7 +487,7 @@ namespace JellyBusters
             {
                 float kpx = 0.010375f, scr = 0.910f;
                 float hW = lbg.rect.height * scr * kpx;
-                var bgr = MakeSprite(root, lbg, new Vector3(0, 8.3f - hW * 0.5f, 0), 1f, 1);
+                var bgr = MakeSprite(root, lbg, new Vector3(0, 8.3f - hW * 0.5f, 0), 1f, 1, LevelLit);
                 bgr.transform.localScale = Vector3.one * (lbg.rect.width * scr * kpx / lbg.bounds.size.x);
             }
             // booster bar: navy from y 1440 px to the bottom (measured)
@@ -477,7 +499,7 @@ namespace JellyBusters
             // conveyor frame (+ a soft drop shadow for depth, like the original's Conveyor_Shadow layer)
             var fsprite = S("Art/UI/Level_View_Conveyor_IMG");
             var fshadow = MakeSprite(root, fsprite, new Vector3(FrameCenter.x + 0.04f, FrameCenter.y - 0.13f, 0), FrameScale * 1.01f, 4, new Color(0f, 0f, 0f, 0.38f));
-            var frame = MakeSprite(root, fsprite, new Vector3(FrameCenter.x, FrameCenter.y, 0), FrameScale, 5);
+            var frame = MakeSprite(root, fsprite, new Vector3(FrameCenter.x, FrameCenter.y, 0), FrameScale, 5, LevelLit);
             BuildGate(root);
             BuildBeltArrows(root);
             beltCounter = MakeLabel(root, "5/5", 0.06f, Color.white, 30, new Vector3(-3.03f, -1.62f, 0));
@@ -649,8 +671,8 @@ namespace JellyBusters
             ClearLevel();
 
             var p = ParamsFor(levelNum);
-            Texture2D tex = PictureLibrary.For(levelNum);
-            level = LevelGenerator.FromTexture(tex, p);
+            level = RealLevels.Load(levelNum);                      // real level file when we have it
+            if (level == null) level = LevelGenerator.FromTexture(PictureLibrary.For(levelNum), p);
             grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
             lastColorLeft = (int[])grid.colorLeft.Clone();
 
@@ -710,8 +732,8 @@ namespace JellyBusters
                 {
                     int c = level.cells[y * level.w + x];
                     if (c < 0) continue;
-                    var tone = 0.93f + 0.14f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;     // original: per-cell tone spread
-                    var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize, 8, Palette.Colors[c] * tone);
+                    var tone = 0.97f + 0.06f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;     // original: slight per-cell tone spread
+                    var sr = MakeSprite(boardRoot, cellSprite, CellPos(x, y), cellSize, 8, CellFace(c) * tone);
                     sr.sharedMaterial = cellMat;
                     cellObjs[y * level.w + x] = sr.gameObject;
                 }
@@ -750,6 +772,7 @@ namespace JellyBusters
                 foreach (var spec in level.columns[c])
                 {
                     var j = spec.cone > 0 ? NewCone(spec.cone, spec.color) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    if (spec.ice > 0 && spec.ammo > 0) { j.iceColor = spec.color; j.iceAmmo = spec.ammo; j.iceGroup = spec.group; }
                     j.order = spec.order;
                     j.state = JState.Queue;
                     j.col = c;
@@ -792,6 +815,7 @@ namespace JellyBusters
         {
             if (j.mesh == null) return;
             Color body = j.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[j.color];
+            if (!j.hidden && body.r + body.g + body.b < 0.35f) body = new Color(50 / 255f, 62 / 255f, 72 / 255f);   // real black jelly: charcoal
             float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
             j.mpb.SetColor("_Color", Color.Lerp(body, Color.black, 0.25f)); j.mpb.SetFloat("_Dim", dim);
             j.mesh.SetPropertyBlock(j.mpb, 0);
@@ -915,6 +939,20 @@ namespace JellyBusters
                     var j = columns[c][i];
                     if (j.ice <= 0) continue;
                     j.ice -= n;
+                    if (j.ice <= 0 && j.iceAmmo > 0)
+                    {
+                        // real levels: the ice breaks and frees the jelly inside, which takes its place in the queue
+                        var nj = NewJelly(j.iceColor, j.iceAmmo, j.iceGroup, false);
+                        nj.order = j.order; nj.state = JState.Queue; nj.col = c; nj.t.position = j.t.position;
+                        columns[c][i] = nj;
+                        j.state = JState.Gone;
+                        jellies.Remove(j);
+                        Burst(j.t.position, new Color(0.6f, 0.9f, 1f), 12, 2.4f, 0.7f, 0.2f);
+                        Kill(j.t.gameObject);
+                        Play("FrozenDestroy");
+                        changed = true;
+                        continue;
+                    }
                     if (j.ice <= 0)
                     {
                         columns[c].RemoveAt(i);
@@ -1013,7 +1051,7 @@ namespace JellyBusters
             for (int i = 0; i < 7; i++)
             {
                 var hs = S("Art/UI/Level_View_Holder_IMG");
-                var sr = MakeSprite(holderRoot, hs, HolderPos(i), 1.66f / hs.bounds.size.x, 6, new Color(1f, 0.73f, 0.36f));   // padding: visible slot ~0.93 u; tinted to the real game's orange
+                var sr = MakeSprite(holderRoot, hs, HolderPos(i), 1.66f / hs.bounds.size.x, 6, LevelLit);   // padding: visible slot ~0.93 u; original art untinted, lit like the level view
                 holderSlots.Add(sr.gameObject);
                 var ws = S("Art/UI/Level_View_Holder_Warning_IMG");
                 if (ws != null) { var w = MakeSprite(sr.transform, ws, Vector3.zero, 1f, 7); w.transform.localPosition = Vector3.zero; w.transform.localScale = Vector3.one * (hs.bounds.size.x / ws.bounds.size.x); w.gameObject.SetActive(false); holderWarn.Add(w); }
@@ -2306,7 +2344,7 @@ namespace JellyBusters
             for (int c = 0; c < columns.Length; c++)
             {
                 cols[c] = new List<int[]>();
-                foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order, j.cone });
+                foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone });
             }
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
@@ -2328,7 +2366,7 @@ namespace JellyBusters
         string LiveSumm()
         {
             var cols = new List<int[]>[columns.Length];
-            for (int c = 0; c < columns.Length; c++) { cols[c] = new List<int[]>(); foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order, j.cone }); }
+            for (int c = 0; c < columns.Length; c++) { cols[c] = new List<int[]>(); foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone }); }
             var hv = new List<int[]>();
             for (int i = 0; i < holderCap; i++) if (holder[i] != null && !holder[i].firework) hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order });
             return LevelGenerator.Summ(grid, cols, hv);
@@ -3864,10 +3902,11 @@ namespace JellyBusters
                 var lt = node.Find("Level_Text_Holder/Level_Preview_Level_Text");
                 if (lt != null) lt.GetComponent<TMPro.TextMeshProUGUI>().text = n.ToString();
                 var img = node.Find("Level_Preview_Image_Holder/Level_Preview_Image");
-                var tex0 = PictureLibrary.For(n);
-                if (img != null && tex0 != null)
+                var real = RealLevels.Load(n);
+                var tex0 = real == null ? PictureLibrary.For(n) : null;
+                if (img != null && (real != null || tex0 != null))
                 {
-                    var tex = PixelThumb(tex0, LevelParams.For(n).width);
+                    var tex = real != null ? RealLevels.Preview(real) : PixelThumb(tex0, LevelParams.For(n).width);
                     var im = img.GetComponent<UnityEngine.UI.Image>();
                     im.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
                     im.preserveAspect = true;

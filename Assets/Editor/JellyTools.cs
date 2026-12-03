@@ -472,11 +472,11 @@ public static class JellyTools
         Object.DestroyImmediate(g.gameObject);
 
         if (System.Environment.GetEnvironmentVariable("JELLY_ONLY") == "walls") { Debug.Log("BLOCKERTEST DONE fails=" + fails); return; }
-        // ---- ice: level 18 ----
-        PlayerPrefs.SetInt("level", 18);
+        // ---- ice: level 22 (generated; 16-20 are now the real levels, 18 is beyond the bot) ----
+        PlayerPrefs.SetInt("level", 22);
         g = new GameObject("JellyGame").AddComponent<JellyGame>();
         g.Init();
-        check("level 18 has ice in the queue", g.IceCount >= 1);
+        check("level 22 has ice in the queue", g.IceCount >= 1);
         int sum0 = g.IceCounterSum, ice0 = g.IceCount;
         Capture(g.Cam, "Logs/shots/ice_start.png");
 
