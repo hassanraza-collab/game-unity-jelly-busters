@@ -668,8 +668,9 @@ namespace JellyBusters
         void BuildGate(Transform root)
         {
             MakeRoundRect(root, new Vector3(-4.14f, -0.95f, 0), 1.72f, 1.66f, 0.14f, new Color(0f, 0f, 0f, 0.3f), 6);
-            MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(0.11f, 0.08f, 0.08f), 7);
-            MakeRoundRect(root, new Vector3(-4.22f, -0.8f, 0), 1.54f, 1.44f, 0.1f, new Color(0.17f, 0.13f, 0.12f), 8);
+            // producer box: grey-brown top (real 114,101,95) over a darker front band (56,47,36) (pb_p4.png)
+            MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(56 / 255f, 47 / 255f, 36 / 255f), 7);
+            MakeRoundRect(root, new Vector3(-4.22f, -0.74f, 0), 1.56f, 1.36f, 0.12f, new Color(112 / 255f, 99 / 255f, 93 / 255f), 8);
             MakeRoundRect(root, new Vector3(-3.0f, -1.03f, 0), 0.88f, 1.03f, 0.1f, new Color(0.55f, 0.24f, 0.05f), 9);
             MakeRoundRect(root, new Vector3(-3.0f, -0.98f, 0), 0.84f, 0.97f, 0.1f, new Color(0.96f, 0.56f, 0.15f), 10);
             MakeRoundRect(root, new Vector3(-3.0f, -0.92f, 0), 0.62f, 0.68f, 0.06f, new Color(0.2f, 0.11f, 0.05f), 11);
@@ -703,7 +704,7 @@ namespace JellyBusters
             }
             int n = Mathf.Min(free, 4);
             if (n <= 0) return;
-            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.56f, -0.86f, 0), 0.47f, 12);
+            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.66f, -0.86f, 0), 0.47f, 12);   // rightmost board ends ~195 px, clear of the belt
         }
 
         void BuildBeltArrows(Transform root)
@@ -1981,7 +1982,8 @@ namespace JellyBusters
                 {
                     float k = Mathf.Clamp01((Now - b.t0) / BoardFlip);
                     float e = 1f - (1f - k) * (1f - k);
-                    Vector3 from = new Vector3(gate.x - 0.62f, gate.y + 0.08f, 0f), to = new Vector3(gate.x, gate.y, 0f);
+                    // the front (rightmost) board of the tray tips up and swings out to the right onto the belt (gate_exit.png)
+                    Vector3 from = new Vector3(gate.x - 0.3f, gate.y + 0.12f, 0f), to = new Vector3(gate.x + 0.15f, gate.y, 0f);
                     b.t.position = Vector3.Lerp(from, to, e) + new Vector3(0f, 0.22f * Mathf.Sin(Mathf.PI * k), 0f);
                     b.t.rotation = Quaternion.Euler(0f, 0f, 55f * (1f - e));
                     float bs = b.model3d ? JellyQueueScale * 0.84f : 1f;
