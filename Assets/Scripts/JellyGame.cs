@@ -4435,7 +4435,7 @@ namespace JellyBusters
             if (i == 3)
             {
                 page = InstantiateUi("UI/Leaderboard", lobbyRoot, 76).transform;
-                var hdr = page.Find("Header "); if (hdr != null) hdr.gameObject.SetActive(true);
+                LayoutLeaderboard(page);
             }
             else
             {
@@ -4448,6 +4448,160 @@ namespace JellyBusters
             }
             return page;
         }
+
+        // ---- Leaderboard page (original JellyBustersLeaderboard). Its vertical layout, the OSA list and the data were code
+        // in the original (stripped); the pieces are placed from tab_leaderboard.png (BlueStacks, 900 x 1600, World tab).
+        // The real list is online data; here it is a fixed local table with the game's own avatars (no real players' names
+        // or photos). Measured: SafeArea content 1.07x our canvas scale; podium 400-880 px; rows centred at 990 / 1163 /
+        // 1337 px (pitch 173.5), cards 860 px wide.
+        static readonly string[] LbNames = { "Maya", "Leo", "Sofia", "Omar", "Chen", "Lucas", "Ava", "Noah", "Zara", "Ivan" };
+        static readonly int[] LbLevels = { 4998, 4998, 4998, 4996, 4991, 4987, 4980, 4977, 4969, 4962 };
+        Transform lbPage; int lbRegion = 1;     // 0 Friends, 1 World, 2 Country, 3 Teams
+        const float LbK = 1.07f;
+        float LbU(float px) { return px * (2436f / 1600f) / LbK; }            // capture px -> SafeArea units
+
+        Sprite LbAvatar(int i)
+        {
+            // inner picture of the Edit Profile tiles (cut from the real popup), without their white frame
+            var t = S("Art/Avatars/Real_Avatar_" + (2 + i % 10));
+            if (t == null) return S("Art/Lobby/avatar");
+            var r = t.rect; const float inset = 9f;
+            return Sprite.Create(t.texture, new Rect(r.x + inset, r.y + inset, r.width - 2 * inset, Mathf.Min(r.height, r.width) - 2 * inset), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        void LbSetAvatar(Transform avatar, Sprite pic)
+        {
+            if (avatar == null) return;
+            var bg = avatar.Find("Background"); if (bg != null) bg.gameObject.SetActive(false);
+            var img = FindDeep(avatar, "ProfileImage");
+            if (img == null) { var mk = avatar.Find("Mask"); if (mk != null) { img = new GameObject("ProfileImage", typeof(RectTransform)).transform; img.SetParent(mk, false); ((RectTransform)img).sizeDelta = new Vector2(139.6f, 139.6f); } }
+            if (img != null) { var im = img.GetComponent<UnityEngine.UI.Image>() ?? img.gameObject.AddComponent<UnityEngine.UI.Image>(); im.sprite = pic; im.color = Color.white; im.raycastTarget = false; img.gameObject.SetActive(true); }
+            var fc = avatar.Find("AvatarFrameContainer");
+            if (fc != null && fc.Find("Frame") == null)
+            {
+                var f = new GameObject("Frame", typeof(RectTransform)).transform; f.SetParent(fc, false);
+                var fr = (RectTransform)f; fr.anchorMin = fr.anchorMax = new Vector2(0.5f, 0.5f); fr.sizeDelta = new Vector2(166f, 171f); fr.anchoredPosition = new Vector2(0f, 7f);
+                var fi = f.gameObject.AddComponent<UnityEngine.UI.Image>(); fi.sprite = S("Art/Leaderboard/DefaultBlueFrame"); fi.raycastTarget = false;
+            }
+        }
+
+        void LayoutLeaderboard(Transform page)
+        {
+            lbPage = page;
+            // the page Animator sets the original's laid-out rects (podium, region bar) once; then it is stopped so the
+            // placement below sticks (its other states are online/offline/Facebook toggles we don't use)
+            foreach (var an in page.GetComponentsInChildren<Animator>(true)) { an.Update(0f); an.enabled = false; }
+            var safe = (RectTransform)FindDeep(page, "SafeArea");
+            safe.pivot = new Vector2(0.5f, 1f); safe.offsetMin = safe.offsetMax = Vector2.zero; safe.localScale = Vector3.one * LbK;
+            FindDeep(page, "Header ").gameObject.SetActive(true);
+            var hold = (RectTransform)FindDeep(page, "LayoutHolder"); hold.gameObject.SetActive(true);
+            FindDeep(page, "OfflineInfo").gameObject.SetActive(false);
+            foreach (var n in new[] { "InviteFriendsTabHolder", "TeamsButtonsTab", "RegionLayoutHolder_Default", "TeamsList", "TopBottomButtons", "ZenMasterLeaderboardTeamCardPrefab", "NativeRibbonTail" })
+            { var t = FindDeep(page, n); if (t != null) t.gameObject.SetActive(false); }
+            FindDeep(page, "RegionLayoutHolder_Friends").gameObject.SetActive(true);
+            var title = FindDeep(page, "LeaderBoard"); var ttm = title != null ? title.GetComponent<TMPro.TextMeshProUGUI>() : null;
+            if (ttm != null) { ttm.text = "Leaderboard"; ttm.alpha = 1f; ttm.enabled = true; }
+
+            // LayoutHolder carries the original's own 1.141 scale: capture px -> its units
+            float uH = (2436f / 1600f) / (LbK * hold.localScale.y);
+            float holdTopPx = 355f * LbK / (2436f / 1600f);
+            // podium: the original layout puts it at 400 px; real bottom edge 880 px (ours was 55 px short), places 80 px lower
+            // LayoutHolder stacks its children with a VerticalLayoutGroup: grow the podium's LayoutElement, the list follows
+            var pod = (RectTransform)FindDeep(page, "LeaderboardPodium");
+            var ple = pod.GetComponent<UnityEngine.UI.LayoutElement>() ?? pod.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+            float h = 480f * uH;                  // real podium 400-880 px (the original layout gave 531 units = 425 px)
+            ple.minHeight = ple.preferredHeight = h;
+            var podC = FindDeep(pod, "PodiumContent");
+            foreach (Transform c in podC)
+                if (c is RectTransform cr) cr.anchoredPosition += new Vector2(0f, -(c.name == "Landscape" ? 28f : 82f) * uH + 27.5f * uH);   // +27.5: the taller rect moved the centre down
+            int[] order = { 0, 1, 2 };
+            for (int k = 0; k < 3; k++)
+            {
+                var pl = FindDeep(podC, "Place_" + (k + 1));
+                LbSetAvatar(FindDeep(pl, "ProfileAvatar"), LbAvatar(order[k]));
+                var nm = FindDeep(pl, "PlayerName"); var nt = nm != null ? nm.GetComponent<TMPro.TextMeshProUGUI>() : null;
+                if (nt != null) nt.text = LbNames[order[k]];
+            }
+
+            // list rows from the card template
+            var view = FindDeep(page, "LeaderBoardView");
+            var tmpl = FindDeep(view, "ZenMasterLeaguePlayerCardPrefab");
+            var div = FindDeep(view, "Leaderboard_ScrollDivider") as RectTransform;
+
+            float cardK = 1f;                     // 1073 units in LayoutHolder = 860 px, the real card width
+            for (int r = 0; r < 5; r++)
+            {
+                var row = Instantiate(tmpl.gameObject, hold, false).transform as RectTransform;
+                row.name = "Row_" + (r + 1); row.gameObject.SetActive(true);
+                foreach (var an in row.GetComponentsInChildren<Animator>(true)) { an.Update(0f); an.enabled = false; }   // card state clips resize the card
+                (row.GetComponent<UnityEngine.UI.LayoutElement>() ?? row.gameObject.AddComponent<UnityEngine.UI.LayoutElement>()).ignoreLayout = true;
+                row.sizeDelta = new Vector2(1073f, 200f);
+                row.anchorMin = row.anchorMax = new Vector2(0.5f, 1f); row.pivot = new Vector2(0.5f, 0.5f);
+                row.anchoredPosition = new Vector2(0f, -(990f + 173.5f * r - holdTopPx) * uH);
+                row.localScale = Vector3.one * cardK;
+                var rank = FindDeep(row, "RankDisplayer");
+                var medal = FindDeep(rank, "BackGround");
+                if (medal != null)
+                {
+                    medal.gameObject.SetActive(r < 3);
+                    if (r < 3) medal.GetComponent<UnityEngine.UI.Image>().sprite = S("Art/Leaderboard/" + (r == 0 ? "MedalGold" : r == 1 ? "MedalSilver" : "MedalBronze"));
+                }
+                SetDeepText(row, "RankText", (r + 1).ToString());
+                SetDeepText(row, "PlayerNameRegular", LbNames[r]);
+                var pn = FindDeep(row, "PlayerNameRegular"); if (pn != null) pn.GetComponent<TMPro.TextMeshProUGUI>().color = new Color(0.094f, 0.063f, 0.533f);   // real: navy like the rank
+                var team = FindDeep(row, "TeamName"); if (team != null) team.gameObject.SetActive(false);
+                // the stripped HorizontalLayout placed the name beside the avatar: left edge at 287 px, vertically centred
+                var nh = FindDeep(row, "PlayerNameHolder") as RectTransform;
+                // (its holder sits in a HorizontalLayoutGroup, so the text itself is moved)
+                if (pn != null) { var pr = (RectTransform)pn; pr.anchoredPosition = new Vector2(pr.anchoredPosition.x - 75f * uH, -30f + 30f); }
+                SetDeepText(row, "Level_Text", "Level");
+                SetDeepText(FindDeep(row, "CollectableContainer"), "CollectedAmountText", LbLevels[r].ToString());
+                LbSetAvatar(FindDeep(row, "ProfileAvatar"), LbAvatar(r));
+            }
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(hold);
+            // Friends panel: laid out for the full original screen; raised 300 px so its button clears our tab bar
+            var fi = FindDeep(page, "FriendsInfoHolder") as RectTransform;
+            if (fi != null) fi.anchoredPosition += new Vector2(0f, LbU(300f));
+            var fb = FindDeep(FindDeep(page, "FacebookSignButtonHolder"), "Button") as RectTransform;
+            if (fb != null) lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(fb, () => { if (activeTab == 3 && lbRegion == 0) { PressAnim(fb); Toast("Facebook sign-in is not available in this version"); } }));
+            LbRegion(1);
+            // region tabs and info button (only while the Leaderboard page is shown)
+            string[] tabs = { "Friends", "World", "Local", "Teams" };
+            var rh = FindDeep(page, "RegionLayoutHolder_Friends");
+            for (int k = 0; k < 4; k++)
+            {
+                int kk = k; var tb = rh.Find(tabs[k]) as RectTransform;
+                lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(tb, () => { if (activeTab == 3) { PressAnim(tb); LbRegion(kk); } }));
+            }
+            var info = FindDeep(page, "InfoButton") as RectTransform;
+            if (info != null) lobbyUiButtons.Add(new KeyValuePair<RectTransform, Action>(info, () => { if (activeTab == 3) { PressAnim(info); Toast("Complete levels to climb the leaderboard"); } }));
+        }
+
+        void LbRegion(int k)
+        {
+            if (lbPage == null) return;
+            if (k == 3) { Toast("Teams leaderboard is coming soon"); return; }
+            lbRegion = k;
+            string[] tabs = { "Friends", "World", "Local", "Teams" };
+            var rh = FindDeep(lbPage, "RegionLayoutHolder_Friends");
+            // the selected tab: Active art and the white-faced label; the others Passive with the navy label
+            var onLbl = FindDeep(rh.Find("Friends"), "TabName").GetComponent<TMPro.TextMeshProUGUI>();
+            var offLbl = FindDeep(rh.Find("World"), "TabName").GetComponent<TMPro.TextMeshProUGUI>();
+            if (lbOnMat == null) { lbOnMat = onLbl.fontSharedMaterial; lbOnCol = onLbl.color; lbOffMat = offLbl.fontSharedMaterial; lbOffCol = offLbl.color; }
+            for (int i = 0; i < 4; i++)
+            {
+                var tb = rh.Find(tabs[i]); bool on = i == k;
+                tb.Find("Active").gameObject.SetActive(on); tb.Find("Passive").gameObject.SetActive(!on);
+                var tm = FindDeep(tb, "TabName").GetComponent<TMPro.TextMeshProUGUI>();
+                tm.fontSharedMaterial = on ? lbOnMat : lbOffMat; tm.color = on ? lbOnCol : lbOffCol;
+            }
+            bool friends = k == 0;
+            FindDeep(lbPage, "FriendsInfoHolder").gameObject.SetActive(friends);
+            FindDeep(lbPage, "LeaderboardPodium").gameObject.SetActive(!friends);
+            var hold = FindDeep(lbPage, "LayoutHolder");
+            foreach (Transform c in hold) if (c.name.StartsWith("Row_") || c.name == "Leaderboard_ScrollDivider") c.gameObject.SetActive(!friends);
+        }
+        Material lbOnMat, lbOffMat; Color lbOnCol, lbOffCol;
 
         void UpdateTabs()
         {
