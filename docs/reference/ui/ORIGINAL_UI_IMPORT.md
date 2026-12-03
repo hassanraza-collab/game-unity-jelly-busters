@@ -89,3 +89,10 @@ Compare in the running Editor, not only in batch renders:
   - "Level 20" and "No Ads" are missing on the right.
   - The current level node has no glow, and node spacing is a little different.
   - Map pictures come from our own level data.
+
+**Lobby (finished)**, checked against `rec/lobby_static2.png`:
+- **Top bar:** the original `JellyBustersCurrencyWithTeamsRevamp` (coins, lives with timer, settings). The avatar is our framed avatar art.
+- **Tab bar:** the five original `NavigationItemPrefab_*_Revamp` items, laid out to the measured widths. Home is active (highlight, raised icon, label).
+- **Pink piggy and "Level 20" badge:** cut out of the real capture with `tools/cutout.ps1` (flood-fill background removal), because the originals are Spine animations. The badge shows below level 20.
+- **Map:** a glow sits behind the current level node, placed outside the map's RectMask2D. The far node is dimmed with the prefab's inactive mask.
+- **Not cloned:** the red "No Ads" button, a real-money offer.

@@ -3751,12 +3751,18 @@ namespace JellyBusters
             var mapAnim = lob.Find("CanvasInside/Levels_Map_Holder")?.GetComponent<Animator>();
             if (mapAnim != null) mapAnim.enabled = false;            // StreakLobbyMap (streak scroll) would reset the position
             var mapRoot = lob.Find("CanvasInside/Levels_Map_Holder/Levels_Map_Containers_Root") as RectTransform;
-            if (mapRoot != null) mapRoot.anchoredPosition += new Vector2(0f, -16f);    // lobby_static2.png: level 17 node centre at y 1000 of 1600
+            if (mapRoot != null) mapRoot.anchoredPosition += new Vector2(0f, 11f);      // lobby_static2.png: node labels at y 247 / 516 / 777 / 1063
             for (int i = 0; i < 5; i++)
             {
                 var c = lob.Find(MapNodes + (i + 1));
                 if (c == null) continue;
                 if (i == 0) c.localScale = Vector3.one * 1.12f;                    // current level: bigger (real 16 vs 17)
+                if (i >= 3)                                                        // real: the far node (20) is dimmed
+                {
+                    var mh = c.Find("Jelly_Lobby_Level_Map_Preview_Prefab_Revamp/Animator_Controller/ArtHolder/Level_Inactive_Mask_Holder");
+                    if (mh != null) { mh.gameObject.SetActive(true); var mr = mh.Find("Level_Mask_Regular"); if (mr != null) mr.gameObject.SetActive(true); }
+                }
+                var nodeAnim = c.GetComponentInChildren<Animator>(); if (nodeAnim != null) nodeAnim.enabled = false;   // state script not cloned
                 var pbh = c.Find("Jelly_Lobby_Level_Map_Preview_Prefab_Revamp/Animator_Controller/Progress_Bar_Holder");
                 if (pbh != null)
                 {
@@ -3764,9 +3770,86 @@ namespace JellyBusters
                     var fl = pbh.Find("Progress_Bar_Fill"); if (fl != null) fl.gameObject.SetActive(false);
                 }
             }
+            // glow behind the current level node (real: soft light-blue halo around level 17)
+            var n0 = lob.Find(MapNodes + "1");
+            if (n0 != null)
+            {
+                // outside Levels_Map_Holder (its RectMask2D would clip the halo), just behind the map, centred on the node
+                var holder = lob.Find("CanvasInside/Levels_Map_Holder");
+                var gl = new GameObject("CurrentGlow", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                gl.transform.SetParent(holder.parent, false);
+                gl.transform.SetSiblingIndex(holder.GetSiblingIndex());
+                Canvas.ForceUpdateCanvases();
+                gl.transform.position = n0.position;
+                var gi = gl.GetComponent<UnityEngine.UI.Image>();
+                gi.sprite = S("Art/Lobby/Node_Glow"); gi.raycastTarget = false;
+                gi.color = new Color(0.6f, 0.9f, 1f, 1f);
+                ((RectTransform)gl.transform).sizeDelta = new Vector2(720, 720);
+            }
+            // top bar: the original JellyBustersCurrencyWithTeamsRevamp (avatar, coins, lives, settings); our top-bar
+            // sprites (orders 50-55) are hidden but keep their tap areas
+            foreach (var r in lobbyRoot.GetComponentsInChildren<Renderer>(true))
+                if (r.sortingOrder >= 50 && r.sortingOrder <= 55) r.enabled = false;
+            var tb = InstantiateUi("UI/JBTopBar", lobbyRoot, 70).transform;
+            string hc = "SafeArea/Container/HorizantalContainer/";
+            var sale = tb.Find(hc + "CoinVisualizer/Container/SaleButtonBadge"); if (sale != null) sale.gameObject.SetActive(false);
+            // avatar: our avatar art is the whole framed picture as on BlueStacks; keep it, drop the prefab's empty frame
+            var pbtn = tb.Find(hc + "ProfileButton"); if (pbtn != null) pbtn.gameObject.SetActive(false);
+            foreach (var r in lobbyRoot.GetComponentsInChildren<SpriteRenderer>(true)) if (r.sprite == S("Art/Lobby/avatar")) { r.enabled = true; r.sortingOrder = 75; }
+            var tbc = tb.Find("SafeArea/Container") as RectTransform;
+            if (tbc != null) tbc.anchoredPosition += new Vector2(0f, 24f);      // real: pills centred at y 132 of 1600
+            topCoins = tb.Find(hc + "CoinVisualizer/Container/CoinAmountText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            topLives = tb.Find(hc + "LifeSystemVisualizer/Container/LifeCountText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            topLifeTimer = tb.Find(hc + "LifeSystemVisualizer/Container/LifeCountDownText")?.GetComponent<TMPro.TextMeshProUGUI>();
+            // pink piggy and the "Level 20" (Super Booster) badge: cut from the real capture (originals are Spine animations).
+            // The red "No Ads" button is a real-money offer and is not cloned.
+            var rp = S("Art/Lobby/Real_Piggy");
+            if (rp != null) MakeSprite(lobbyRoot, rp, Px(739, 129), (86 * 0.010375f) / rp.bounds.size.x, 72);
+            var rb = S("Art/Lobby/Real_Level20_Badge");
+            if (rb != null) { lobbyBadge = MakeSprite(lobbyRoot, rb, Px(810, 276), (136 * 0.010375f) / rb.bounds.size.x, 72); }
+            BuildOriginalTabBar();
             lobbyUi = lob;
             lobbyMapLevel = -1;
         }
+
+        // bottom tab bar: the original NavigationItemPrefab_*_Revamp items (their bar layout is built at runtime in the
+        // original). Measured on lobby_static2.png: tabs x 0-155 / 155-310 / 310-590 / 590-745 / 745-900, bar top y 1432;
+        // Home is the active tab (highlight, raised bigger icon, label); inactive tabs show no label.
+        void BuildOriginalTabBar()
+        {
+            foreach (var r in lobbyRoot.GetComponentsInChildren<Renderer>(true))
+                if (r.sortingOrder >= 60 && r.sortingOrder <= 64) r.enabled = false;            // our sprite tab bar
+            string[] names = { "Cards", "Store", "Home", "Leaderboard", "Teams" };
+            float[] x0 = { 0, 155, 310, 590, 745 }, x1 = { 155, 310, 590, 745, 900 };
+            const float k = 2436f / 1600f, top = 1432f, bottom = 1600f;   // canvas units per capture pixel
+            for (int i = 0; i < 5; i++)
+            {
+                var root = InstantiateUi("UI/Nav_" + names[i], lobbyRoot, 80 + (i == 2 ? 2 : 0)).transform;
+                var rt = (RectTransform)root;
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0f);
+                rt.pivot = new Vector2(0f, 0f);
+                rt.sizeDelta = new Vector2((x1[i] - x0[i]) * k, (bottom - top) * k);
+                rt.anchoredPosition = new Vector2(x0[i] * k, 0f);
+                bool active = i == 2;
+                var hl = root.Find("HighLightImage_Regular"); if (hl != null) hl.gameObject.SetActive(active);
+                var bgr = root.Find("BG_Regular"); if (bgr != null) bgr.gameObject.SetActive(!active);
+                var nm = root.Find("IconName"); if (nm != null) nm.gameObject.SetActive(active);
+                var sale = root.Find("StoreSaleNavigation"); if (sale != null) sale.gameObject.SetActive(false);
+                // measured: inactive icons ~100 px wide centred at y 1512; Home icon ~170 px, top at y 1375; "Home" at y 1548
+                foreach (var n in new[] { "Icon", "Icon_Frame" })
+                {
+                    var ic = root.Find(n) as RectTransform;
+                    if (ic == null) continue;
+                    if (active) { ic.localScale = Vector3.one * 1.2f; ic.anchoredPosition += new Vector2(0f, 82f); }
+                    else { ic.localScale = Vector3.one * 0.8f; ic.anchoredPosition += new Vector2(0f, -10f); }
+                }
+                if (active && nm != null) ((RectTransform)nm).anchoredPosition += new Vector2(0f, -18f);
+            }
+        }
+
+        TMPro.TextMeshProUGUI topCoins, topLives, topLifeTimer;
+        SpriteRenderer lobbyBadge;
+
 
         int lobbyMapLevel = -1;
         void RefreshOriginalLobbyMap()
@@ -3894,6 +3977,10 @@ namespace JellyBusters
             int sec = Lives.SecondsToNext;
             lobbyHeartCount.Set(lives.ToString());
             lobbyTimerLabel.Set(lives >= Lives.Max ? "Full" : Lives.Format(sec));
+            if (topCoins != null) topCoins.text = coins.ToString();
+            if (topLives != null) topLives.text = lives.ToString();
+            if (topLifeTimer != null) topLifeTimer.text = lives >= Lives.Max ? "Full" : Lives.Format(sec);
+            if (lobbyBadge != null) lobbyBadge.enabled = levelNum < 20;
             lobbyLivesLabel.Set(lives > 0 ? "" : "No lives left!");
             lobbyMetaLabel.Set((levelNum >= StreakUnlock ? "Streak " + Streak + "   |   " : "") + "Chest " + ChestProgress + "/" + ChestEvery);
             int[] stockIdx = { 0, 1, 2, 3 };
