@@ -106,7 +106,7 @@ namespace JellyBusters
         Mesh jellyMesh;
         public static bool Use3DJellies = true;
         Font font;
-        Sprite whiteSprite, cellSprite, circleSprite, trailSprite, cellFrontSprite;
+        Sprite whiteSprite, cellSprite, circleSprite, trailSprite, cellFrontSprite, cellShadowSprite;
         readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
         readonly Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
         AudioSource sfx, music;
@@ -231,6 +231,7 @@ namespace JellyBusters
             whiteSprite = MakeWhite();
             cellSprite = MakeCellSprite();
             cellFrontSprite = MakeCellFrontSprite();
+            cellShadowSprite = MakeCellShadowSprite();
             circleSprite = MakeCircle();
             trailSprite = MakeTrail();
 
@@ -402,6 +403,25 @@ namespace JellyBusters
             t.Apply();
             t.filterMode = FilterMode.Bilinear;
             return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), W);     // 1 x 0.66 units; scaled to 1 x CellFrontH
+        }
+
+        // blurred square used as a cube's drop shadow (1 x 1 unit core with a soft falloff to the sprite edge)
+        static Sprite MakeCellShadowSprite()
+        {
+            const int N = 48;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = Mathf.Abs((x + 0.5f) / N - 0.5f) * 2f, v = Mathf.Abs((y + 0.5f) / N - 0.5f) * 2f;
+                    float tu = Mathf.Clamp01((u - 0.55f) / 0.45f), tv = Mathf.Clamp01((v - 0.55f) / 0.45f);
+                    float a = (1f - tu * tu * (3f - 2f * tu)) * (1f - tv * tv * (3f - 2f * tv));   // solid core, soft edge
+                    t.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.Apply();
+            t.filterMode = FilterMode.Bilinear;
+            return Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
         }
 
         // tapered streak: full width and opaque at the top (the ball end), thin and transparent at the bottom
@@ -787,6 +807,11 @@ namespace JellyBusters
                     fr.transform.localPosition = new Vector3(0f, -0.5f - CellFrontH * 0.5f, 0f);
                     fr.transform.localScale = new Vector3(1f, CellFrontH * 64f / 42f, 1f);   // sprite is 1 x 0.656 units
                     fr.gameObject.SetActive(y == 0);
+                    // soft drop shadow, behind every cube (only visible at the board edge and in holes): falls down-left,
+                    // away from the lower-right light; reaches under the front face
+                    var sh = MakeSprite(sr.transform, cellShadowSprite, Vector3.zero, 1f, 6, new Color(0.08f, 0.04f, 0.06f, 0.5f));
+                    sh.transform.localPosition = new Vector3(-0.18f, -0.55f, 0f);
+                    sh.transform.localScale = new Vector3(2.2f, 2.5f, 1f);          // solid ~0.2 cell beyond the cube, soft falloff ~0.6 cell
                     cellFronts[y * level.w + x] = fr.gameObject;
                 }
             }
