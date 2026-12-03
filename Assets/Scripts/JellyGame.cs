@@ -1864,6 +1864,8 @@ namespace JellyBusters
                             if (idleClip != null && idleClip.length > 0f) pose.Add(AnimLib.Sample(idleClip, Mathf.Repeat(Now + j.phase * idleClip.length, idleClip.length)));
                             float sc = baseScale * (1f + 0.4f * punch * punch);
                             ApplyPose2D(j, pose, sc, cur);
+                            var lp = j.label.main.transform.parent;          // undo the belt's keep-upright counter-rotation
+                            if (lp.localRotation != Quaternion.identity) lp.localRotation = Quaternion.identity;
                         }
                         break;
                     case JState.Flying:
