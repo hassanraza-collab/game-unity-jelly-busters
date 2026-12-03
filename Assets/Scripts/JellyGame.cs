@@ -865,6 +865,7 @@ namespace JellyBusters
         // the baked sprite was rendered from the same mesh at this tilt and fit (see JellyTools.BatchBake3D)
         static readonly Quaternion MeshTilt = Quaternion.Euler(-38f, 0f, 0f);   // matches the real jellies (horns up, chin down)
         const float BakeSize = 1.77f, BakePad = 1.16f;
+        static readonly Quaternion BeltTilt = Quaternion.Euler(-70f, 0f, 0f);   // board_exit.mp4: top of the head, chin to the outside
 
         void AttachMesh(Jelly j)
         {
@@ -908,6 +909,10 @@ namespace JellyBusters
         {
             if (j.mesh == null) return;
             if (j.mesh.sortingOrder != j.sr.sortingOrder) j.mesh.sortingOrder = j.sr.sortingOrder;
+            // real belt jellies are seen from above facing the board (horns toward the cubes, the mouth pouch bulging at them
+            // on every shot, the face's dashes showing as they turn the corners); in the queue / holder they face the camera
+            var wantTilt = j.state == JState.Belt ? BeltTilt : MeshTilt;
+            if (j.mesh.transform.localRotation != wantTilt) j.mesh.transform.localRotation = wantTilt;
             float dim = j.sr.color.a < 0.99f ? 0.5f : 1f;
             if (Mathf.Abs(dim - j.lastDim) > 0.01f) SetJellyColor(j);
             j.mesh.SetBlendShapeWeight(0, p.shoot);
@@ -1523,6 +1528,7 @@ namespace JellyBusters
                 j.flyStart = Now;
                 j.flyDur = entry - Now;
                 j.onArrive = EnterBelt;
+                { var jj = j; Schedule(Mathf.Max(0f, j.flyDur - BoardLead), () => { if (jj.state == JState.Flying) CreateBoard(jj); }); }
             }
             MeltIce(leftQueue);
             CompactHolder();
@@ -1538,11 +1544,12 @@ namespace JellyBusters
             belt.Add(j);
             j.beltScale = JellyQueueScale * 0.65f;        // real: belt jelly ~73 px vs 113 px in the queue
             j.t.rotation = Quaternion.identity;
-            CreateBoard(j);
+            bool has = false; foreach (var bv in boards) if (bv.j == j) { bv.onBelt = true; has = true; }
+            if (!has) { CreateBoard(j); boards[boards.Count - 1].onBelt = true; boards[boards.Count - 1].t0 = Now - 1f; }
         }
 
         // ---- skateboards: the original's jellies ride on a skateboard produced at the gate ------------------------------
-        class BoardView { public Jelly j; public Transform t; public float t0; }
+        class BoardView { public Jelly j; public Transform t; public float t0; public bool onBelt; }
         readonly List<BoardView> boards = new List<BoardView>();
 
         // Board under a belt jelly, measured on the real game (fail_flow.mp4 at 6 s, 900 x 1600): a ~100 x 38 px deck
@@ -1784,25 +1791,39 @@ namespace JellyBusters
             }
         }
 
+        // skateboard leaving the producer (board_exit.mp4): the front board, leaning ~55 deg in the box, flips forward to flat
+        // while it slides out onto the belt, lifted a little (0.22 s); it waits flat at the gate and the jelly lands on it
+        // ~0.08 s later. Then it rides under its jelly.
+        const float BoardFlip = 0.22f, BoardLead = 0.3f;
         void UpdateBoards()
         {
             for (int i = boards.Count - 1; i >= 0; i--)
             {
                 var b = boards[i];
                 if (b.t == null) { boards.RemoveAt(i); continue; }
-                if (b.j.state != JState.Belt)
+                if (b.j.state != JState.Belt && !(b.j.state == JState.Flying && !b.onBelt))
                 {
                     Shrink(b.t, 0.15f);
                     boards.RemoveAt(i);
                     continue;
                 }
-                float k = Mathf.Clamp01((Now - b.t0) / 0.22f);
-                float slide = (1f - k * k) * 1.0f;                           // slides out of the producer onto the belt
+                Vector2 gate = path.Eval(0f);
+                if (!b.onBelt || Now - b.t0 < BoardFlip)
+                {
+                    float k = Mathf.Clamp01((Now - b.t0) / BoardFlip);
+                    float e = 1f - (1f - k) * (1f - k);
+                    Vector3 from = new Vector3(gate.x - 0.62f, gate.y + 0.08f, 0f), to = new Vector3(gate.x, gate.y, 0f);
+                    b.t.position = Vector3.Lerp(from, to, e) + new Vector3(0f, 0.22f * Mathf.Sin(Mathf.PI * k), 0f);
+                    b.t.rotation = Quaternion.Euler(0f, 0f, 55f * (1f - e));
+                    b.t.localScale = new Vector3(Mathf.Lerp(0.5f, 1f, e), 1f, 1f);          // standing board seen end-on -> full length
+                    if (!b.onBelt) continue;
+                }
+                b.t.localScale = Vector3.one;
                 Vector2 p = path.Eval(b.j.d);
                 Vector2 q = path.Eval(Mathf.Min(path.Length, b.j.d + 0.06f));
                 Vector2 dir = q - p;
                 if (dir.sqrMagnitude < 1e-8f) dir = p - path.Eval(Mathf.Max(0f, b.j.d - 0.06f));
-                b.t.position = new Vector3(p.x - slide, p.y, 0);
+                b.t.position = new Vector3(p.x, p.y, 0);
                 b.t.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
             }
         }
@@ -1912,7 +1933,7 @@ namespace JellyBusters
             var bp = scen.Sample(j, Now);
             float sh = bp.shoot / 100f;                    // original Shooter_Shoot blendshape: squash on every shot
             float sxs = bp.scale.x * (1f + 0.08f * sh), sys = bp.scale.y * Mathf.Cos(bp.euler.x * Mathf.Deg2Rad) * (1f - 0.1f * sh);
-            j.t.localScale = new Vector3(j.beltScale * sxs, j.beltScale * sys, 1f);
+            j.t.localScale = new Vector3(j.beltScale * sxs, j.beltScale * sys * 1.2f, 1f);   // the top-down BeltTilt foreshortens it: real belt jelly ~95 x 95 px
             SyncJellyMesh(j, bp);
             j.label.main.transform.parent.localScale = Vector3.one * (1f + 0.35f * inv);       // ammo number pops on every shot
             float prev = j.d;
@@ -2489,7 +2510,7 @@ namespace JellyBusters
             j.t.localScale = Vector3.one * baseScale * (1f + 0.15f * lift);
             if (f.blades != null)
             {
-                f.blades.position = j.t.position + new Vector3(0f, 0.55f + 0.1f * lift, 0f);
+                f.blades.position = j.t.position + new Vector3(0f, 0.55f + 0.1f * lift, -3f);   // in front of the 3D body (depth-tested)
                 float spin = Mathf.Cos(t * 40f);
                 f.blades.localScale = new Vector3(Mathf.Abs(spin) * 0.85f + 0.15f, 1f, 1f) * (0.9f / bladeSprite.bounds.size.x) * Mathf.Clamp01(t / 0.25f + 0.01f);
             }
