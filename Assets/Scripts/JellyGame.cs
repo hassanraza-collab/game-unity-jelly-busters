@@ -20,6 +20,7 @@ namespace JellyBusters
         public Vector3 idleOffset;    // visual offset from idle breathing (pivot at the bottom)
         public float phase, popT = -10f, wiggleT = -10f, flyBase, beltScale;
         public int lapHits;
+        public float sizeMul = 1f;   // blockers in a queue slot (ice, cone) are scaled to the real game's size
         public SkinnedMeshRenderer mesh;        // real-time 3D body (original ShooterDemon mesh); the sprite stays as the hit area
         public MaterialPropertyBlock mpb;
         public float lastDim = -1f;
@@ -155,6 +156,7 @@ namespace JellyBusters
         List<Btn> hudButtons = new List<Btn>();
         List<Btn> popupButtons = new List<Btn>();
         Btn propBtn, clawBtn, mergerBtn, slotBtn;
+        Transform boosterRoot;
         Label propCount, clawCount, slotCount, mergerCount;
         Texture2D[] pictures;
         bool initialised;
@@ -449,6 +451,7 @@ namespace JellyBusters
             staticRoot = new GameObject("Static").transform;
             var root = staticRoot;
             uiRoot = new GameObject("UI").transform;
+            boosterRoot = new GameObject("Boosters").transform;
             popupRoot = new GameObject("Popup").transform;
             fxRoot = new GameObject("FX").transform;
 
@@ -513,14 +516,14 @@ namespace JellyBusters
         Btn MakeBooster(string icon, float x, out Label count, Action act)
         {
             var bs = S("Art/UI/Booster_Button");
-            var bg = MakeSprite(uiRoot, bs, new Vector3(x, BoosterY, 0), 0.996f / bs.bounds.size.x, 51);
+            var bg = MakeSprite(boosterRoot, bs, new Vector3(x, BoosterY, 0), 0.996f / bs.bounds.size.x, 51);
             var ic = S(icon);
-            MakeSprite(uiRoot, ic, new Vector3(x, BoosterY + 0.04f, 0), 0.92f / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 52);
+            MakeSprite(boosterRoot, ic, new Vector3(x, BoosterY + 0.04f, 0), 0.92f / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 52);
             var bd = S("Art/UI/Booster_Counter_Indication");
             var bpos = new Vector3(x + 0.498f, BoosterY - 0.425f, 0);
-            if (bd != null) MakeSprite(uiRoot, bd, bpos, 0.47f / bd.bounds.size.x, 53);
-            else MakeSprite(uiRoot, circleSprite, bpos, 0.47f / circleSprite.bounds.size.x, 53, new Color(0.9f, 0.15f, 0.12f));
-            count = MakeLabel(uiRoot, "3", 0.05f, Color.white, 54, bpos + new Vector3(0, 0.01f, 0));
+            if (bd != null) MakeSprite(boosterRoot, bd, bpos, 0.47f / bd.bounds.size.x, 53);
+            else MakeSprite(boosterRoot, circleSprite, bpos, 0.47f / circleSprite.bounds.size.x, 53, new Color(0.9f, 0.15f, 0.12f));
+            count = MakeLabel(boosterRoot, "3", 0.05f, Color.white, 54, bpos + new Vector3(0, 0.01f, 0));
             return AddHudButton(bg, act);
         }
 
@@ -828,7 +831,8 @@ namespace JellyBusters
             var sr = MakeSprite(jellyRoot, cs != null ? cs : S("Art/UI/Cone_Red"), Vector3.zero, 1.0f, 20, cs != null ? Color.Lerp(Palette.Colors[j.color], Color.white, 0.1f) : Color.white);
             j.sr = sr;
             j.t = sr.transform;
-            j.label = MakeLabel(j.t, counter.ToString(), 0.09f, Color.white, 21, new Vector3(0, -0.2f, 0));
+            j.sizeMul = 1.1f / (sr.sprite.bounds.size.x * JellyQueueScale);   // cone about as wide as a jelly
+            j.label = MakeOutlinedLabel(j.t, counter.ToString(), 0.095f / j.sizeMul, 21, new Vector3(0, -0.2f / j.sizeMul, 0));
             jellies.Add(j);
             return j;
         }
@@ -886,10 +890,12 @@ namespace JellyBusters
         Jelly NewIce(int counter)
         {
             var j = new Jelly { color = 0, ammo = 0, group = -1, ice = counter };
-            var sr = MakeSprite(jellyRoot, S("Art/UI/Ice_Cube"), Vector3.zero, 1.0f, 20);
+            var ice = S("Art/UI/Ice_Cube");
+            var sr = MakeSprite(jellyRoot, ice, Vector3.zero, 1.0f, 20);
             j.sr = sr;
             j.t = sr.transform;
-            j.label = MakeLabel(j.t, counter.ToString(), 0.1f, Color.white, 21, new Vector3(0, 0f, 0));
+            j.sizeMul = 1.04f / (ice.bounds.size.x * JellyQueueScale);    // real ice block: ~100 px = 1.04 u wide
+            j.label = MakeOutlinedLabel(j.t, counter.ToString(), 0.095f / j.sizeMul, 21, new Vector3(0, 0f, 0));
             jellies.Add(j);
             return j;
         }
@@ -941,24 +947,37 @@ namespace JellyBusters
         Transform clawBanner;
         void UpdateClawBanner()
         {
-            bool want = clawView && CurrentScreen == GameScreen.Game;
+            bool want = clawView && clawBannerOn && CurrentScreen == GameScreen.Game;
             if (want && clawBanner == null)
             {
                 clawBanner = new GameObject("ClawBanner").transform;
                 clawBanner.SetParent(uiRoot, false);
-                MakeRoundRect(clawBanner, new Vector3(0, -1.05f, 0), 7.0f, 2.15f, 0.35f, new Color(0.08f, 0.2f, 0.72f), 70);
-                MakeRoundRect(clawBanner, new Vector3(0, -1.02f, 0), 6.75f, 1.9f, 0.3f, new Color(0.25f, 0.58f, 0.98f), 71);
-                MakeSprite(clawBanner, S("Art/UI/Booster_Icon_Claw"), new Vector3(-2.45f, -1.05f, 0), 0.5f, 72);
-                MakeLabel(clawBanner, "Claw", 0.085f, new Color(1f, 0.82f, 0.2f), 73, new Vector3(0.6f, -0.55f, 0));
-                MakeLabel(clawBanner, "Choose a Jelly from\ndeeper in the queue!", 0.045f, new Color(0.05f, 0.1f, 0.35f), 73, new Vector3(0.6f, -1.32f, 0));
+                float cy = 8.3f - 845f * 0.010375f;
+                MakeRoundRect(clawBanner, new Vector3(0, cy - 0.06f, 0), 6.3f, 2.25f, 0.32f, new Color(0.04f, 0.12f, 0.55f), 70);
+                MakeRoundRect(clawBanner, new Vector3(0, cy, 0), 6.15f, 2.1f, 0.3f, new Color(0.18f, 0.5f, 0.98f), 71);
+                MakeRoundRect(clawBanner, new Vector3(0, cy + 0.32f, 0), 5.9f, 1.1f, 0.25f, new Color(0.35f, 0.65f, 1f, 0.6f), 72);
+                var ic = S("Art/UI/Booster_Icon_Claw");
+                MakeSprite(clawBanner, ic, new Vector3(-1.92f, cy, 0), 1.5f / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 73);
+                MakeLabel(clawBanner, "Claw", 0.1f, new Color(1f, 0.8f, 0.15f), 74, new Vector3(0.98f, cy + 0.45f, 0));
+                MakeLabel(clawBanner, "Choose a Jelly from\ndeeper in the queue!", 0.055f, new Color(0.04f, 0.08f, 0.3f), 74, new Vector3(0.98f, cy - 0.42f, 0));
+                var x = MakeSprite(clawBanner, S("Art/UI/Button_Close"), new Vector3(3.06f, cy + 1.0f, 0), 0.55f, 75);
+                hudButtons.Add(new Btn { sr = x, go = x.gameObject, act = () => EndMode() });   // HUD button: jelly taps stay allowed
+                clawCloseGo = x.gameObject;
             }
-            else if (!want && clawBanner != null) { Kill(clawBanner.gameObject); clawBanner = null; }
+            else if (!want && clawBanner != null)
+            {
+                hudButtons.RemoveAll(bb => bb.go == clawCloseGo);
+                Kill(clawBanner.gameObject); clawBanner = null;
+            }
         }
+        bool clawBannerOn = true;
+        GameObject clawCloseGo;
 
         void SetClawView(bool on)
         {
             if (clawView == on) return;
             clawView = on;
+            if (on) clawBannerOn = true;
             if (columns != null) for (int c = 0; c < columns.Length; c++) LayoutColumn(c, false);
         }
 
@@ -972,8 +991,8 @@ namespace JellyBusters
                 if (!snap && j.row != r && j.state == JState.Queue) scen.Play("Shooter_Queue_Progress", j, Now);
                 j.row = r;
                 j.col = c;
-                j.home = new Vector3(x, clawView ? ClawY0 - r * ClawRowSpacing : QueueY0 - r * RowSpacing, 0);
-                bool vis = clawView ? r < 5 : r < VisibleRows;
+                j.home = new Vector3(x, QueueY0 - r * RowSpacing, 0);      // real Claw view keeps the normal spacing and scrolls the screen
+                bool vis = clawView ? r < 6 : r < VisibleRows;
                 j.t.gameObject.SetActive(vis);
                 if (r == 0 && j.hidden) Reveal(j);
                 float a = (r == 0 || clawView) ? 1f : 0.55f;
@@ -1050,6 +1069,7 @@ namespace JellyBusters
         public void Tick(float dt)
         {
             Now += dt;
+            lastDt = dt;
             RunScheduled();
             scen.Tick(Now);
             if (CurrentScreen == GameScreen.Lobby) UpdateLobby(dt);
@@ -1083,6 +1103,7 @@ namespace JellyBusters
             UpdatePopupAnim();
             UpdateCelebration();
             UpdateClawBanner();
+            UpdateClawFx();
             UpdateFtue();
             UpdateCellPops();
             UpdateDying();
@@ -1267,7 +1288,11 @@ namespace JellyBusters
                 foreach (var b in lobbyButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
                 return;
             }
-            foreach (var b in hudButtons) if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
+            foreach (var b in hudButtons)
+            {
+                if (clawView && boosterRoot != null && b.go != null && b.go.transform.IsChildOf(boosterRoot)) continue;   // booster bar has slid away
+                if (Hit(b.sr, wp)) { Play("Tap"); b.act(); return; }
+            }
             if (gstate != GState.Playing) return;
 
             // jellies
@@ -1341,6 +1366,8 @@ namespace JellyBusters
                     leftQueue++;
                 }
                 else if (j.state == JState.Holder) { holder[j.slot] = null; }
+                j.t.position -= j.idleOffset;
+                j.idleOffset = Vector3.zero;
                 j.state = JState.Flying;
                 scen.Play("Shooter_To_Conveyor", j, Now);
                 j.t.gameObject.SetActive(true);
@@ -1348,7 +1375,7 @@ namespace JellyBusters
                 j.label.SetColor(Color.white);
                 j.sr.sortingOrder = 30;
                 j.label.SetOrder(31);
-                float entry = Mathf.Max(Now + 0.22f, nextEntry);      // real jump to the belt takes ~0.2 s
+                float entry = Mathf.Max(Now + (sendFlyOverride > 0f ? sendFlyOverride : 0.22f), nextEntry);      // real jump to the belt takes ~0.2 s (claw carry 0.5 s)
                 nextEntry = entry + EntrySpacing;
                 j.flyFrom = j.t.position;
                 j.flyTo = new Vector3(gate.x, gate.y, 0);
@@ -1365,9 +1392,10 @@ namespace JellyBusters
         {
             j.state = JState.Belt;
             j.d = 0f;
+            j.idleOffset = Vector3.zero;
             j.lapHits = 0;
             belt.Add(j);
-            j.beltScale = j.t.localScale.x * 0.86f;       // jelly on the belt is smaller than in the queue (real: ~0.9 u vs ~1.04 u)
+            j.beltScale = JellyQueueScale * 0.65f;        // real: belt jelly ~73 px vs 113 px in the queue
             j.t.rotation = Quaternion.identity;
             CreateBoard(j);
         }
@@ -1376,16 +1404,25 @@ namespace JellyBusters
         class BoardView { public Jelly j; public Transform t; public float t0; }
         readonly List<BoardView> boards = new List<BoardView>();
 
+        // Board under a belt jelly, measured on the real game (900 x 1600): 93 x 60 px deck (0.97 x 0.62 u), black with a thin
+        // light rim, orange wheels peeking out at the four corners, sitting a little toward the outside of the belt.
         void CreateBoard(Jelly j)
         {
-            var bs = S("Art/Belt/Skate_conveyor");          // original top-view conveyor board (179 x 76 px)
-            if (bs == null) return;
             var root = new GameObject("board").transform;
             root.SetParent(jellyRoot, false);
             Vector3 gate = path.Eval(0f);
             root.position = new Vector3(gate.x - 0.5f, gate.y, 0);
-            float len = 1.28f;                                // measured: board ~1.3x the jelly along the belt
-            var sr = MakeSprite(root, bs, Vector3.zero, len / bs.bounds.size.x, 26);   // uniform scale: no stretching
+            const float L = 0.97f, W = 0.62f;
+            var off = new Vector3(0f, -0.07f, 0f);                         // toward the outer edge (board-local down)
+            var wheel = new Color(0.98f, 0.55f, 0.12f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2)
+                {
+                    var w = MakeSprite(root, circleSprite, off + new Vector3(sx * L * 0.36f, sy * (W * 0.5f + 0.015f), 0), 1f, 25, wheel);
+                    w.transform.localScale = new Vector3(0.15f / circleSprite.bounds.size.x, 0.1f / circleSprite.bounds.size.y, 1f);
+                }
+            MakeRoundRect(root, off, L, W, 0.2f, new Color(0.78f, 0.82f, 0.9f), 26);        // light rim
+            MakeRoundRect(root, off, L - 0.05f, W - 0.05f, 0.18f, new Color(0.05f, 0.05f, 0.07f), 27);
             boards.Add(new BoardView { j = j, t = root, t0 = Now });
             skateStackShown = -1;
         }
@@ -1430,19 +1467,20 @@ namespace JellyBusters
             return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0f, 0.5f), W);   // pivot at the root, 1 unit long, 0.5 high
         }
 
-        // The original arm mesh is a trumpet along +x: thin root at x -0.69, flared tip at x -0.09 (y centre 0.48).
-        // Root sits inside the jelly, the flared tip at the shared midpoint; thickness follows the jelly's mesh scale.
+        // The original arm mesh is a trumpet along +x: thin end at x -0.69, flared end at x -0.09 (y centre 0.48).
+        // Real game (pixel check): the FLARED end grows out of the jelly and the THIN ends meet in the middle,
+        // so the mesh's +x points from the midpoint back to the jelly.
         void PlaceArmMesh(MeshRenderer mr, MaterialPropertyBlock mpb, Jelly j, Vector3 root, Vector3 tip, float thick, int order, float depthBias)
         {
             Vector3 d = tip - root;
             float len = Mathf.Max(0.05f, d.magnitude);
             Vector3 dir = d.sqrMagnitude > 1e-8f ? d / len : Vector3.right;
-            float k = JellyMeshScale * thick * 1.1f;                       // prefab arm scale 1.1
-            float sx = (len + 0.08f * thick) / 0.6f;                       // tip overlaps the other arm slightly
+            float k = JellyMeshScale * thick * 1.45f;                      // real: flared end ~half the jelly's side height
+            float sx = (len + 0.06f * thick) / 0.6f;                       // thin ends overlap a little in the middle
             var t = mr.transform;
-            t.rotation = Quaternion.FromToRotation(Vector3.right, dir) * Quaternion.Euler(-38f, 0f, 0f);
+            t.rotation = Quaternion.FromToRotation(Vector3.right, -dir) * Quaternion.Euler(-38f, 0f, 0f);
             t.localScale = new Vector3(sx, k, k);
-            t.position = root - t.rotation * Vector3.Scale(new Vector3(-0.69f, 0.48f, 0f), t.localScale);
+            t.position = root - t.rotation * Vector3.Scale(new Vector3(-0.09f, 0.48f, 0f), t.localScale);
             mr.sortingOrder = order;
             Color c = j.hidden ? new Color(0.85f, 0.86f, 0.95f) : Palette.Colors[j.color];
             mpb.SetColor("_Color", c);
@@ -1545,14 +1583,15 @@ namespace JellyBusters
                     else foreach (var r in new[] { v.oa, v.ob, v.fa, v.fb }) r.gameObject.SetActive(visible);
                     if (!visible) { v.init = false; continue; }
                     float sa = a.t.localScale.y / JellyQueueScale, sb = b.t.localScale.y / JellyQueueScale;
-                    Vector3 pa = a.t.position + new Vector3(0, -0.06f * sa, 0), pb = b.t.position + new Vector3(0, -0.06f * sb, 0);
+                    // anchor on the jelly's resting position (idle breathing must not shake the arms)
+                    Vector3 pa = a.t.position - a.idleOffset + new Vector3(0, -0.06f * sa, 0), pb = b.t.position - b.idleOffset + new Vector3(0, -0.06f * sb, 0);
                     Vector3 target = (pa + pb) * 0.5f;
                     // midpoint = exact middle plus a small jelly wobble driven only by changes in velocity: at any constant speed
                     // (including the fast end-of-level loop) the arms stay perfectly straight and smooth, like the real game
                     if (!v.init) { v.lastTarget = target; v.lastVel = Vector3.zero; v.wob = Vector3.zero; v.wobVel = Vector3.zero; v.init = true; }
                     Vector3 vel = (target - v.lastTarget) / dt;
                     Vector3 accel = (vel - v.lastVel) / dt;
-                    if (accel.sqrMagnitude > 1e6f) accel = Vector3.zero;          // teleports (level start, claw) do not wobble
+                    if (accel.sqrMagnitude > 1e6f || accel.sqrMagnitude < 400f) accel = Vector3.zero;   // teleports and tiny moves do not wobble
                     v.lastTarget = target; v.lastVel = vel;
                     Vector3 wa = -v.wob * 600f - v.wobVel * 30f - accel * 0.6f;
                     v.wobVel += wa * dt;
@@ -1564,8 +1603,13 @@ namespace JellyBusters
                     if (v.ma != null)
                     {
                         int ord = Mathf.Min(a.sr.sortingOrder, b.sr.sortingOrder) - 1;
-                        PlaceArmMesh(v.ma, v.pa, a, pa, v.mid, s * ArmThickness(dist), ord, 0.02f);
-                        PlaceArmMesh(v.mb, v.pb, b, pb, v.mid, s * ArmThickness(dist), ord, 0.03f);
+                        // the flare starts at the side of each jelly's body (real game), not at its centre
+                        Vector3 da = (v.mid - pa), db = (v.mid - pb);
+                        float side = 0.34f * s;
+                        Vector3 ra = pa + (da.sqrMagnitude > 1e-6f ? da.normalized : Vector3.right) * Mathf.Min(side, da.magnitude * 0.8f);
+                        Vector3 rb = pb + (db.sqrMagnitude > 1e-6f ? db.normalized : Vector3.left) * Mathf.Min(side, db.magnitude * 0.8f);
+                        PlaceArmMesh(v.ma, v.pa, a, ra, v.mid, s * ArmThickness(dist), ord, 0.02f);
+                        PlaceArmMesh(v.mb, v.pb, b, rb, v.mid, s * ArmThickness(dist), ord, 0.03f);
                         continue;
                     }
                     float hgt = 0.5f * s * ArmThickness(dist);
@@ -1637,7 +1681,7 @@ namespace JellyBusters
                             Vector3 cur = j.t.position - j.idleOffset;
                             cur = Vector3.Lerp(cur, j.home, 1f - Mathf.Exp(-22f * dt));     // real queue refills in ~0.1 s
                             float punch = Mathf.Max(0f, 1f - (Now - j.revealT) / 0.35f);
-                            float baseScale = j.state == JState.Holder ? JellyHolderScale : JellyQueueScale * (clawView ? 0.8f : 1f);
+                            float baseScale = (j.state == JState.Holder ? JellyHolderScale : JellyQueueScale) * j.sizeMul;
                             var pose = scen.Sample(j, Now);
                             if (idleClip != null && idleClip.length > 0f) pose.Add(AnimLib.Sample(idleClip, Mathf.Repeat(Now + j.phase * idleClip.length, idleClip.length)));
                             float sc = baseScale * (1f + 0.4f * punch * punch);
@@ -1931,17 +1975,25 @@ namespace JellyBusters
         float moveInStart = -10f, takenStart = -10f;
         Transform producerT;
         Vector3 producerBase;
+        const float ClawScroll = 2.13f;
+        float clawScrollNow, lastDt = 1f / 60f;
+
         void UpdateLevelMove()
         {
             float t = Now - moveInStart;
             float x = 0f;
             if (moveInClip != null && t < moveInClip.length) x = AnimLib.SampleTrack(moveInClip, "LevelGrid", "pos", 0, t);
+            // Claw view (real game): the level scrolls up 205 px (2.13 u) in ~0.3 s; HUD stays, booster bar slides away
+            float want = clawView ? ClawScroll : 0f;
+            clawScrollNow = Mathf.MoveTowards(clawScrollNow, want, Time.deltaTime > 0f ? Mathf.Max(lastDt, 1f / 60f) * ClawScroll / 0.3f : 0f);
+            float ease = Mathf.SmoothStep(0f, 1f, clawScrollNow / ClawScroll) * ClawScroll;
             if (cam != null && CurrentScreen == GameScreen.Game)
             {
                 var cp = cam.transform.position;
-                cam.transform.position = new Vector3(-x, cp.y, cp.z);
-                uiRoot.position = new Vector3(-x, 0f, 0f);
-                popupRoot.position = new Vector3(-x, 0f, 0f);
+                cam.transform.position = new Vector3(-x, -ease, cp.z);
+                uiRoot.position = new Vector3(-x, -ease, 0f);
+                popupRoot.position = new Vector3(-x, -ease, 0f);
+                if (boosterRoot != null) boosterRoot.position = new Vector3(-x, 0f, 0f);
             }
             // skateboard producer nudge when a board is taken (original Skateboard_Queue_Taken, 0.267 s)
             if (producerT != null)
@@ -2052,7 +2104,7 @@ namespace JellyBusters
             if (which == 3)
             {
                 if (stock[3] <= 0) { Toast("No extra slots left"); return; }
-                if (holderCap >= 6) { Toast("Holder is already at max size"); return; }
+                if (holderCap >= 6) return;                // real game: silently ignored at 6 slots
                 stock[3]--;
                 holderCap++;
                 LayoutHolderSlots();
@@ -2133,7 +2185,7 @@ namespace JellyBusters
                     m.flyFrom = m.t.position;
                     m.flyTo = target.t.position;
                     m.flyStart = Now;
-                    m.flyDur = 0.35f;
+                    m.flyDur = 0.25f;                       // real: lifts and arcs over in ~0.25 s
                 }
                 target.label.Set(target.ammo.ToString());
                 target.revealT = Now;     // little pop
@@ -2180,12 +2232,48 @@ namespace JellyBusters
             if (j.ammo <= 0) OnSpent(j);
         }
 
+        float sendFlyOverride;
+        class ClawFx { public Transform t; public Vector3 from; public float start; public Jelly target; }
+        ClawFx clawFx;
+
+        void UpdateClawFx()
+        {
+            if (clawFx == null || clawFx.t == null) return;
+            float t = Now - clawFx.start;
+            var j = clawFx.target;
+            Vector3 jp = j.t.position + new Vector3(0, 0.45f, 0);
+            if (t < 0.3f) clawFx.t.position = Vector3.Lerp(clawFx.from, jp, Mathf.SmoothStep(0f, 1f, t / 0.3f));
+            else if (j.state == JState.Flying) clawFx.t.position = jp;
+            else
+            {
+                float k = Mathf.Clamp01((t - 0.8f) / 0.25f);
+                clawFx.t.position = Vector3.Lerp(jp, jp + new Vector3(2.5f, 4f, 0), k);
+                if (k >= 1f) { Kill(clawFx.t.gameObject); clawFx = null; }
+            }
+        }
+
         void UseClaw(Jelly j)
         {
             if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
+            if (BeltCapacity - BeltUsed() < UnitOf(j).Count) { scen.Play("Shooter_Wiggle", j, Now); counterWarnT = Now; return; }
             Reveal(j);
-            var unit = UnitOf(j);
-            if (TrySend(unit, true)) { stock[1]--; Play("ClawOut"); EndMode(); }
+            stock[1]--;
+            mode = Mode.None; hintHeld = false; Hint(""); RefreshHud();
+            clawBannerOn = false;
+            Play("ClawIn");
+            var grab = j;
+            var claw = MakeSprite(fxRoot, S("Art/UI/Booster_Icon_Claw"), cam.transform.position + new Vector3(4.2f, 6.5f, 10f), 1f, 60);
+            claw.transform.localScale = Vector3.one * (1.3f / Mathf.Max(claw.sprite.bounds.size.x, claw.sprite.bounds.size.y));
+            clawFx = new ClawFx { t = claw.transform, from = claw.transform.position, start = Now, target = grab };
+            Schedule(0.3f, () =>
+            {
+                SetClawView(false);                      // screen scrolls back while the claw carries the jelly
+                if (grab.state != JState.Queue && grab.state != JState.Holder) return;
+                sendFlyOverride = 0.5f;
+                TrySend(UnitOf(grab), true);
+                sendFlyOverride = 0f;
+                Play("ClawOut");
+            });
         }
 
         // ---- auto player (also acts as a built-in solver for testing) --------------------------------------------------
@@ -2202,7 +2290,10 @@ namespace JellyBusters
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
             for (int i = 0; i < holderCap; i++)
-                if (holder[i] != null && !holder[i].firework) { hl.Add(holder[i]); hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order }); }
+                if (holder[i] != null && !holder[i].firework) hl.Add(holder[i]);
+            // same canonical order as the solver's holder (order, colour, ammo)
+            hl.Sort((x, y) => { int k = (x.order * 64 + x.color).CompareTo(y.order * 64 + y.color); return k != 0 ? k : x.ammo.CompareTo(y.ammo); });
+            foreach (var h in hl) hv.Add(new[] { h.color, h.ammo, h.group, 0, h.order });
 
             LevelGenerator.Move mv;
             if (!LevelGenerator.PlanNext(grid, cols, hv, holderCap, out mv, budget, fallbackBest)) return false;
@@ -2211,12 +2302,30 @@ namespace JellyBusters
             return unit.Count > 0;
         }
 
+        int predictRemaining = -1;
+        string predictedSumm;
+        string LiveSumm()
+        {
+            var cols = new List<int[]>[columns.Length];
+            for (int c = 0; c < columns.Length; c++) { cols[c] = new List<int[]>(); foreach (var j in columns[c]) cols[c].Add(new[] { j.color, j.ammo, j.group, j.ice, j.order, j.cone }); }
+            var hv = new List<int[]>();
+            for (int i = 0; i < holderCap; i++) if (holder[i] != null && !holder[i].firework) hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order });
+            return LevelGenerator.Summ(grid, cols, hv);
+        }
+        string predictMove;
+
         void AutoStep(float dt)
         {
             autoTimer -= dt;
             if (autoTimer > 0f) return;
             autoTimer = 0.25f;
             if (BeltUsed() > 0) return;     // play one move at a time, exactly like the solver assumes
+            if (predictRemaining >= 0)
+            {
+                string live = LiveSumm();
+                if (predictedSumm != null && live != predictedSumm) Debug.Log("DIVERGE level=" + levelNum + " move=" + predictMove + " | predicted " + predictedSumm + " | live " + live);
+                predictRemaining = -1;
+            }
 
             List<Jelly> unit;
             bool planned = PlanLive(out unit, 12000, true);
@@ -2224,6 +2333,14 @@ namespace JellyBusters
             if (planned)
             {
                 if (LevelGenerator.LastUsedFallback) Debug.Log("AUTOFALLBACK " + DebugState() + " wallHp=" + (grid.walls.Length > 0 ? WallHpTotal : 0) + " unit=" + unit.Count + " nodes=" + LevelGenerator.LastNodes);
+                // record what the solver model predicts for this move, to catch live/solver divergence
+                var sim = grid.Clone();
+                var cs = new int[unit.Count]; var am = new int[unit.Count];
+                for (int u = 0; u < unit.Count; u++) { cs[u] = unit[u].color; am[u] = unit[u].ammo; }
+                if (unit.Count == 1) sim.SimLap(cs[0], am[0]); else sim.SimGroupLap(cs, am);
+                predictRemaining = fastLoop ? -1 : sim.remaining;
+                predictedSumm = LevelGenerator.LastUsedFallback ? null : LevelGenerator.LastPredicted;
+                predictMove = string.Join(",", System.Array.ConvertAll(cs, x => x.ToString())) + " ammo " + string.Join(",", System.Array.ConvertAll(am, x => x.ToString()));
                 TrySend(unit, false);
                 return;
             }
@@ -2447,42 +2564,12 @@ namespace JellyBusters
         {
             preLevel = n;
             ClearPopup();
-            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.72f));
-            d.transform.localScale = new Vector3(60f, 60f, 1f);
-            var pbg = S("Art/Popup/Prebooster_Popup_Revamp_BG_Regular");      // no stretchable centre: scale, do not slice
-            var pbgr = MakeSprite(popupRoot, pbg, new Vector3(0, 1.0f, 0), 1f, 201);
-            pbgr.transform.localScale = new Vector3(7.4f / pbg.bounds.size.x, 6.6f / pbg.bounds.size.y, 1f);
-            var hs = S("Art/Popup/Prebooster_Popup_Revamp_Header_Regular");
-            MakeSliced(popupRoot, hs, new Vector3(0, 4.35f, 0), 6.2f, 6.2f * 0.4f, 203);
-            MakeLabel(popupRoot, "Level " + n, 0.11f, Color.white, 205, new Vector3(0, 4.5f, 0));
-            MakeLabel(popupRoot, "Select Boosters:", 0.05f, Color.white, 204, new Vector3(0, 2.95f, 0));
-            for (int i = 0; i < 3; i++)
-            {
-                float x = -2.4f + i * 2.4f;
-                bool unlocked = n >= PreUnlock[i];
-                var slot = MakeSprite(popupRoot, S("Art/Popup/PreBooster_Button_Blue_BG"), new Vector3(x, 1.5f, 0), 0.82f, 202, preSel[i] ? new Color(0.6f, 1f, 0.6f) : Color.white);
-                var art = S(PreArt[i]);
-                var spr = MakeSprite(popupRoot, art != null ? art : S(PreSprite[i]), new Vector3(x, 1.55f, 0), art != null ? 0.38f : 0.40f, 203, unlocked ? Color.white : new Color(1, 1, 1, 0.35f));
-                if (!unlocked) { MakeSprite(popupRoot, S("Art/Popup/PreBooster_Button_Indicator_Locked"), new Vector3(x + 0.62f, 0.85f, 0), 0.5f, 204); MakeLabel(popupRoot, "Lvl " + PreUnlock[i], 0.04f, Color.white, 205, new Vector3(x, 0.35f, 0)); }
-                else MakeLabel(popupRoot, preSel[i] ? "ON" : "x" + PreStock(i), 0.05f, Color.white, 205, new Vector3(x + 0.6f, 0.85f, 0));
-                int idx = i;
-                popupButtons.Add(new Btn { sr = slot, go = slot.gameObject, act = () =>
-                {
-                    if (n < PreUnlock[idx]) { Toast("Unlocks at level " + PreUnlock[idx]); return; }
-                    if (!preSel[idx] && PreStock(idx) <= 0) { Toast("None left"); return; }
-                    preSel[idx] = !preSel[idx];
-                    ShowPreCard(n);
-                } });
-            }
-            GreenButton(new Vector3(0, -1.5f, 0), 5.0f, 1.25f, "Play", () =>
+            BuildLevelCard(n, "Play", () =>
             {
                 ClearPopup();
                 if (CurrentScreen == GameScreen.Game) LoadLevel(n); else StartLevel(n);
                 ApplyPreBoosters();
-            });
-            CloseButton(new Vector3(3.4f, 4.0f, 0), () => { ClearPopup(); if (CurrentScreen == GameScreen.Game) ShowLobby(); });
-            popupOpenT = Now;
-            Play("SlideOpen");
+            }, () => { ClearPopup(); if (CurrentScreen == GameScreen.Game) ShowLobby(); }, true);
         }
 
         void ApplyPreBoosters()
@@ -2678,7 +2765,7 @@ namespace JellyBusters
             Play("Win");
             scen.Play("Level_Win", this, Now);
             Schedule(0.45f, ShowCelebration);
-            Schedule(2.3f, (levelNum == LevelParams.MaxLevel && PlayerPrefs.GetInt("allclear", 0) == 0) ? (Action)ShowAllClear : ShowWin);
+            Schedule(1.9f, (levelNum == LevelParams.MaxLevel && PlayerPrefs.GetInt("allclear", 0) == 0) ? (Action)ShowAllClear : ShowWin);
         }
 
         // win celebration (seen in the real game): screen goes dark, a big golden word, the jelly pops up riding its skateboard
@@ -2717,22 +2804,43 @@ namespace JellyBusters
             celebJelly.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(t * 2.4f) * 6f);
         }
 
+        // Real win screen (video): the celebration stays; a progress bar to the next unlock slides in (booster icon at each
+        // end, "n/m"), then a green "Claim (coin) 30" button. No separate popup panel.
+        static readonly int[] UnlockAt = { 5, 7, 9, 11, 13, 17, 20, 23, 27 };
         void ShowWin()
         {
             var r = ApplyWinMeta(levelNum);
-            OpenPopup(Praise[UnityEngine.Random.Range(0, Praise.Length)], WinSummary(r), null,
-                new PopBtn
-                {
-                    text = "Claim " + r.coins,
-                    act = () =>
-                    {
-                        coins += r.coins;
-                        PlayerPrefs.SetInt("coins", coins);
-                        Play("Coin");
-                        if (levelNum >= PreUnlock[0] && levelNum % 3 == 0) SetPreStock(levelNum / 3 % 3, PreStock(levelNum / 3 % 3) + 1);
-                        GoToLevel(levelNum + 1);
-                    }
-                });
+            if (celebRoot == null) ShowCelebration();
+            float k = 0.010375f;
+            // progress to the next unlock
+            int prev = 1, next = UnlockAt[UnlockAt.Length - 1];
+            foreach (var u in UnlockAt) { if (u > levelNum) { next = u; break; } prev = u; }
+            int span = Mathf.Max(1, next - prev), done = Mathf.Clamp(levelNum + 1 - prev, 0, span);
+            var bar = new GameObject("UnlockBar").transform;
+            bar.SetParent(celebRoot, false);
+            MakeRoundRect(bar, P9(450, 1080), 560 * k, 46 * k, 0.24f, new Color(0.05f, 0.05f, 0.08f), 215);
+            MakeRoundRect(bar, P9(450 - 270 * (1f - done / (float)span) , 1080), 540 * k * done / span + 0.01f, 32 * k, 0.17f, new Color(0.35f, 0.82f, 0.2f), 216);
+            MakeLabel(bar, done + "/" + span, 0.05f, Color.white, 217, P9(450, 1080));
+            MakeSprite(bar, circleSprite, P9(150, 1080), (90 * k) / circleSprite.bounds.size.x, 216, new Color(0.93f, 0.9f, 0.85f));
+            MakeSprite(bar, circleSprite, P9(750, 1080), (90 * k) / circleSprite.bounds.size.x, 216, new Color(0.93f, 0.9f, 0.85f));
+            var ic = S("Art/UI/Booster_Icon_Propeller");
+            if (ic != null) MakeSprite(bar, ic, P9(750, 1080), (70 * k) / Mathf.Max(ic.bounds.size.x, ic.bounds.size.y), 217);
+            // claim button
+            var pos = P9(450, 1290);
+            var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), pos, 300 * k, 120 * k, 218);
+            MakeLabel(popupRoot, "Claim", 0.075f, Color.white, 220, pos + new Vector3(0, 0.16f, 0));
+            var coin = S("Art/UI/Coin_1");
+            MakeSprite(popupRoot, coin, pos + new Vector3(-0.3f, -0.22f, 0), (44 * k) / coin.bounds.size.x, 220);
+            MakeLabel(popupRoot, r.coins.ToString(), 0.06f, Color.white, 220, pos + new Vector3(0.22f, -0.21f, 0));
+            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = () =>
+            {
+                coins += r.coins;
+                PlayerPrefs.SetInt("coins", coins);
+                Play("Coin");
+                if (levelNum >= PreUnlock[0] && levelNum % 3 == 0) SetPreStock(levelNum / 3 % 3, PreStock(levelNum / 3 % 3) + 1);
+                GoToLevel(levelNum + 1);
+            } });
+            Play("BarAppear");
         }
 
         void ShowAllClear()
@@ -2761,25 +2869,132 @@ namespace JellyBusters
         }
 
         // Fail flow observed in the original: "Out of Space!" -> (close) "Are You Sure? You will lose a life!" -> (close) level card.
+        // real Out of Space (900 x 1600): blue card y 210-1060, inset 400-780 with the conveyor illustration (355 x 235 at
+        // y 540) and the two-line message at y 717; green "Play On (coin) 800" 455 x 160 at y 890; "Hold to see the board" y 1522
         void ShowFail()
         {
-            popupArt = S("Art/Popup/OutOfSpace_Art");
-            OpenPopup("Out of Space!", "Clear the conveyor and free up a slot\nto keep playing!", ShowAreYouSure,
-                new PopBtn { text = "Play On  " + PlayOnCost, act = PlayOn });
+            ClearPopup();
+            BlueCard(210, 1060, 400, 780, "Out of Space!", ShowAreYouSure);
+            float k = 0.010375f;
+            var art = S("Art/Popup/OutOfSpace_Art");
+            if (art != null) MakeSprite(popupRoot, art, P9(450, 540), (355 * k) / art.bounds.size.x, 204);
+            MakeLabel(popupRoot, "Clear the conveyor and free\nup a slot to keep playing!", 0.055f, new Color(0.3f, 0.08f, 0.02f), 205, P9(450, 717));
+            var pos = P9(450, 890);
+            var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), pos, 455 * k, 160 * k, 203);
+            MakeLabel(popupRoot, "Play On", 0.1f, Color.white, 205, P9(352, 892));
+            var coin = S("Art/UI/Coin_1");
+            MakeSprite(popupRoot, coin, P9(495, 890), (62 * k) / coin.bounds.size.x, 205);
+            MakeLabel(popupRoot, PlayOnCost.ToString(), 0.1f, Color.white, 205, P9(590, 892));
+            popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
+            MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
+            outOfSpaceOpen = true;
+        }
+        bool outOfSpaceOpen;
+
+        // Blue card measured on the real game (900 x 1600): body x 130-768, y 302-1242; beige inset x 180-720;
+        // ribbon title at y 370; red X 86 px at (753, 420); green button 350 x 106 at y 1071.
+        void BlueCard(float top, float bottom, float insetTop, float insetBottom, string title, Action onClose)
+        {
+            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.82f));
+            d.transform.localScale = new Vector3(60f, 60f, 1f);
+            float k = 0.010375f;
+            Vector3 c = P9(449, (top + bottom) * 0.5f);
+            float w = 638 * k, h = (bottom - top) * k;
+            MakeRoundRect(popupRoot, c + new Vector3(0, -0.08f, 0), w + 0.1f, h + 0.06f, 0.55f, new Color(0.03f, 0.08f, 0.45f), 201);
+            MakeRoundRect(popupRoot, c, w, h, 0.55f, new Color(0.1f, 0.3f, 0.95f), 201);
+            MakeRoundRect(popupRoot, c + new Vector3(0, 0.05f, 0), w - 0.16f, h - 0.16f, 0.48f, new Color(0.13f, 0.38f, 1f), 201);
+            Vector3 ic = P9(450, (insetTop + insetBottom) * 0.5f);
+            float ih = (insetBottom - insetTop) * k;
+            MakeRoundRect(popupRoot, ic + new Vector3(0, -0.05f, 0), 548 * k, ih + 0.06f, 0.36f, new Color(0.04f, 0.12f, 0.55f), 202);
+            MakeRoundRect(popupRoot, ic, 540 * k, ih, 0.34f, new Color(0.84f, 0.62f, 0.36f), 202);
+            MakeRoundRect(popupRoot, ic + new Vector3(0, -0.02f, 0), 524 * k, ih - 0.08f, 0.3f, new Color(1f, 0.87f, 0.64f), 202);
+            var hs = S("Art/Popup/GenericPopups_Base_Generic_Header");
+            MakeSliced(popupRoot, hs, P9(450, top + 75), 470 * k, 175 * k, 203);
+            MakeLabel(popupRoot, title, title.Length > 12 ? 0.085f : 0.1f, Color.white, 205, P9(450, top + 65));
+            if (onClose != null) CloseButton(P9(753, top + 118), onClose);
         }
 
-        void ShowAreYouSure()
+        void BigButton(Vector3 pos, float w, float h, string text, Action act, bool red = false)
         {
-            OpenPopup("Are You Sure?", "You will lose a life!", () => { LoseLife(); ShowLevelCard(); },
-                new PopBtn { text = "Play On  " + PlayOnCost, act = PlayOn });
+            var spr = S(red ? "Art/Popup/Red_Button" : "Art/Popup/Green_Button");
+            var bs = MakeSliced(popupRoot, spr, pos, w, h, 203);
+            MakeLabel(popupRoot, text, 0.11f, Color.white, 205, pos + new Vector3(0, 0.02f, 0));
+            popupButtons.Add(new Btn { sr = bs, act = act, go = bs.gameObject });
         }
+
+        // real: on the fail path the button stays "Play On (coin) 800" and the X loses the life; from Pause it is "Quit"
+        void ShowAreYouSure() { ShowAreYouSureFor(false); }
+
+        void ShowAreYouSureFor(bool fromPause)
+        {
+            ClearPopup();
+            BlueCard(210, 1060, 400, 780, "Are You Sure?", fromPause ? (Action)ShowPause : () => { LoseLife(); ShowLevelCard(); });
+            var hrt = S("Art/Popup/Broken_Heart");
+            if (hrt != null) MakeSprite(popupRoot, hrt, P9(450, 535), (215 * 0.010375f) / hrt.bounds.size.x, 204);
+            MakeLabel(popupRoot, "You will lose a life!", 0.07f, new Color(0.3f, 0.08f, 0.02f), 205, P9(450, 693));
+            if (fromPause) BigButton(P9(450, 890), 455 * 0.010375f, 160 * 0.010375f, "Quit", () => { LoseLife(); ShowLobby(); }, true);
+            else
+            {
+                float k = 0.010375f;
+                var bs = MakeSliced(popupRoot, S("Art/Popup/Green_Button"), P9(450, 890), 455 * k, 160 * k, 203);
+                MakeLabel(popupRoot, "Play On", 0.1f, Color.white, 205, P9(352, 892));
+                var coin = S("Art/UI/Coin_1");
+                MakeSprite(popupRoot, coin, P9(495, 890), (62 * k) / coin.bounds.size.x, 205);
+                MakeLabel(popupRoot, PlayOnCost.ToString(), 0.1f, Color.white, 205, P9(590, 892));
+                popupButtons.Add(new Btn { sr = bs, go = bs.gameObject, act = PlayOn });
+                MakeLabel(popupRoot, "Hold to see the board", 0.07f, Color.white, 205, P9(450, 1522));
+            }
+            areYouSureOpen = true;
+        }
+        bool areYouSureOpen;
 
         void ShowLevelCard()
         {
-            var buttons = new List<PopBtn>();
-            if (Lives.Count > 0) buttons.Add(new PopBtn { text = "Restart", act = () => GoToLevel(levelNum) });
-            else buttons.Add(new PopBtn { text = "Get Lives", act = ShowNoLives });
-            OpenPopup("Level " + levelNum, "Lives left: " + Lives.Count + "/" + Lives.Max, ShowLobby, buttons.ToArray());
+            ClearPopup();
+            BuildLevelCard(levelNum, Lives.Count > 0 ? "Restart" : "Get Lives", () => { if (Lives.Count > 0) GoToLevel(levelNum); else ShowNoLives(); }, ShowLobby, false);
+        }
+
+        // real level card: streak row (bubble 172 px at (298, 638) + label pill x 300-670 y 568-702), "Select pre-boosters"
+        // at y 752, three 150 px slots at x 274/446/618 y 862 with "Lvl n" tags, green button at y 1071
+        void BuildLevelCard(int n, string button, Action act, Action onClose, bool selectable)
+        {
+            BlueCard(302, 1242, 536, 958, "Level " + n, onClose);
+            float k = 0.010375f;
+            MakeRoundRect(popupRoot, P9(492, 635), 360 * k, 132 * k, 0.6f, new Color(0.84f, 0.62f, 0.36f), 203);
+            MakeRoundRect(popupRoot, P9(492, 632), 350 * k, 120 * k, 0.55f, new Color(1f, 0.79f, 0.5f), 203);
+            var bub = S("Art/Popup/Streak_Bubble_Locked");
+            if (bub != null) MakeSprite(popupRoot, bub, P9(298, 638), (172 * k) / bub.bounds.size.x, 205);
+            bool streakOn = n >= StreakUnlock;
+            MakeLabel(popupRoot, "Bubble Streak", 0.06f, Color.white, 206, P9(520, 603));
+            MakeLabel(popupRoot, streakOn ? "Streak " + Streak : "Unlocks at\nlevel " + StreakUnlock, 0.045f, new Color(0.3f, 0.12f, 0.02f), 206, P9(520, 660));
+            MakeLabel(popupRoot, "Select pre-boosters", 0.065f, new Color(0.3f, 0.12f, 0.02f), 205, P9(450, 752));
+            float[] sx = { 274, 446, 618 };
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                bool unlocked = n >= PreUnlock[i];
+                var pos = P9(sx[i], 858);
+                var slot = MakeSprite(popupRoot, S("Art/Popup/PreBooster_Button_Blue_BG"), pos, (150 * k) / S("Art/Popup/PreBooster_Button_Blue_BG").bounds.size.x, 203, selectable && preSel[i] ? new Color(0.6f, 1f, 0.6f) : Color.white);
+                var art = S(PreArt[i]);
+                if (art != null) MakeSprite(popupRoot, art, pos + new Vector3(0, 0.12f, 0), (118 * k) / art.bounds.size.x, 204);
+                MakeRoundRect(popupRoot, P9(sx[i] - 12, 912), 110 * k, 42 * k, 0.2f, new Color(0.98f, 0.92f, 0.82f), 205);
+                MakeLabel(popupRoot, unlocked ? (selectable && preSel[i] ? "ON" : "x" + PreStock(i)) : "Lvl " + PreUnlock[i], 0.05f, new Color(0.25f, 0.1f, 0.02f), 206, P9(sx[i] - 12, 912));
+                if (!unlocked)
+                {
+                    var lk = S("Art/UI/Lock_Icon");
+                    if (lk != null) MakeSprite(popupRoot, lk, P9(sx[i] + 58, 912), (55 * k) / lk.bounds.size.x, 206);
+                }
+                if (selectable)
+                    popupButtons.Add(new Btn { sr = slot, go = slot.gameObject, act = () =>
+                    {
+                        if (n < PreUnlock[idx]) { Toast("Unlocks at level " + PreUnlock[idx]); return; }
+                        if (!preSel[idx] && PreStock(idx) <= 0) { Toast("None left"); return; }
+                        preSel[idx] = !preSel[idx];
+                        ShowPreCard(n);
+                    } });
+            }
+            BigButton(P9(449, 1071), 350 * k, 106 * k, button, act);
+            popupOpenT = -10f;          // real: appears without a scale-in
         }
 
         /// <summary>Continue after "Out of Space": costs coins and adds one extra holder slot (effect inferred).</summary>
@@ -2814,32 +3029,49 @@ namespace JellyBusters
             Play("ExtraSlot");
         }
 
+        // Pause panel measured on the real game (900 x 1600): panel x 125-775, y 450-1110; ribbon "Game Paused" at y 415;
+        // red X at (745, 470); 4 round buttons 116 px at y 620, x 245/380/517/653; divider y 718;
+        // Continue 490 x 120 at y 805, Quit at y 950. Opens instantly (no scale-in), dark 80 % backdrop.
+        static Vector3 P9(float px, float py) { return new Vector3((px - 450f) * 0.010375f, 8.3f - py * 0.010375f, 0f); }
+
         void ShowPause()
         {
             if (gstate != GState.Playing) return;
-            OpenPopup("Game Paused", "", ClearPopup,
-                new PopBtn { text = "Continue", act = ClearPopup },
-                new PopBtn { text = "Quit", act = () => { LoseLife(); ShowLobby(); }, sprite = S("Art/UI/Lobby_PlayButton_Red") });
-            // settings toggles (original GamePausedPopupHole: Music, Sound, Vibration)
-            string[] names = { "Music", "Sound", "Vibration" };
-            for (int i = 0; i < 3; i++)
+            ClearPopup();
+            var d = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0, 0, 0, 0.8f));
+            d.transform.localScale = new Vector3(60f, 60f, 1f);
+            MakeSliced(popupRoot, S("Art/Popup/GenericPopups_Base_Generic_BG"), P9(450, 780), 650 * 0.010375f, 660 * 0.010375f, 201);
+            var div = MakeSprite(popupRoot, whiteSprite, P9(450, 718), 1f, 202, new Color(0.93f, 0.86f, 0.78f));
+            div.transform.localScale = new Vector3(600 * 0.010375f, 0.04f, 1f);
+            var hs = S("Art/Popup/GenericPopups_Base_Generic_Header");
+            MakeSliced(popupRoot, hs, P9(450, 430), 500 * 0.010375f, 190 * 0.010375f, 203);
+            MakeLabel(popupRoot, "Game Paused", 0.085f, Color.white, 205, P9(450, 415));
+            string[] on = { "Pause_Music_On", "Pause_Sound_On", "Pause_Haptic_On", "Pause_Support" };
+            string[] off = { "Pause_Music_Off", "Pause_Sound_Off", "Pause_Haptic_Off", "Pause_Support" };
+            float[] bx = { 245, 380, 517, 653 };
+            for (int i = 0; i < 4; i++)
             {
                 int idx = i;
-                bool on = idx == 0 ? SoundBank.MusicOn : idx == 1 ? soundOn : Haptics.Enabled;
-                var pos = new Vector3(-2.1f + i * 2.1f, 1.95f, 0);
-                var bg = MakeSprite(popupRoot, circleSprite, pos, 1f, 203, on ? new Color(0.13f, 0.55f, 0.95f) : new Color(0.62f, 0.58f, 0.56f));
-                bg.transform.localScale = Vector3.one * (1.05f / circleSprite.bounds.size.x);
-                MakeLabel(popupRoot, on ? "ON" : "OFF", 0.05f, Color.white, 205, pos);
-                MakeLabel(popupRoot, names[i], 0.04f, new Color(0.42f, 0.16f, 0.08f), 205, pos + new Vector3(0, -0.8f, 0));
-                popupButtons.Add(new Btn { sr = bg, go = bg.gameObject, act = () =>
+                bool state = idx == 0 ? SoundBank.MusicOn : idx == 1 ? soundOn : idx == 2 ? Haptics.Enabled : true;
+                var spr = S("Art/Popup/" + (state ? on[i] : off[i]));
+                var bt = MakeSprite(popupRoot, spr, P9(bx[i], 620), (116 * 0.010375f) / spr.bounds.size.x, 203);
+                popupButtons.Add(new Btn { sr = bt, go = bt.gameObject, act = () =>
                 {
                     if (idx == 0) SoundBank.SetMusicOn(!SoundBank.MusicOn);
                     else if (idx == 1) ToggleSound();
-                    else Haptics.Enabled = !Haptics.Enabled;
+                    else if (idx == 2) Haptics.Enabled = !Haptics.Enabled;
+                    else return;                          // support: nothing to open in the clone
                     PlayerPrefs.SetInt("music", SoundBank.MusicOn ? 1 : 0);
                     ShowPause();
                 } });
             }
+            GreenButton(P9(450, 805), 490 * 0.010375f, 120 * 0.010375f, "Continue", ClearPopup);
+            var rb = MakeSliced(popupRoot, S("Art/Popup/Red_Button"), P9(450, 950), 490 * 0.010375f, 120 * 0.010375f, 202);
+            MakeLabel(popupRoot, "Quit", 0.065f, Color.white, 204, P9(450, 952));
+            popupButtons.Add(new Btn { sr = rb, go = rb.gameObject, act = () => ShowAreYouSureFor(true) });
+            CloseButton(P9(745, 470), ClearPopup);
+            popupOpenT = -10f;                             // real: no open animation
+            pauseOpen = true;
         }
 
         void ShowNoLives()
@@ -2889,8 +3121,12 @@ namespace JellyBusters
             Play("SlideOpen");
         }
 
+        bool pauseOpen;
         void ClearPopup()
         {
+            pauseOpen = false;
+            areYouSureOpen = false;
+            outOfSpaceOpen = false;
             celebRoot = null;
             if (popupRoot != null && popupRoot.childCount > 0 && popupButtons.Count > 0) Play("SlideClose");
             popupButtons.Clear();
@@ -3065,6 +3301,7 @@ namespace JellyBusters
             gstate = GState.Playing;
             staticRoot.gameObject.SetActive(false);
             uiRoot.gameObject.SetActive(false);
+            if (boosterRoot != null) boosterRoot.gameObject.SetActive(false);
             lobbyRoot.gameObject.SetActive(true);
             SoundBank.SetMusic("LobbyMusic");
             RefreshLobby();
@@ -3076,6 +3313,7 @@ namespace JellyBusters
             lobbyRoot.gameObject.SetActive(false);
             staticRoot.gameObject.SetActive(true);
             uiRoot.gameObject.SetActive(true);
+            if (boosterRoot != null) boosterRoot.gameObject.SetActive(true);
             SoundBank.SetMusic("InLevelMusic");
             LoadLevel(n);
         }
@@ -3122,7 +3360,7 @@ namespace JellyBusters
         public static Vector3 PopupClosePos { get { return Instance != null ? Instance.lastClosePos : new Vector3(3.1f, 3.3f, 0f); } }
         Vector3 lastClosePos = new Vector3(3.1f, 3.3f, 0f);
         public static Vector3 LobbyPlayPos { get { return new Vector3(0f, -4.67f, 0f); } }
-        public static Vector3 PopupButtonPosN(int i) { return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
+        public static Vector3 PopupButtonPosN(int i) { if (Instance != null && Instance.pauseOpen) return P9(450, 805 + i * 145); if (Instance != null && (Instance.areYouSureOpen || Instance.outOfSpaceOpen)) return P9(450, 890); if (Instance != null && Instance.popupButtons.Count > 0) { var b = Instance.popupButtons[Mathf.Min(i, Instance.popupButtons.Count - 1)]; foreach (var bb in Instance.popupButtons) if (bb.sr != null && bb.sr.drawMode == SpriteDrawMode.Sliced) { if (i-- == 0) return bb.sr.transform.position; } } return new Vector3(0f, -0.25f - i * 1.3f, 0f); }
         public int Coins { get { return coins; } set { coins = value; PlayerPrefs.SetInt("coins", coins); } }
         public Vector3 HolderJellyPos(int slot) { return holder[slot].home; }
         public string HintText { get { return hintLabel.main.text; } }
@@ -3149,8 +3387,8 @@ namespace JellyBusters
         public bool IceAt(int col, int row) { return columns[col].Count > row && columns[col][row].ice > 0; }
         public void DebugRemoveAllJellies() { for (int i = jellies.Count - 1; i >= 0; i--) Kill(jellies[i].t.gameObject); jellies.Clear(); for (int c = 0; c < columns.Length; c++) columns[c].Clear(); for (int i = 0; i < holder.Length; i++) holder[i] = null; belt.Clear(); }
         public int PictureCount { get { return pictures != null ? pictures.Length : 0; } }
-        public static Vector3 PreSlotPos(int i) { return new Vector3(-2.4f + i * 2.4f, 1.5f, 0f); }
-        public static Vector3 PrePlayPos { get { return new Vector3(0f, -1.5f, 0f); } }
+        public static Vector3 PreSlotPos(int i) { return P9(274 + i * 172, 858); }
+        public static Vector3 PrePlayPos { get { return P9(449, 1071); } }
         public int PreStockOf(int i) { return PreStock(i); }
         public void SetPreStockForTest(int i, int v) { SetPreStock(i, v); }
         public int FireworkCount { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Holder) n++; return n; } }
@@ -3159,6 +3397,9 @@ namespace JellyBusters
         public void DebugGoToLevelForTest(int n) { GoToLevel(n); }
         public void DebugShowPause() { ShowPause(); }
         public void DebugClosePopup() { ClearPopup(); }
+        public LevelData DebugLevel { get { return level; } }
+        public bool DebugPlan(int budget, out bool fallback) { List<Jelly> u; bool ok = PlanLive(out u, budget, false); fallback = LevelGenerator.LastUsedFallback; return ok; }
+        public string DebugMode { get { return mode.ToString() + " claw=" + clawView + " popups=" + popupButtons.Count; } }
         public float MaxArmLag { get { float m = 0f; foreach (var v in links.Values) m = Mathf.Max(m, (v.mid - v.lastTarget).magnitude); return m; } }
         public string DebugLinks() { var sb = new System.Text.StringBuilder(); foreach (var kv in links) sb.Append(kv.Key + ':' + kv.Value.mid.ToString("F2") + ' '); foreach (var j in jellies) if (j.group >= 0) sb.Append(" j" + j.group + '/' + j.state + j.t.position.ToString("F2")); return sb.ToString(); }
         public int ColumnTotal { get { return columns != null ? columns.Length : 0; } }
@@ -3183,7 +3424,7 @@ namespace JellyBusters
         public int BeltCount { get { return BeltUsed(); } }
         public int StockOf(int i) { return stock[i]; }
         public static Vector3 BoosterPos(int i) { return new Vector3((i - 1.5f) * BoosterDX, BoosterY, 0f); }
-        public static Vector3 PopupButtonPos { get { return new Vector3(0f, -0.25f, 0f); } }
+        public static Vector3 PopupButtonPos { get { return PopupButtonPosN(0); } }
 
         public string DebugState()
         {

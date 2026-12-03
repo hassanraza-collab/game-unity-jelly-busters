@@ -40,6 +40,7 @@ public class ArtImporter : AssetPostprocessor
         {
             case "GenericPopups_Base_Generic_BG": b = new Vector4(511, 386, 511, 360); ppu = 190; return true;
             case "Green_Button": b = new Vector4(38, 85, 39, 71); ppu = 170; return true;
+            case "Red_Button": b = new Vector4(110, 93, 110, 93); ppu = 210; return true;
         }
         b = Vector4.zero; ppu = 100; return false;
     }
@@ -188,9 +189,10 @@ public static class JellyTools
         // 4. claw: booster button, then a deeper jelly
         int clawBefore = g.StockOf(1);
         g.TapWorld(JellyGame.BoosterPos(1));
+        Debug.Log("CLAWDBG mode=" + g.DebugMode + " target=" + g.JellyHome(0, Mathf.Min(2, g.ColumnCount(0) - 1)) + " beltUsed=" + g.BeltCount);
         g.TapWorld(g.JellyHome(0, Mathf.Min(2, g.ColumnCount(0) - 1)));
-        run(0.3f);
-        check("claw sends a deep jelly and uses stock", g.StockOf(1) == clawBefore - 1 && g.BeltCount >= 1);
+        run(0.7f);   // claw flies in 0.3 s, then carries
+        Debug.Log("CLAWDBG stock " + clawBefore + "->" + g.StockOf(1) + " belt=" + g.BeltCount + " " + g.DebugState()); check("claw sends a deep jelly and uses stock", g.StockOf(1) == clawBefore - 1 && g.BeltCount >= 1);
 
         // 5. +1 holder slot
         g.TapWorld(JellyGame.BoosterPos(3));
@@ -320,7 +322,8 @@ public static class JellyTools
         g.TapWorld(JellyGame.LobbyPlayPos);
         run(0.2f);
         g.TapWorld(JellyGame.PausePos);
-        g.TapWorld(JellyGame.PopupButtonPosN(1));
+        g.TapWorld(JellyGame.PopupButtonPosN(1));   // Quit -> "Are You Sure?" (real flow)
+        g.TapWorld(JellyGame.PopupButtonPosN(0));   // Quit again confirms
         check("Quit from pause returns to the lobby and loses a life", g.CurrentScreen == JellyGame.GameScreen.Lobby && Lives.Count == 4);
         Debug.Log("LOBBYTEST DONE fails=" + fails);
     }
@@ -1079,5 +1082,22 @@ public static class JellyTools
         }
         File.WriteAllBytes("Logs/bake/probe_arm.png", sheet.EncodeToPNG());
         Debug.Log("PROBEARM DONE");
+    }
+
+    public static void BatchPlanProbe()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("level", 45);
+        JellyGame.AspectOverride = 9f / 16f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        int st;
+        bool solve = LevelGenerator.Solve(g.DebugLevel, out st, 80000);
+        bool fb;
+        bool plan = g.DebugPlan(80000, out fb);
+        var L = g.DebugLevel;
+        var sb = new System.Text.StringBuilder();
+        for (int c = 0; c < L.columns.Length; c++) { sb.Append(" col" + c + ":"); for (int r = 0; r < Mathf.Min(6, L.columns[c].Count); r++) { var j = L.columns[c][r]; sb.Append(" " + j.color + "/" + j.ammo + (j.group >= 0 ? "g" + j.group : "") + (j.ice > 0 ? "i" + j.ice : "") + (j.cone > 0 ? "c" + j.cone : "") + (j.hidden ? "h" : "")); } }
+        Debug.Log("PLANPROBE solve=" + solve + " nodes=" + st + " plan=" + plan + " holder=" + L.holderSlots + sb);
     }
 }

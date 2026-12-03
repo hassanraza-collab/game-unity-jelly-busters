@@ -462,6 +462,7 @@ namespace JellyBusters
                 foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0 });
             }
             foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2], order = m.Length > 4 ? m[4] : 1000000 });
+            SortHolder(st.holder);
             nodes = 0;
             LastUsedFallback = false;
             move = default(Move);
@@ -473,13 +474,15 @@ namespace JellyBusters
                 if (a.efficient && a.order != b.order) return a.order.CompareTo(b.order);
                 return b.hits.CompareTo(a.hits);
             });
-            for (int i = 0; i < Mathf.Min(cands.Count, 4); i++)
+            for (int i = 0; i < cands.Count; i++)          // try every first move, like Solve does
             {
                 var ns = st.Clone();
                 if (!Apply(ns, cands[i], cap)) continue;
                 if (Dfs(ns, 1, cap))
                 {
                     move = new Move { queueCols = cands[i].queueCols, holderIdx = cands[i].holderIdx };
+                    var after = st.Clone(); Apply(after, cands[i], cap);
+                    LastPredicted = Summ(after);
                     return true;
                 }
             }
@@ -490,6 +493,27 @@ namespace JellyBusters
                 return true;
             }
             return false;
+        }
+
+        public static string LastPredicted;
+        /// <summary>Compact state summary used to compare the solver's prediction with live play.</summary>
+        public static string Summ(BoardGrid g, List<int[]>[] cols, List<int[]> holder)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("rem=").Append(g.remaining).Append(" walls=");
+            foreach (var h in g.wallHp) sb.Append(h).Append(',');
+            sb.Append(" heads=");
+            foreach (var c in cols) { if (c.Count > 0) sb.Append(c[0][0]).Append('/').Append(c[0][1]).Append(c[0].Length > 5 && c[0][5] > 0 ? "c" + c[0][5] : "").Append(c[0][3] > 0 ? "i" + c[0][3] : ""); sb.Append(' '); }
+            var hl = new List<string>(); foreach (var h in holder) hl.Add(h[0] + "/" + h[1] + (h[2] >= 0 ? "g" : ""));
+            hl.Sort(); sb.Append(" holder=").Append(string.Join(",", hl.ToArray()));
+            return sb.ToString();
+        }
+        static string Summ(St s)
+        {
+            var cols = new List<int[]>[s.cols.Length];
+            for (int c = 0; c < cols.Length; c++) { cols[c] = new List<int[]>(); foreach (var m in s.cols[c]) cols[c].Add(new[] { m.color, m.ammo, m.group, m.ice, m.order, m.cone }); }
+            var hv = new List<int[]>(); foreach (var m in s.holder) hv.Add(new[] { m.color, m.ammo, m.group, 0, m.order });
+            return Summ(s.g, cols, hv);
         }
 
         static int maxNodes = 40000;
@@ -644,7 +668,12 @@ namespace JellyBusters
                         int d = leftBefore[col[i].color] - s.g.colorLeft[col[i].color];
                         if (d > 0 && (col[i].cone -= d) <= 0) col.RemoveAt(i);
                     }
+            SortHolder(s.holder);
             return s.holder.Count <= cap;
         }
+
+        // one canonical holder order for solver and live game, so re-planning explores moves in the same order
+        static int HolderKey(SJ m) { return m.order * 64 + m.color; }
+        static void SortHolder(List<SJ> h) { h.Sort((a, b) => { int k = HolderKey(a).CompareTo(HolderKey(b)); return k != 0 ? k : a.ammo.CompareTo(b.ammo); }); }
     }
 }
