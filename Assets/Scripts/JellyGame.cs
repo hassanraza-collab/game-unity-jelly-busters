@@ -672,11 +672,6 @@ namespace JellyBusters
             // the box sits in front of the tray and its boards (tray_real.png)
             MakeRoundRect(root, new Vector3(-4.2f, -0.86f, 0), 1.62f, 1.6f, 0.12f, new Color(56 / 255f, 47 / 255f, 36 / 255f), 15);
             MakeRoundRect(root, new Vector3(-4.22f, -0.74f, 0), 1.56f, 1.36f, 0.12f, new Color(112 / 255f, 99 / 255f, 93 / 255f), 16);
-            // tray: light wood like the belt rims (real 240,190,130 top -> 170,95,40 bottom), dark slot inside
-            MakeRoundRect(root, new Vector3(-3.01f, -1.0f, 0), 0.86f, 1.0f, 0.12f, new Color(0.62f, 0.33f, 0.13f), 9);
-            MakeRoundRect(root, new Vector3(-3.01f, -0.96f, 0), 0.84f, 0.94f, 0.11f, new Color(0.87f, 0.58f, 0.31f), 10);
-            MakeRoundRect(root, new Vector3(-3.01f, -0.9f, 0), 0.78f, 0.8f, 0.1f, new Color(0.96f, 0.76f, 0.52f), 10);
-            MakeRoundRect(root, new Vector3(-3.03f, -0.84f, 0), 0.72f, 0.74f, 0.06f, new Color(0.18f, 0.12f, 0.09f), 11);
             skateStack = new GameObject("SkateStack").transform;
             skateStack.SetParent(root, false);
             producerT = skateStack;
@@ -684,7 +679,8 @@ namespace JellyBusters
             RefreshSkateStack();
         }
 
-        Sprite[] skateStackSprites;
+        // tray with its spare boards: the real tray cut from BlueStacks at each count (fail_flow.mp4: 1/5 -> 1 board ... 4/5 and
+        // 5/5 -> 4 boards, packed against the belt end; tools: Real_Tray_n.png, 0 = empty). Screen box x 112-202, y 836-934.
         void RefreshSkateStack()
         {
             if (skateStack == null) return;
@@ -692,22 +688,10 @@ namespace JellyBusters
             if (free == skateStackShown) return;
             skateStackShown = free;
             for (int i = skateStack.childCount - 1; i >= 0; i--) Kill(skateStack.GetChild(i).gameObject);
-            var inv = S("Art/Belt/Skate_inventory");
-            if (inv == null) return;
-            if (skateStackSprites == null)
-            {
-                // 215 x 172 px strip of bent boards ~43 px apart: sprite k shows the rightmost k boards (pivot at the right edge)
-                skateStackSprites = new Sprite[5];
-                var r = inv.rect;
-                for (int k = 1; k <= 4; k++)
-                {
-                    float w = Mathf.Min(r.width, k * 43f + 16f);
-                    skateStackSprites[k] = Sprite.Create(inv.texture, new Rect(r.xMax - w, r.y, w, r.height), new Vector2(1f, 0.5f), 100f);
-                }
-            }
-            int n = Mathf.Min(free, 4);
-            if (n <= 0) return;
-            MakeSprite(skateStack, skateStackSprites[n], new Vector3(-2.56f, -0.84f, 0), 0.47f, 14);   // over the belt rim, right edge at ~205 px like the real tray   // rightmost board ends ~195 px, clear of the belt
+            var sp = S("Art/Belt/Real_Tray_" + Mathf.Min(free, 5));
+            if (sp == null) return;
+            var tr = MakeSprite(skateStack, sp, Px(157f, 885f), 1f, 12);
+            tr.transform.localScale = Vector3.one * (90f * 0.010375f / sp.bounds.size.x);
         }
 
         void BuildBeltArrows(Transform root)
