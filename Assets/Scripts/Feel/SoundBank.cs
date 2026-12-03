@@ -57,6 +57,10 @@ namespace JellyBusters
 
         public static void Init(GameObject host)
         {
+            // the Editor keeps statics between Play sessions (domain reload is off): times from the last session are ahead of
+            // this session's clock and would block every rate-limited sound
+            lastAt.Clear();
+            musicName = null;
             sfx = host.AddComponent<AudioSource>();
             layered = host.AddComponent<AudioSource>();
             voice = host.AddComponent<AudioSource>();
@@ -82,7 +86,7 @@ namespace JellyBusters
             Entry e;
             if (!table.TryGetValue(evt, out e)) e = new Entry { clips = new[] { evt }, vol = 0.8f };
             float last;
-            if (e.gap > 0f && lastAt.TryGetValue(evt, out last) && now - last < e.gap) return;
+            if (e.gap > 0f && lastAt.TryGetValue(evt, out last) && now - last < e.gap && now >= last) return;
             lastAt[evt] = now;
             Log.Add(evt);
             if (Log.Count > 2000) Log.RemoveAt(0);

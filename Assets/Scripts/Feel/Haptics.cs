@@ -41,7 +41,7 @@ namespace JellyBusters
         {
             if (!Enabled) return;
             // very light pulses are rate limited so rapid events (shots) do not blur into one buzz
-            if ((t == HapticType.Light || t == HapticType.Selection) && now - lastAt < 0.05f) return;
+            if ((t == HapticType.Light || t == HapticType.Selection) && now - lastAt < 0.05f && now >= lastAt) return;   // now < lastAt: a new Editor Play session (statics kept)
             lastAt = now;
             Log.Add(t.ToString());
             if (Log.Count > 1000) Log.RemoveAt(0);
