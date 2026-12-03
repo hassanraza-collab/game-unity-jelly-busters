@@ -1285,6 +1285,7 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdatePropeller();
+            UpdateFireworks();
             UpdateDrivenAnimators(dt);
             FixNavAfterAnimators();
             UpdatePopupAnim();
@@ -1586,7 +1587,7 @@ namespace JellyBusters
 
         void OnJellyTapped(Jelly j)
         {
-            if (j.firework) { UseFirework(j); return; }
+            if (j.firework) { UseFirework(j); return; }   // also from the queue
             if (j.ice > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Frozen! It melts as jellies leave the queue"); return; }
             if (j.cone > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
@@ -1614,7 +1615,7 @@ namespace JellyBusters
         int BeltUsed()
         {
             int n = 0;
-            foreach (var j in jellies) if (j.state == JState.Flying || j.state == JState.Belt) n++;
+            foreach (var j in jellies) if ((j.state == JState.Flying || j.state == JState.Belt) && !j.firework) n++;   // a launched rocket takes no skateboard
             return n;
         }
 
@@ -3101,9 +3102,16 @@ namespace JellyBusters
                 j.firework = true;
                 if (j.mesh != null) { Kill(j.mesh.gameObject); j.mesh = null; j.sr.enabled = true; }
                 j.sr.sprite = S("Art/UI/Pre_Firework");
-                j.t.localScale = Vector3.one * 0.30f;
+                j.sizeMul = 1.15f / (j.sr.sprite.bounds.size.y * JellyQueueScale);   // real: ~118 px tall in the queue (pb_ingame.png)
+                j.t.localScale = Vector3.one * JellyQueueScale * j.sizeMul;
                 j.label.Set("");
-                PlaceInHolder(j);
+                // real (pb_ingame.png, PixelFightFireworkPreBoosterController TopRowMin/Max 0..2): it waits in the queue at a
+                // random column, rows 0-2, and launches when it reaches the front and is tapped
+                int col = UnityEngine.Random.Range(0, columns.Length);
+                int row = Mathf.Min(UnityEngine.Random.Range(0, 3), columns[col].Count);
+                j.state = JState.Queue; j.col = col;
+                columns[col].Insert(row, j);
+                LayoutColumn(col, true);
                 if (PlayerPrefs.GetInt("tut_fw", 0) == 0) Schedule(0.3f, ShowFireworkTutorial);
             }
             for (int i = 0; i < 3; i++) preSel[i] = false;
@@ -3125,6 +3133,16 @@ namespace JellyBusters
         {
             if (gstate != GState.Playing || CurrentScreen != GameScreen.Game) return;
             ClearPopup();
+            // the original PreBoosterTutorial_Firework popup (animated demo), like the blocker intros
+            if (Resources.Load<GameObject>("UI/Tut_Firework") != null)
+            {
+                var root = ShowOriginalPopup("UI/Tut_Firework").transform;
+                var cg = root.GetComponent<CanvasGroup>(); if (cg != null) cg.alpha = 1f;
+                DimBackdrop(root);
+                UiButtonT(FindDeep(root, "ContinueButton"), () => { PlayerPrefs.SetInt("tut_fw", 1); ClearPopup(); });
+                PlayAnim(root.GetComponent<Animator>(), "Popup_In", 0.84f);
+                return;
+            }
             float k = 0.010375f;
             tutDim = MakeSprite(popupRoot, whiteSprite, Vector3.zero, 1f, 200, new Color(0f, 0.008f, 0.06f, 0f));
             tutDim.transform.localScale = new Vector3(60f, 60f, 1f);
@@ -3261,35 +3279,72 @@ namespace JellyBusters
             }
         }
 
-        /// <summary>Firework: blasts the 6x6 area that holds the most remaining cells (walls protect what is under them).</summary>
+        // Firework (rocket_use.mp4 + PixelFightFireworkAnimationsConfiguration): from the front of its column it lifts out
+        // (queue unlock 0.1 s), then flies an arc (launch 0.433 s, peak 1.1 u) to the board with a sparkling trail and bursts,
+        // clearing a 3x3 block of any colour. Target: the first cube the belt reaches from the gate (the recording hit the
+        // board's left edge where the belt starts). The column closes up and ice counts down as for any jelly leaving.
+        const int FireworkArea = 3;
+        class FireworkFx { public Jelly j; public Vector3 from, to; public float t0; public int x0, y0; public List<Transform> trail = new List<Transform>(); }
+        readonly List<FireworkFx> fireworks = new List<FireworkFx>();
+
         void UseFirework(Jelly fw)
         {
-            const int A = 6;
-            int bestX = 0, bestY = 0, best = -1;
-            for (int y0 = 0; y0 + A <= level.h; y0++)
-                for (int x0 = 0; x0 + A <= level.w; x0++)
-                {
-                    int n = 0;
-                    for (int y = y0; y < y0 + A; y++)
-                        for (int x = x0; x < x0 + A; x++)
-                            if (grid.c[y * level.w + x] >= 0 && !grid.Covered(x, y)) n++;
-                    if (n > best) { best = n; bestX = x0; bestY = y0; }
-                }
-            if (best <= 0) { Toast("Nothing to blast"); return; }
-            int destroyed = 0, k = 0;
-            for (int y = bestY; y < bestY + A; y++)
-                for (int x = bestX; x < bestX + A; x++)
-                {
-                    int i = y * level.w + x;
-                    if (grid.c[i] < 0 || grid.Covered(x, y)) continue;
-                    grid.DestroyCell(i);
-                    destroyed++;
-                    var cell = cellObjs[i];
-                    cellObjs[i] = null;
-                    if (cell != null) { ExposeAbove(cell); Shrink(cell.transform, 0.2f + 0.02f * (k++ % 12)); }
-                }
+            if (fw.state == JState.Queue && fw.row != 0) { scen.Play("Shooter_Wiggle", fw, Now); return; }
+            int tx = -1, ty = -1;
+            for (int i = 0; i < laneDist.Length && tx < 0; i++)
+            {
+                int lx = lapLanes[2 * i], ly = lapLanes[2 * i + 1];
+                if (grid.FirstInLine(lx, ly, out int hx, out int hy) && grid.c[hy * level.w + hx] >= 0) { tx = hx; ty = hy; }
+            }
+            if (tx < 0) { Toast("Nothing to blast"); return; }
+            int x0 = Mathf.Clamp(tx - 1, 0, Mathf.Max(0, level.w - FireworkArea)), y0 = Mathf.Clamp(ty - 1, 0, Mathf.Max(0, level.h - FireworkArea));
+            if (fw.state == JState.Queue) { columns[fw.col].Remove(fw); LayoutColumn(fw.col, false); MeltIce(1); }
+            else for (int i = 0; i < holder.Length; i++) if (holder[i] == fw) holder[i] = null;
+            fw.state = JState.Flying; fw.flyDur = 1e9f; fw.onArrive = null; fw.prop = true;   // moved by UpdateFireworks only
+            fireworks.Add(new FireworkFx { j = fw, from = fw.t.position, to = CellPos(x0 + 1, y0 + 1), t0 = Now, x0 = x0, y0 = y0 });
             Play("ClawIn");
-            Vanish(fw);
+        }
+
+        void UpdateFireworks()
+        {
+            for (int i = fireworks.Count - 1; i >= 0; i--)
+            {
+                var f = fireworks[i]; var j = f.j;
+                float t = Now - f.t0;
+                if (j.t == null) { fireworks.RemoveAt(i); continue; }
+                const float Unlock = 0.1f, Launch = 0.433f;
+                if (t < Unlock) { j.t.position = f.from + new Vector3(0f, 0.35f * (t / Unlock), 0f); continue; }
+                float k = Mathf.Clamp01((t - Unlock) / Launch);
+                Vector3 a = f.from + new Vector3(0f, 0.35f, 0f);
+                Vector3 p = Vector3.Lerp(a, f.to, k) + new Vector3(0f, 1.1f * 4f * k * (1f - k), 0f);
+                Vector3 prev = j.t.position;
+                j.t.position = p;
+                var d = p - prev; if (d.sqrMagnitude > 1e-6f) j.t.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - 90f);
+                if (Time.frameCount % 2 == 0)
+                {
+                    var sp = MakeSprite(fxRoot, circleSprite, p - d.normalized * 0.15f, 1f, 44, new Color(1f, 0.85f, 0.3f, 0.9f));
+                    sp.transform.localScale = Vector3.one * (0.14f / circleSprite.bounds.size.x);
+                    Shrink(sp.transform, 0.35f);
+                }
+                if (k < 1f) continue;
+                // burst: 3x3 any colour (walls still protect what is under them)
+                int kk = 0;
+                for (int y = f.y0; y < f.y0 + FireworkArea && y < level.h; y++)
+                    for (int x = f.x0; x < f.x0 + FireworkArea && x < level.w; x++)
+                    {
+                        int ci = y * level.w + x;
+                        if (grid.c[ci] < 0 || grid.Covered(x, y)) continue;
+                        grid.DestroyCell(ci);
+                        var cell = cellObjs[ci]; cellObjs[ci] = null;
+                        if (cell != null) { ExposeAbove(cell); Shrink(cell.transform, 0.18f + 0.02f * (kk++ % 9)); }
+                    }
+                var boom = MakeSprite(fxRoot, circleSprite, f.to, 1f, 45, new Color(1f, 0.7f, 0.25f, 0.85f));
+                boom.transform.localScale = Vector3.one * (cellSize * 3.4f / circleSprite.bounds.size.x);
+                Shrink(boom.transform, 0.25f);
+                shakeUntil = Now + 0.2f; shakeMag = 0.06f;
+                fireworks.RemoveAt(i);
+                j.state = JState.Gone; jellies.Remove(j); Kill(j.t.gameObject);   // it is spent in the burst (no destroy animation)
+            }
         }
 
         // ---- meta: Bubble Streak (from level 27) and Level Chest (design choices built on the original's skeleton) ----------

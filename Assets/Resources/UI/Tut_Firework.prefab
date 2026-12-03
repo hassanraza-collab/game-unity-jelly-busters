@@ -35232,6 +35232,7 @@ GameObject:
   - component: {fileID: 222948132087033897}
   - component: {fileID: 114320592835458227}
   - component: {fileID: 114911997548769506}
+  - component: {fileID: 111689010887986514}
   m_Layer: 0
   m_Name: Backgrund
   m_TagString: Untagged
@@ -35313,6 +35314,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_ShowMaskGraphic: 1
+--- !u!111 &111689010887986514
+Animation:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1705390221481576}
+  m_Enabled: 1
+  serializedVersion: 4
+  m_Animation: {fileID: 7400000, guid: ce7c385944254484d8a14faeaa6577c2, type: 2}
+  m_Animations:
+  - {fileID: 7400000, guid: ce7c385944254484d8a14faeaa6577c2, type: 2}
+  - {fileID: 7400000, guid: e1cfff018cc02de43b275495287b05d7, type: 2}
+  m_WrapMode: 0
+  m_PlayAutomatically: 1
+  m_AnimatePhysics: 0
+  m_UpdateMode: 0
+  m_CullingType: 0
 --- !u!1 &1709254077376921
 GameObject:
   m_ObjectHideFlags: 0
