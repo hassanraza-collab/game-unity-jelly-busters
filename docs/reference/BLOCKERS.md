@@ -49,7 +49,7 @@ The web had almost nothing: no guides and no wiki. The intro levels come from th
 | Cube Block | W×H board group | Matching hits cost 1 HP each (HP = W×H, tutorial 3×2 = 6). At 0 the whole group is destroyed. [T][C][I] | built (intro 159) |
 | Pencil | board line with a direction | Each matching hit removes the tip cell; other colours are stopped. The clone lays it over picture cubes, which open as the tip retreats. [T][C][I] | built (intro 84) |
 | Accordion | board strip | Each matching hit shortens it (probably from both ends). [T][C][I] | todo |
-| Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes. [T][C] | todo |
+| Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes ("Hit it with a matching Jelly to wind up the hose and clear the path!"). The clone uses a straight hose; the original can bend once (L shape). [T][C] | built (intro 221) |
 | Wires + Cutter | fence on the board, cutter in the queue | The cutter can't be tapped. At the head of its column it launches and removes its fence. [T][C] | todo |
 | Hedge + Lawnmower | same as Wires | Same mechanism ("Get the lawnmower to the front of the queue to trim the Hedge!"). The hedge stops every shot and never counts down; the mower flies up (0.4 s curve) and drives through it. [T][C] | built (intro 189) |
 | Locked Jellies | queue | Flipping jellies toggle locked/unlocked whenever a jelly is sent. Which jellies toggle is unclear. [T][C][I] | todo, evidence weak |

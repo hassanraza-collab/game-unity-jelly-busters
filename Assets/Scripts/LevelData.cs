@@ -43,6 +43,10 @@ namespace JellyBusters
     public class PencilSpec
     {
         public int x, y, dx, dy, len, color;
+        /// <summary>Colour hydrant (original ColorChanging): seg[i] is the colour of hose cell i from the hydrant; the cell at the
+        /// tip sets the colour that winds it up ("Hit it with a matching Jelly to wind up the hose and clear the path!").</summary>
+        public int[] seg;
+        public bool hydrant;
     }
 
     /// <summary>A cube block (original MergedPixel): a w x h group of same-coloured cubes drawn as one big cube. "More hits

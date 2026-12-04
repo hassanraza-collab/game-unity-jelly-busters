@@ -886,7 +886,13 @@ namespace JellyBusters
         // "Hit the Pencil with a matching color to shorten it!": each matching hit slides it 1 cell into the sharpener
         // (original _moveDuration 0.15 s) with a puff of shavings; other colours are stopped. Art: the original pencilL
         // (sharpener) and pencilR (pencil) sprites, their red parts tinted with the pencil's colour.
-        class PencilView { public Transform root, shaftT, shaftF, tipT, tipF; public Label label; public float shown; public int len; public Color col; }
+        class PencilView
+        {
+            public Transform root, shaftT, shaftF, tipT, tipF; public Label label; public float shown; public int len; public Color col;
+            // colour hydrant: one hose piece per cell, phase rings, the hydrant head; its colour lerps on a phase change
+            public bool hydrant; public List<SpriteRenderer[]> hose; public List<KeyValuePair<int, Transform>> rings; public SpriteRenderer headT;
+            public Color colFrom, colTo; public float lerpT = -10f;
+        }
         readonly List<PencilView> pencilViews = new List<PencilView>();
         const float PencilThick = 1.8f;    // pencil thickness in cells (tutorial: 102 px pencil over 57 px cubes ~1.8)
 
@@ -896,6 +902,7 @@ namespace JellyBusters
             for (int k = 0; k < grid.pencils.Length; k++)
             {
                 var ps = grid.pencils[k];
+                if (ps.hydrant) { pencilViews.Add(BuildHydrant(k)); continue; }
                 var v = new PencilView { len = ps.len, shown = ps.len, col = CellFace(ps.color) };
                 v.root = new GameObject("pencil" + k).transform;
                 v.root.SetParent(boardRoot, false);
@@ -927,8 +934,69 @@ namespace JellyBusters
             }
         }
 
+        // ---- colour hydrant (original ColorChanging; real intro level 221) ---------------------------------------------------
+        // "Hit it with a matching Jelly to wind up the hose and clear the path!": a hose over a line of cubes from its hydrant.
+        // The hose shows the colour of the current phase (its tip cell); rings (the original's ring indication, RingOffset
+        // -0.35 cell) mark where the next colours start. Each matching hit winds one cell back in; when a phase is done the
+        // hose lerps to the next colour (ColorLerpDuration 0.45 s). Art: the tutorial's CCRed hose and hydrant and the
+        // "Color changing" ring band, their colour parts tinted.
+        const float HoseThick = 0.95f;
+        PencilView BuildHydrant(int k)
+        {
+            var ps = grid.pencils[k];
+            var c0 = CellFace(grid.ReqColor(k));
+            var v = new PencilView { hydrant = true, len = ps.len, shown = ps.len, col = c0, colFrom = c0, colTo = c0, hose = new List<SpriteRenderer[]>(), rings = new List<KeyValuePair<int, Transform>>() };
+            v.root = new GameObject("hydrant" + k).transform;
+            v.root.SetParent(boardRoot, false);
+            v.root.position = CellPos(ps.x, ps.y);
+            v.root.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(ps.dy, ps.dx) * Mathf.Rad2Deg);
+            Func<string, int, Color, SpriteRenderer> piece = (name, order, c) =>
+            {
+                var sr = MakeSprite(v.root, S("Art/Blockers/" + name), Vector3.zero, 1f, order, c);
+                sr.transform.localRotation = Quaternion.identity;
+                return sr;
+            };
+            for (int s = 0; s < ps.len; s++) v.hose.Add(new[] { piece("Hose_Tint", 10, c0), piece("Hose_Fixed", 11, Color.white) });
+            for (int s = 1; s < ps.len; s++)
+                if (ps.seg[s] != ps.seg[s - 1])
+                {
+                    var rt = piece("HoseRing_Tint", 12, CellFace(ps.seg[s - 1])); var rf = piece("HoseRing_Fixed", 13, Color.white);
+                    rf.transform.SetParent(rt.transform, true);
+                    float rk = HoseThick * 1.25f * cellSize / rt.sprite.bounds.size.x;
+                    rt.transform.localPosition = new Vector3((s - 0.5f - 0.35f + 0.35f) * cellSize, 0f, 0f);
+                    rt.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);       // the band wraps across the hose
+                    rt.transform.localScale = Vector3.one * rk;
+                    v.rings.Add(new KeyValuePair<int, Transform>(s, rt.transform));
+                }
+            v.headT = piece("Hydrant_Tint", 14, c0); var hf = piece("Hydrant_Fixed", 15, Color.white);
+            hf.transform.SetParent(v.headT.transform, true);
+            v.headT.transform.localPosition = new Vector3(-0.95f * cellSize, 0f, 0f);
+            v.headT.transform.rotation = Quaternion.identity;
+            v.headT.transform.localScale = Vector3.one * (1.9f * cellSize / v.headT.sprite.bounds.size.y);
+            LayoutPencil(v);
+            return v;
+        }
+
+        void LayoutHydrant(PencilView v)
+        {
+            var sp = S("Art/Blockers/Hose_Tint");
+            float ky = HoseThick * cellSize / sp.bounds.size.y;
+            for (int s = 0; s < v.hose.Count; s++)
+            {
+                float f = Mathf.Clamp01(v.shown - s);                       // 0 = wound in, 1 = full cell
+                foreach (var r in v.hose[s])
+                {
+                    r.enabled = f > 0.01f;
+                    r.transform.localPosition = new Vector3((s - 0.5f + f * 0.5f) * cellSize, 0f, 0f);
+                    r.transform.localScale = new Vector3(f * 1.04f * cellSize / sp.bounds.size.x, ky, 1f);
+                }
+            }
+            foreach (var kv in v.rings) kv.Value.gameObject.SetActive(kv.Key < v.shown - 0.05f);
+        }
+
         void LayoutPencil(PencilView v)
         {
+            if (v.hydrant) { LayoutHydrant(v); return; }
             float cs = cellSize, h = PencilThick * cs;
             var shaftSp = S("Art/Blockers/Pencil_Shaft_Tint"); var tipSp = S("Art/Blockers/Pencil_Tip_Tint");
             float ky = h / shaftSp.bounds.size.y;
@@ -961,10 +1029,15 @@ namespace JellyBusters
                 {
                     var ps = grid.pencils[k];
                     var tip = CellPos(ps.x + ps.dx * Mathf.Max(0, len), ps.y + ps.dy * Mathf.Max(0, len));
-                    Burst(tip, v.col, 5, 1.6f, 0.45f, 0.12f);          // PS_PencilSharpen shavings
-                    Burst(tip, new Color(0.96f, 0.82f, 0.55f), 3, 1.4f, 0.4f, 0.1f);
+                    Burst(tip, v.col, 5, 1.6f, 0.45f, 0.12f);          // PS_PencilSharpen shavings / PS_HitSparkles
+                    Burst(tip, v.hydrant ? Color.white : new Color(0.96f, 0.82f, 0.55f), 3, 1.4f, 0.4f, 0.1f);
                     v.len = len;
-                    v.label.Set(len.ToString());
+                    if (v.label != null) v.label.Set(len.ToString());
+                    if (v.hydrant && len > 0)
+                    {
+                        var next = CellFace(grid.ReqColor(k));
+                        if (next != v.colTo) { v.colFrom = v.col; v.colTo = next; v.lerpT = Now; Play("ExtraSlot", 0.4f); }
+                    }
                     Haptics.Play(HapticType.Light, Now);
                     if (len <= 0)
                     {
@@ -974,6 +1047,14 @@ namespace JellyBusters
                         v.root = null;
                         continue;
                     }
+                }
+                if (v.hydrant && v.lerpT > 0f)
+                {
+                    float u = Mathf.Clamp01((Now - v.lerpT) / 0.45f);
+                    v.col = Color.Lerp(v.colFrom, v.colTo, u);
+                    foreach (var h in v.hose) h[0].color = v.col;
+                    v.headT.color = v.col;
+                    if (u >= 1f) v.lerpT = -10f;
                 }
                 float target = v.len;
                 if (Mathf.Abs(v.shown - target) > 0.001f)
@@ -1144,7 +1225,8 @@ namespace JellyBusters
 
         public int MysteryHidden { get { return mysteryMarks.Count; } }
 
-        public int PencilCount { get { int n = 0; if (grid != null) foreach (int l in grid.pencilLen) if (l > 0) n++; return n; } }
+        public int HydrantCount { get { int n = 0; if (grid != null) for (int k = 0; k < grid.pencils.Length; k++) if (grid.pencils[k].hydrant && grid.pencilLen[k] > 0) n++; return n; } }
+        public int PencilCount { get { int n = 0; if (grid != null) for (int k = 0; k < grid.pencils.Length; k++) if (!grid.pencils[k].hydrant && grid.pencilLen[k] > 0) n++; return n; } }
         public int PencilCellsLeft { get { return grid == null ? 0 : grid.PencilLeft; } }
 
         Vector3 CellPos(int x, int y)
@@ -3483,7 +3565,7 @@ namespace JellyBusters
             if (DisableObsoleteCleanup) return;
             var alive = new bool[Palette.Count];
             foreach (int v in grid.c) if (v >= 0) alive[v] = true;
-            for (int k = 0; k < grid.pencils.Length; k++) if (grid.pencilLen[k] > 0) alive[grid.pencils[k].color] = true;
+            for (int c2 = 0; c2 < alive.Length; c2++) if (!alive[c2] && grid.PencilColourAlive(c2)) alive[c2] = true;
             for (int i = jellies.Count - 1; i >= 0; i--)
             {
                 var j = jellies[i];
@@ -3906,11 +3988,11 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84, 134, 159, 189 };   // real game AdminConfig levelCompleteFeatureUnlock
-        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery", "cubeblock", "hedge" };
-        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil", "Mystery Cubes", "Cube Block", "Hedge" };
-        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!", "Clear the way to the Mystery Cubes to reveal their colors!", "More hits needed to bust it!", "Get the lawnmower to the front of the queue to trim the Hedge!" };
-        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil", "Unlock_icon_Mystery", "Unlock_icon_CubeBlock", "Unlock_icon_Hedge" };
+        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84, 134, 159, 189, 221 };   // real game AdminConfig levelCompleteFeatureUnlock
+        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery", "cubeblock", "hedge", "hydrant" };
+        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil", "Mystery Cubes", "Cube Block", "Hedge", "Color Hydrant" };
+        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!", "Clear the way to the Mystery Cubes to reveal their colors!", "More hits needed to bust it!", "Get the lawnmower to the front of the queue to trim the Hedge!", "Hit it with a matching Jelly to wind up the hose and clear the path!" };
+        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil", "Unlock_icon_Mystery", "Unlock_icon_CubeBlock", "Unlock_icon_Hedge", "Unlock_icon_Hydrant" };
 
         void StartFtue()
         {
@@ -3922,6 +4004,7 @@ namespace JellyBusters
                     : FeatureKey[i] == "mystery" ? levelNum >= FeatureLevel[i] && MysteryHidden > 0
                     : FeatureKey[i] == "cubeblock" ? levelNum >= FeatureLevel[i] && BlockCount > 0
                     : FeatureKey[i] == "hedge" ? levelNum >= FeatureLevel[i] && HedgeCount > 0
+                    : FeatureKey[i] == "hydrant" ? levelNum >= FeatureLevel[i] && HydrantCount > 0
                     : levelNum == FeatureLevel[i];   // crate / pencil: the first level that has one
                 if (!due || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
                 PlayerPrefs.SetInt("ftue_" + FeatureKey[i], 1);
@@ -3962,7 +4045,7 @@ namespace JellyBusters
 
         // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
         // ribbon title, animated demo, description, framed Continue
-        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil", "UI/Tut_Mystery", "UI/Tut_CubeBlock", "UI/Tut_Hedge" };
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil", "UI/Tut_Mystery", "UI/Tut_CubeBlock", "UI/Tut_Hedge", "UI/Tut_Hydrant" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();

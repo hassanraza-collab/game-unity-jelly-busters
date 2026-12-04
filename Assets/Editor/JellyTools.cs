@@ -762,6 +762,46 @@ public static class JellyTools
         Debug.Log("HEDGETEST DONE fails=" + fails);
     }
 
+    /// <summary>Colour hydrant (real intro level 221): the tip cell's colour winds it up one cell per hit, others are stopped;
+    /// when a phase is wound up the next colour takes over; the bot wins.</summary>
+    public static void BatchHydrantTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("HYDRANTTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        // 4-cell hose on the bottom row of a 4x3 board: cells 0-1 colour 2, cells 2-3 (the tip phase) colour 0
+        var cells = new int[12]; for (int i = 0; i < 12; i++) cells[i] = 1;
+        var bg = new BoardGrid(4, 3, cells, null, new System.Collections.Generic.List<PencilSpec> { new PencilSpec { x = 0, y = 0, dx = 1, dy = 0, len = 4, color = 0, seg = new[] { 2, 2, 0, 0 }, hydrant = true } });
+        int tx, ty;
+        check("the tip colour is the one that winds it", bg.ReqColor(0) == 0);
+        check("another colour is stopped", !bg.TryHit(0, 1, 2, out tx, out ty) && bg.pencilLen[0] == 4);
+        bg.TryHit(0, 1, 0, out tx, out ty); bg.TryHit(0, 1, 0, out tx, out ty);
+        check("after the first phase the next colour takes over", bg.pencilLen[0] == 2 && bg.ReqColor(0) == 2);
+        check("the old colour no longer winds it", !bg.TryHit(0, 1, 0, out tx, out ty));
+        check("levels before 221 have no hydrant", CountHydrants(220) == 0 && CountHydrants(150) == 0);
+
+        int level = 221;
+        for (int n = 221; n < 360; n++) if (CountHydrants(n) > 0) { level = n; break; }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        check("level " + level + " has a hydrant (" + g.HydrantCount + ")", g.HydrantCount >= 1);
+        Capture(g.Cam, "Logs/shots/hydrant_start.png");
+        g.auto = true;
+        check("every hose is wound up", runUntil(() => g.HydrantCount == 0, 2500f));
+        check("level with a hydrant is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        Debug.Log("HYDRANTTEST DONE fails=" + fails);
+    }
+
+    static int CountHydrants(int n) { int k = 0; foreach (var q in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).pencils) if (q.hydrant) k++; return k; }
+
     static int CountHedges(int n) { int k = 0; foreach (var w in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).walls) if (w.hedge) k++; return k; }
 
     static int CountBlocks(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).blocks.Count; }

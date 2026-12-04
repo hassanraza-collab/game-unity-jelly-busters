@@ -145,7 +145,18 @@ namespace JellyBusters
         public void RemoveHedge(int k) { if (k >= 0 && k < wallHp.Length) wallHp[k] = 0; }
 
         public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k]; }
-        public bool PencilColourAlive(int colour) { for (int k = 0; k < pencils.Length; k++) if (pencilLen[k] > 0 && pencils[k].color == colour) return true; return false; }
+        /// <summary>The colour that shortens pencil / winds hydrant k now (a hydrant: the colour of its tip cell).</summary>
+        public int ReqColor(int k) { var ps = pencils[k]; return ps.seg != null && pencilLen[k] > 0 ? ps.seg[pencilLen[k] - 1] : ps.color; }
+        public bool PencilColourAlive(int colour)
+        {
+            for (int k = 0; k < pencils.Length; k++)
+            {
+                if (pencilLen[k] <= 0) continue;
+                if (pencils[k].seg == null) { if (pencils[k].color == colour) return true; continue; }
+                for (int s = 0; s < pencilLen[k]; s++) if (pencils[k].seg[s] == colour) return true;
+            }
+            return false;
+        }
         public int PencilLeft { get { int n = 0; foreach (int l in pencilLen) n += l; return n; } }
 
         public BoardGrid Clone() { return new BoardGrid(this); }
@@ -208,7 +219,7 @@ namespace JellyBusters
             if (v == PENCIL)
             {
                 int k = pencilId[ty * W + tx];
-                if (color != pencils[k].color && color != JOKER) return false;   // other colours are stopped by it
+                if (color != ReqColor(k) && color != JOKER) return false;   // other colours are stopped by it
                 pencilLen[k]--;                                                    // a matching hit takes the tip cell off
                 lastPencil = k;
                 return true;

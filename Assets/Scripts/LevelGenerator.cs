@@ -22,6 +22,7 @@ namespace JellyBusters
         public int mystery = 0;
         public int blocks = 0;
         public int hedges = 0;
+        public int hydrants = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -52,7 +53,8 @@ namespace JellyBusters
             p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);
             p.mystery = n < 134 ? 0 : Mathf.Min(1 + (n - 134) / 90, 3);
             p.blocks = n < 159 ? 0 : Mathf.Min(1 + (n - 159) / 80, 4);
-            p.hedges = n < 189 ? 0 : Mathf.Min(1 + (n - 189) / 150, 2);   // real intro: hedge 189 (count per level: our curve)   // real intro: cube block 159 (count per level: our curve)   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
+            p.hedges = n < 189 ? 0 : Mathf.Min(1 + (n - 189) / 150, 2);
+            p.hydrants = n < 221 ? 0 : Mathf.Min(1 + (n - 221) / 120, 2);   // real intro: color hydrant 221 (count per level: our curve)   // real intro: hedge 189 (count per level: our curve)   // real intro: cube block 159 (count per level: our curve)   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -157,6 +159,7 @@ namespace JellyBusters
             var wallSpecs = PlaceWalls(W, H, p.walls, rng);
             PlaceHedges(W, H, wallSpecs, p.hedges, new System.Random(p.seed * 29 + 3));
             var pencilSpecs = PlacePencils(W, H, cells, wallSpecs, p.pencils, rng);
+            if (p.hydrants > 0) pencilSpecs.AddRange(PlacePencils(W, H, cells, wallSpecs, p.hydrants, new System.Random(p.seed * 37 + 11), pencilSpecs, true));
             var blockSpecs = PlaceBlocks(W, H, cells, wallSpecs, pencilSpecs, p.blocks, new System.Random(p.seed * 23 + 7));
             int C = Mathf.Max(1, p.columns);
             BoardGrid sim = null;
@@ -269,10 +272,19 @@ namespace JellyBusters
 
         /// <summary>Pencils: straight lines of 4-8 cells near the picture's edge (so they stand in the line of fire), away from
         /// walls and each other, coloured like a colour of the picture; the base end is random.</summary>
-        static List<PencilSpec> PlacePencils(int W, int H, int[] cells, List<WallSpec> walls, int count, System.Random rng)
+        static List<PencilSpec> PlacePencils(int W, int H, int[] cells, List<WallSpec> walls, int count, System.Random rng, List<PencilSpec> existing = null, bool hydrant = false)
         {
             var list = new List<PencilSpec>();
             var used = new bool[W * H];
+            if (existing != null)
+                foreach (var ps in existing)
+                    for (int s = -2; s <= ps.len; s++)
+                        for (int oy = -1; oy <= 1; oy++)
+                            for (int ox = -1; ox <= 1; ox++)
+                            {
+                                int x = ps.x + ps.dx * s + ox, y = ps.y + ps.dy * s + oy;
+                                if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+                            }
             foreach (var ws in walls)
                 for (int y = ws.y - 1; y <= ws.y + ws.h; y++)
                     for (int x = ws.x - 1; x <= ws.x + ws.w; x++)
@@ -281,7 +293,7 @@ namespace JellyBusters
             while (list.Count < count && tries++ < 200)
             {
                 bool horiz = rng.Next(2) == 0;
-                int len = rng.Next(4, Mathf.Min(9, (horiz ? W : H) / 2) + 1);
+                int len = hydrant ? rng.Next(6, Mathf.Max(7, Mathf.Min(11, (horiz ? W : H) / 2) + 1)) : rng.Next(4, Mathf.Min(9, (horiz ? W : H) / 2) + 1);
                 int span = horiz ? W : H, depth = horiz ? H : W;
                 int a = rng.Next(1, Mathf.Max(2, span - len));   // one cell in from the edge, so the sharpener sits on the board
                 int b = rng.Next(2) == 0 ? rng.Next(1, Mathf.Min(4, depth)) : depth - 1 - rng.Next(1, Mathf.Min(4, depth));
@@ -302,7 +314,28 @@ namespace JellyBusters
                 foreach (int v in cells) if (v >= 0 && !colours.Contains(v)) colours.Add(v);
                 int colour = colours[rng.Next(colours.Count)];
                 if (rng.Next(2) == 0) { x0 += dx * (len - 1); y0 += dy * (len - 1); dx = -dx; dy = -dy; }   // base at either end
-                list.Add(new PencilSpec { x = x0, y = y0, dx = dx, dy = dy, len = len, color = colour });
+                var spec = new PencilSpec { x = x0, y = y0, dx = dx, dy = dy, len = len, color = colour };
+                if (hydrant && colours.Count >= 2)
+                {
+                    // 2-3 colour phases, each at least 2 cells; the tip phase is wound up first
+                    int phases = Mathf.Min(colours.Count, len >= 8 ? 3 : 2);
+                    // phase colours that stand out from the cubes the hose lies on
+                    int under = 0; for (int k2 = 1; k2 < cnt.Length; k2++) if (cnt[k2] > cnt[under]) under = k2;
+                    var pick = new List<int>(colours); if (pick.Count > phases) pick.Remove(under);
+                    var pc = new List<int>(); int guard2 = 0; while (pc.Count < phases && guard2++ < 50) { int c2 = pick[rng.Next(pick.Count)]; if (!pc.Contains(c2)) pc.Add(c2); }
+                    if (pc.Count < phases) continue;
+                    spec.seg = new int[len]; spec.hydrant = true;
+                    int left = len;
+                    for (int ph = 0, s = len - 1; ph < phases; ph++)
+                    {
+                        int n2 = ph == phases - 1 ? left : rng.Next(2, Mathf.Max(3, left - 2 * (phases - 1 - ph) + 1));
+                        for (int q = 0; q < n2; q++, s--) spec.seg[s] = pc[ph];
+                        left -= n2;
+                    }
+                    spec.color = spec.seg[len - 1];
+                }
+                else if (hydrant) continue;
+                list.Add(spec);
                 for (int s = -1; s <= len; s++)
                     for (int o = -1; o <= 1; o++)
                     {
@@ -501,7 +534,7 @@ namespace JellyBusters
             var opts = new List<KeyValuePair<int, int>>(); // colour, hits in one lap
             var present = new bool[Palette.Count];
             foreach (int v in g.c) if (v >= 0) present[v] = true;
-            for (int k = 0; k < g.pencils.Length; k++) if (g.pencilLen[k] > 0) present[g.pencils[k].color] = true;
+            for (int k = 0; k < g.pencils.Length; k++) if (g.pencilLen[k] > 0) present[g.ReqColor(k)] = true;
             for (int col = 0; col < Palette.Count; col++)
             {
                 if (!present[col]) continue;

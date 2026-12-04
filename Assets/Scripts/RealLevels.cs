@@ -101,7 +101,7 @@ namespace JellyBusters
             foreach (var w in s.walls) d.walls.Add(new WallSpec { x = w.x, y = w.y, w = w.w, h = w.h, hp = w.hp, hedge = w.hedge });
             d.mystery.AddRange(s.mystery);
             foreach (var bk in s.blocks) d.blocks.Add(new BlockSpec { x = bk.x, y = bk.y, w = bk.w, h = bk.h });
-            foreach (var q in s.pencils) d.pencils.Add(new PencilSpec { x = q.x, y = q.y, dx = q.dx, dy = q.dy, len = q.len, color = q.color });
+            foreach (var q in s.pencils) d.pencils.Add(new PencilSpec { x = q.x, y = q.y, dx = q.dx, dy = q.dy, len = q.len, color = q.color, seg = q.seg == null ? null : (int[])q.seg.Clone(), hydrant = q.hydrant });
             return d;
         }
 
