@@ -96,6 +96,29 @@ namespace JellyBusters
             pencilLen = (int[])o.pencilLen.Clone();
         }
 
+        /// <summary>Mystery cube rule (original PixelFightHiddenPixelController): a hidden cube is revealed once a cube next to it
+        /// is gone (FindAndScheduleAdjacentHiddenPixels) or it is the first cube from an edge in its row or column
+        /// (FindAndScheduleEdgeExposedHiddenPixels / FindFirstCellFromEdge).</summary>
+        public bool Exposed(int x, int y)
+        {
+            if (x > 0 && c[y * W + x - 1] < 0) return true;
+            if (x < W - 1 && c[y * W + x + 1] < 0) return true;
+            if (y > 0 && c[(y - 1) * W + x] < 0) return true;
+            if (y < H - 1 && c[(y + 1) * W + x] < 0) return true;
+            bool open = true;
+            for (int i = 0; i < x && open; i++) if (c[y * W + i] >= 0) open = false;
+            if (open) return true;
+            open = true;
+            for (int i = x + 1; i < W && open; i++) if (c[y * W + i] >= 0) open = false;
+            if (open) return true;
+            open = true;
+            for (int i = 0; i < y && open; i++) if (c[i * W + x] >= 0) open = false;
+            if (open) return true;
+            open = true;
+            for (int i = y + 1; i < H && open; i++) if (c[i * W + x] >= 0) open = false;
+            return open;
+        }
+
         public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k]; }
         public bool PencilColourAlive(int colour) { for (int k = 0; k < pencils.Length; k++) if (pencilLen[k] > 0 && pencils[k].color == colour) return true; return false; }
         public int PencilLeft { get { int n = 0; foreach (int l in pencilLen) n += l; return n; } }

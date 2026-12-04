@@ -861,6 +861,7 @@ namespace JellyBusters
             }
 
             BuildPencils();
+            BuildMystery();
 
             // lane distances along the belt (same order as BoardGrid.LapLanes)
             lapLanes = BoardGrid.LapLanes(level.w, level.h);
@@ -969,6 +970,76 @@ namespace JellyBusters
                 }
             }
         }
+
+        // ---- mystery cubes (original HiddenPixel; real intro level 134) --------------------------------------------------
+        // "Clear the way to the Mystery Cubes to reveal their colors!": lilac cubes (Voxel_Color_Hidden_Pixel 0.73 0.65 0.74 /
+        // 0.45 0.28 0.46) with a black "!" (Hidden_Pixel_Prefab). Revealed (BoardGrid.Exposed) when a cube next to one pops
+        // or it is the first from an edge in its row or column; it then flips to its real colour.
+        static readonly Color MysteryFace = new Color(0.73f, 0.65f, 0.74f), MysteryFront = new Color(0.45f, 0.28f, 0.46f);
+        readonly Dictionary<int, TextMesh> mysteryMarks = new Dictionary<int, TextMesh>();
+        class MysteryFlip { public int idx; public float t0; }
+        readonly List<MysteryFlip> mysteryFlips = new List<MysteryFlip>();
+        bool mysteryDirty;
+
+        void BuildMystery()
+        {
+            mysteryMarks.Clear(); mysteryFlips.Clear();
+            foreach (int i in level.mystery)
+            {
+                if (cellViews[i] == null) continue;
+                var sr = cellViews[i].GetComponent<SpriteRenderer>();
+                sr.color = MysteryFace;
+                var fr = cellFronts[i] != null ? cellFronts[i].GetComponent<SpriteRenderer>() : null;
+                if (fr != null) fr.color = MysteryFront;
+                var tm = MakeText(cellViews[i].transform, "!", 0.11f / cellViews[i].transform.lossyScale.x * cellSize, new Color(0.05f, 0.03f, 0.06f), 9, new Vector3(0f, 0.02f, 0f));
+                mysteryMarks[i] = tm;
+            }
+            mysteryDirty = true;
+            UpdateMystery(true);
+        }
+
+        void UpdateMystery(bool instant = false)
+        {
+            if (mysteryDirty && grid != null)
+            {
+                mysteryDirty = false;
+                var reveal = new List<int>();
+                foreach (var kv in mysteryMarks)
+                {
+                    int i = kv.Key;
+                    if (grid.c[i] < 0 || grid.Exposed(i % level.w, i / level.w)) reveal.Add(i);
+                }
+                foreach (int i in reveal)
+                {
+                    var tm = mysteryMarks[i]; mysteryMarks.Remove(i);
+                    if (tm != null) Kill(tm.gameObject);
+                    if (instant) { SetCellColour(i, 1f); continue; }
+                    mysteryFlips.Add(new MysteryFlip { idx = i, t0 = Now });
+                    Play("HiddenDestroy", 0.25f);
+                }
+            }
+            for (int k = mysteryFlips.Count - 1; k >= 0; k--)
+            {
+                var f = mysteryFlips[k];
+                float u = Mathf.Clamp01((Now - f.t0) / 0.25f);
+                SetCellColour(f.idx, u);
+                if (cellViews[f.idx] != null && grid.c[f.idx] >= 0) cellViews[f.idx].transform.localScale = Vector3.one * cellSize * (1f + 0.25f * Mathf.Sin(u * Mathf.PI));
+                if (u >= 1f) mysteryFlips.RemoveAt(k);
+            }
+        }
+
+        void SetCellColour(int i, float u)
+        {
+            if (cellViews[i] == null) return;
+            int x = i % level.w, y = i / level.w, c = level.cells[i];
+            var tone = 0.97f + 0.06f * (((x * 73856093) ^ (y * 19349663)) & 255) / 255f;
+            var face = CellFace(c) * tone; face.a = 1f;
+            var sr = cellViews[i].GetComponent<SpriteRenderer>(); if (sr != null) sr.color = Color.Lerp(MysteryFace, face, u);
+            var fr = cellFronts[i] != null ? cellFronts[i].GetComponent<SpriteRenderer>() : null;
+            if (fr != null) fr.color = Color.Lerp(MysteryFront, face, u);
+        }
+
+        public int MysteryHidden { get { return mysteryMarks.Count; } }
 
         public int PencilCount { get { int n = 0; if (grid != null) foreach (int l in grid.pencilLen) if (l > 0) n++; return n; } }
         public int PencilCellsLeft { get { return grid == null ? 0 : grid.PencilLeft; } }
@@ -1488,6 +1559,7 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdatePencils(dt);
+            UpdateMystery();
             UpdatePropeller();
             UpdateFireworks();
             UpdateDrivenAnimators(dt);
@@ -2189,6 +2261,7 @@ namespace JellyBusters
         {
             for (int i = jellies.Count - 1; i >= 0; i--)
             {
+                if (i >= jellies.Count) continue;   // an update can remove several jellies (a linked group vanishing together)
                 var j = jellies[i];
                 if (j.prop) continue;
                 switch (j.state)
@@ -2450,6 +2523,7 @@ namespace JellyBusters
 
         void PopCell(GameObject cell)
         {
+            mysteryDirty = true;
             ExposeAbove(cell);
             // original Cell_Destroy_Animation: scale out to (1.5, 1.2) in 0.033 s, then to 0 by 0.217 s; no particles
             cellPops.Add(new CellPop { t = cell.transform, s0 = cell.transform.localScale, start = Now });
@@ -3645,11 +3719,11 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84 };   // real game AdminConfig levelCompleteFeatureUnlock
-        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil" };
-        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil" };
-        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!" };
-        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil" };
+        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84, 134 };   // real game AdminConfig levelCompleteFeatureUnlock
+        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery" };
+        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil", "Mystery Cubes" };
+        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!", "Clear the way to the Mystery Cubes to reveal their colors!" };
+        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil", "Unlock_icon_Mystery" };
 
         void StartFtue()
         {
@@ -3658,6 +3732,7 @@ namespace JellyBusters
             {
                 bool due = FeatureKey[i] == "crate" ? levelNum >= FeatureLevel[i] && CrateCount > 0
                     : FeatureKey[i] == "pencil" ? levelNum >= FeatureLevel[i] && PencilCount > 0
+                    : FeatureKey[i] == "mystery" ? levelNum >= FeatureLevel[i] && MysteryHidden > 0
                     : levelNum == FeatureLevel[i];   // crate / pencil: the first level that has one
                 if (!due || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
                 PlayerPrefs.SetInt("ftue_" + FeatureKey[i], 1);
@@ -3698,7 +3773,7 @@ namespace JellyBusters
 
         // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
         // ribbon title, animated demo, description, framed Continue
-        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil" };
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil", "UI/Tut_Mystery" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();

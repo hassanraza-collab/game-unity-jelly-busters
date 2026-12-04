@@ -44,6 +44,8 @@ namespace JellyBusters
     {
         public List<WallSpec> walls = new List<WallSpec>();
         public List<PencilSpec> pencils = new List<PencilSpec>();
+        /// <summary>Mystery cubes (original HiddenPixel): cell indexes whose colour is hidden until revealed.</summary>
+        public List<int> mystery = new List<int>();
         public int id;
         public int w, h;
         /// <summary>Palette index per cell, -1 = empty. Index = y * w + x, y = 0 is the bottom row.</summary>

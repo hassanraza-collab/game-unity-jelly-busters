@@ -634,6 +634,50 @@ public static class JellyTools
         Debug.Log("PENCILTEST DONE fails=" + fails);
     }
 
+    /// <summary>Mystery cubes (real intro level 134): hidden until a neighbour is gone or they are first from an edge in their
+    /// row or column; none is exposed at the start; play reveals them all; the bot wins.</summary>
+    public static void BatchMysteryTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("MYSTERYTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        // rule check on a 5x5 full board: the centre is hidden behind cubes on every side
+        var cells = new int[25]; for (int i = 0; i < 25; i++) cells[i] = 1;
+        var bg = new BoardGrid(5, 5, cells);
+        check("a buried cube is not exposed", !bg.Exposed(2, 2));
+        check("an edge cube is exposed", bg.Exposed(0, 2) && bg.Exposed(2, 4));
+        bg.DestroyCell(2 * 5 + 1);
+        check("a cube next to a destroyed one is exposed", bg.Exposed(2, 2));
+        var bg2 = new BoardGrid(5, 5, cells);
+        for (int x = 0; x < 2; x++) bg2.DestroyCell(1 * 5 + x);
+        check("first cube from an edge in its row is exposed", bg2.Exposed(2, 1) && !bg2.Exposed(2, 3));
+        check("levels before 134 have no mystery cubes", CountMystery(133) == 0 && CountMystery(100) == 0);
+
+        int level = 134;
+        for (int n = 134; n < 260; n++) if (CountMystery(n) > 0) { level = n; break; }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        int h0 = g.MysteryHidden;
+        check("level " + level + " starts with hidden cubes (" + h0 + " of " + CountMystery(level) + ")", h0 > 0 && h0 == CountMystery(level));
+        Capture(g.Cam, "Logs/shots/mystery_start.png");
+        g.auto = true;
+        check("clearing the way reveals them", runUntil(() => g.MysteryHidden < h0, 900f));
+        Capture(g.Cam, "Logs/shots/mystery_mid.png");
+        check("level with mystery cubes is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        check("every mystery cube was revealed", g.MysteryHidden == 0);
+        Debug.Log("MYSTERYTEST DONE fails=" + fails);
+    }
+
+    static int CountMystery(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).mystery.Count; }
+
     static int CountPencils(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).pencils.Count; }
 
     static int CountCrates(int n) { int k = 0; foreach (var col in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).columns) foreach (var j in col) if (j.crate) k++; return k; }

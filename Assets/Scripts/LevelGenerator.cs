@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace JellyBusters
@@ -18,6 +19,7 @@ namespace JellyBusters
         public int cones = 0;
         public int crates = 0;
         public int pencils = 0;
+        public int mystery = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -45,7 +47,8 @@ namespace JellyBusters
             // real game (AdminConfig levelCompleteFeatureUnlock): the crate unlocks at level 626, after the 500-level campaign,
             // so it only shows up in the endless levels (k is the real level number, not clamped)
             p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
-            p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);   // real intro: pencil 84 (count per level is our curve)
+            p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);
+            p.mystery = n < 134 ? 0 : Mathf.Min(1 + (n - 134) / 90, 3);   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -184,7 +187,42 @@ namespace JellyBusters
             PlaceCones(best, p.cones, rng);
             PlaceCrates(best, p.crates, rng);
             MarkHidden(best, p.hidden, rng);
+            best.mystery = PlaceMystery(best, p.mystery, new System.Random(p.seed * 17 + 5));   // visual only: own rng keeps the rest unchanged
             return best;
+        }
+
+        /// <summary>Mystery cubes: patches of 8-24 cubes inside the picture (never exposed at the start, not under walls or
+        /// pencils). Only the player's view changes, the solver needs nothing.</summary>
+        static List<int> PlaceMystery(LevelData L, int patches, System.Random rng)
+        {
+            var list = new List<int>();
+            if (patches <= 0) return list;
+            var g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils);
+            var taken = new bool[L.w * L.h];
+            for (int pch = 0; pch < patches; pch++)
+            {
+                int want = rng.Next(8, 25);
+                for (int tries = 0; tries < 30; tries++)
+                {
+                    int x0 = rng.Next(2, Mathf.Max(3, L.w - 2)), y0 = rng.Next(2, Mathf.Max(3, L.h - 2));
+                    var patch = new List<int>(); var q = new Queue<int>(); q.Enqueue(y0 * L.w + x0);
+                    var seen = new HashSet<int>();
+                    while (q.Count > 0 && patch.Count < want)
+                    {
+                        int i = q.Dequeue(); if (!seen.Add(i)) continue;
+                        int x = i % L.w, y = i / L.w;
+                        if (x < 2 || y < 2 || x >= L.w - 2 || y >= L.h - 2) continue;
+                        if (L.cells[i] < 0 || taken[i] || g.Covered(x, y) || g.Exposed(x, y)) continue;
+                        patch.Add(i);
+                        int[] nb = { i - 1, i + 1, i - L.w, i + L.w };
+                        foreach (int k in nb.OrderBy(_ => rng.Next())) q.Enqueue(k);
+                    }
+                    if (patch.Count < 6) continue;
+                    foreach (int i in patch) { taken[i] = true; list.Add(i); }
+                    break;
+                }
+            }
+            return list;
         }
 
         /// <summary>Marks jellies as hidden "?" jellies: never a starting front jelly, never part of a linked group.</summary>
