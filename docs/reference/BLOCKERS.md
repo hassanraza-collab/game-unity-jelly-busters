@@ -51,7 +51,7 @@ The web had almost nothing: no guides and no wiki. The intro levels come from th
 | Accordion | board strip | Each matching hit shortens it (probably from both ends). [T][C][I] | todo |
 | Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes. [T][C] | todo |
 | Wires + Cutter | fence on the board, cutter in the queue | The cutter can't be tapped. At the head of its column it launches and removes its fence. [T][C] | todo |
-| Hedge + Lawnmower | same as Wires | Same mechanism. [T][C] | todo |
+| Hedge + Lawnmower | same as Wires | Same mechanism ("Get the lawnmower to the front of the queue to trim the Hedge!"). The hedge stops every shot and never counts down; the mower flies up (0.4 s curve) and drives through it. [T][C] | built (intro 189) |
 | Locked Jellies | queue | Flipping jellies toggle locked/unlocked whenever a jelly is sent. Which jellies toggle is unclear. [T][C][I] | todo, evidence weak |
 | Nesting Doll | shooter | Several colour layers. When one layer's ammo is used up, the next colour takes over. [T][C][I] | todo |
 | Yin & Yang | shooter halves | Matching halves merge and are removed, probably in the holder. [T][I] | todo, evidence weak |

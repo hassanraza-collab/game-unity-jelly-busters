@@ -719,6 +719,51 @@ public static class JellyTools
         Debug.Log("BLOCKTEST DONE fails=" + fails);
     }
 
+    /// <summary>Hedge + lawnmower (real intro level 189): the hedge stops every shot and never counts down; its lawnmower can't
+    /// be tapped and trims it away from the head of its column; the bot wins.</summary>
+    public static void BatchHedgeTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("HEDGETEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var cells = new int[16]; for (int i = 0; i < 16; i++) cells[i] = 0;
+        var bg = new BoardGrid(4, 4, cells, new System.Collections.Generic.List<WallSpec> { new WallSpec { x = 0, y = 0, w = 2, h = 1, hp = 1, hedge = true } });
+        int tx, ty;
+        check("the hedge stops a matching shot", !bg.TryHit(0, 0, 0, out tx, out ty));
+        bg.TryHit(0, 3, 0, out tx, out ty);
+        check("cubes destroyed elsewhere don't wear it down", bg.Covered(0, 0) && bg.wallHp[0] == 1);
+        bg.RemoveHedge(0);
+        check("the mower opens it", !bg.Covered(0, 0) && bg.TryHit(0, 0, 0, out tx, out ty));
+        check("levels before 189 have no hedge", CountHedges(188) == 0 && CountHedges(150) == 0);
+
+        int level = 189;
+        for (int n = 189; n < 330; n++) if (CountHedges(n) > 0) { level = n; break; }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        check("level " + level + " has a hedge and its mower (" + g.HedgeCount + ", " + g.MowerCount + ")", g.HedgeCount >= 1 && g.MowerCount == g.HedgeCount);
+        Capture(g.Cam, "Logs/shots/hedge_start.png");
+        int belt0 = g.BeltCount;
+        g.TapWorld(g.MowerPos);
+        runUntil(() => false, 0.3f);
+        check("tapping a mower does nothing", g.BeltCount == belt0 && g.MowerCount == g.HedgeCount);
+        g.auto = true;
+        int h0 = g.HedgeCount;
+        check("the mower trims its hedge", runUntil(() => g.HedgeCount < h0, 1500f));
+        Capture(g.Cam, "Logs/shots/hedge_mid.png");
+        check("level with a hedge is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        Debug.Log("HEDGETEST DONE fails=" + fails);
+    }
+
+    static int CountHedges(int n) { int k = 0; foreach (var w in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).walls) if (w.hedge) k++; return k; }
+
     static int CountBlocks(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).blocks.Count; }
 
     static int CountMystery(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).mystery.Count; }

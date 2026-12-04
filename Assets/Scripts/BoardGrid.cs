@@ -141,6 +141,9 @@ namespace JellyBusters
             return open;
         }
 
+        /// <summary>The lawnmower trimmed hedge k away: its cells open.</summary>
+        public void RemoveHedge(int k) { if (k >= 0 && k < wallHp.Length) wallHp[k] = 0; }
+
         public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k]; }
         public bool PencilColourAlive(int colour) { for (int k = 0; k < pencils.Length; k++) if (pencilLen[k] > 0 && pencils[k].color == colour) return true; return false; }
         public int PencilLeft { get { int n = 0; foreach (int l in pencilLen) n += l; return n; } }
@@ -244,7 +247,7 @@ namespace JellyBusters
             remaining--;
             colorLeft[v]--;
             for (int k = 0; k < wallHp.Length; k++)
-                if (wallHp[k] > 0 && --wallHp[k] == 0) { lastWall = k; lastWallDied = true; }
+                if (wallHp[k] > 0 && !walls[k].hedge && --wallHp[k] == 0) { lastWall = k; lastWallDied = true; }
         }
 
         // ---- lap order ----------------------------------------------------------------------------------

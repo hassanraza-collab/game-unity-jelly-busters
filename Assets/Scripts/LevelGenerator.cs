@@ -21,6 +21,7 @@ namespace JellyBusters
         public int pencils = 0;
         public int mystery = 0;
         public int blocks = 0;
+        public int hedges = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -50,7 +51,8 @@ namespace JellyBusters
             p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
             p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);
             p.mystery = n < 134 ? 0 : Mathf.Min(1 + (n - 134) / 90, 3);
-            p.blocks = n < 159 ? 0 : Mathf.Min(1 + (n - 159) / 80, 4);   // real intro: cube block 159 (count per level: our curve)   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
+            p.blocks = n < 159 ? 0 : Mathf.Min(1 + (n - 159) / 80, 4);
+            p.hedges = n < 189 ? 0 : Mathf.Min(1 + (n - 189) / 150, 2);   // real intro: hedge 189 (count per level: our curve)   // real intro: cube block 159 (count per level: our curve)   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -153,6 +155,7 @@ namespace JellyBusters
         public static LevelData Build(int[] cells, int W, int H, LevelParams p, System.Random rng)
         {
             var wallSpecs = PlaceWalls(W, H, p.walls, rng);
+            PlaceHedges(W, H, wallSpecs, p.hedges, new System.Random(p.seed * 29 + 3));
             var pencilSpecs = PlacePencils(W, H, cells, wallSpecs, p.pencils, rng);
             var blockSpecs = PlaceBlocks(W, H, cells, wallSpecs, pencilSpecs, p.blocks, new System.Random(p.seed * 23 + 7));
             int C = Mathf.Max(1, p.columns);
@@ -166,7 +169,7 @@ namespace JellyBusters
                 seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs, p.chainChance);
                 if (sim.remaining == 0 || wallSpecs.Count == 0) break;
                 if (wt == 4) wallSpecs.Clear();
-                else foreach (var ws in wallSpecs) ws.hp = Mathf.Max(5, ws.hp / 2);
+                else foreach (var ws in wallSpecs) if (!ws.hedge) ws.hp = Mathf.Max(5, ws.hp / 2);
             }
             for (int oi = 0; oi < seq.Count; oi++) seq[oi].order = oi;
 
@@ -238,7 +241,7 @@ namespace JellyBusters
                 var col = L.columns[c];
                 if (col.Count < 3) continue;
                 int r = rng.Next(1, Mathf.Min(col.Count, 7));
-                if (col[r].hidden || col[r].group >= 0 || col[r].ice > 0) continue;
+                if (col[r].hidden || col[r].group >= 0 || col[r].ice > 0 || col[r].mower >= 0) continue;
                 col[r].hidden = true;
                 count--;
             }
@@ -416,7 +419,7 @@ namespace JellyBusters
         static void PlaceCrates(LevelData L, int count, System.Random rng)
         {
             var colours = new List<int>();
-            foreach (var col in L.columns) foreach (var j in col) if (j.ice <= 0 && j.cone <= 0 && !colours.Contains(j.color)) colours.Add(j.color);
+            foreach (var col in L.columns) foreach (var j in col) if (j.ice <= 0 && j.cone <= 0 && j.mower < 0 && !colours.Contains(j.color)) colours.Add(j.color);
             if (colours.Count == 0) return;
             for (int k = 0; k < count; k++)
                 for (int attempt = 0; attempt < 12; attempt++)
@@ -459,6 +462,40 @@ namespace JellyBusters
         }
 
         // ---- queue sequence (guarantees a solvable order) ---------------------------------------------------
+        /// <summary>Hedges: 3-6 x 2-4 patches, like walls but removed by their lawnmower; away from walls and each other.</summary>
+        static void PlaceHedges(int W, int H, List<WallSpec> walls, int count, System.Random rng)
+        {
+            int tries = 0, placed = 0;
+            while (placed < count && tries++ < 100)
+            {
+                int w = rng.Next(3, Mathf.Max(4, Mathf.Min(7, W / 4 + 1)));
+                int h = rng.Next(2, Mathf.Max(3, Mathf.Min(5, H / 5 + 1)));
+                int x = rng.Next(1, Mathf.Max(2, W - w - 1));
+                int y = rng.Next(1, Mathf.Max(2, H - h - 1));
+                bool overlap = false;
+                foreach (var o in walls)
+                    if (x < o.x + o.w + 1 && o.x < x + w + 1 && y < o.y + o.h + 1 && o.y < y + h + 1) overlap = true;
+                if (overlap) continue;
+                walls.Add(new WallSpec { x = x, y = y, w = w, h = h, hp = 1, hedge = true });
+                placed++;
+            }
+        }
+
+        /// <summary>Opens hedges during sequence building (the lawnmower's moment): once play has cleared a share of the picture,
+        /// or when nothing else can be hit. The mower goes into the sequence right there.</summary>
+        static void OpenHedges(BoardGrid g, List<JellySpec> seq, int[] openAt, bool stuck)
+        {
+            if (openAt == null) return;
+            for (int k = 0; k < g.walls.Length; k++)
+            {
+                if (!g.walls[k].hedge || g.wallHp[k] <= 0) continue;
+                if (!stuck && g.remaining > openAt[k]) continue;
+                g.RemoveHedge(k);
+                seq.Add(new JellySpec { mower = k, color = 0, ammo = 0 });
+                if (stuck) return;   // one at a time when stuck
+            }
+        }
+
         static List<KeyValuePair<int, int>> ColourOptions(BoardGrid g)
         {
             var opts = new List<KeyValuePair<int, int>>(); // colour, hits in one lap
@@ -492,10 +529,14 @@ namespace JellyBusters
         {
             var seq = new List<JellySpec>();
             int guard = 0, nextGroup = 0;
+            int[] openAt = null;
+            for (int k = 0; k < g.walls.Length; k++)
+                if (g.walls[k].hedge) { if (openAt == null) openAt = new int[g.walls.Length]; openAt[k] = Mathf.RoundToInt(g.remaining * (0.45f + 0.35f * (float)rng.NextDouble())); }
             while (g.remaining > 0 && guard++ < 4000)
             {
+                OpenHedges(g, seq, openAt, false);
                 var opts = ColourOptions(g);
-                if (opts.Count == 0) break;
+                if (opts.Count == 0) { int before = seq.Count; OpenHedges(g, seq, openAt, true); if (seq.Count == before) break; continue; }
 
                 // linked group? Members sit side by side in one queue row (the sequence is dealt round-robin into columns).
                 // Pairs, and in later levels also chains of 3; all members ride the belt together.
@@ -573,7 +614,7 @@ namespace JellyBusters
         }
 
         // ---- depth-first solver: verifies a level is winnable (also usable as a hint engine) ---------------------
-        class SJ { public int color, ammo, group, ice, cone, order; public bool crate; public int crateColor = -1; }
+        class SJ { public int color, ammo, group, ice, cone, order; public bool crate; public int crateColor = -1; public int mower = -1; }
 
         class St
         {
@@ -587,7 +628,7 @@ namespace JellyBusters
                 for (int c = 0; c < cols.Length; c++)
                 {
                     n.cols[c] = new List<SJ>(cols[c].Count);
-                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, cone = m.cone, order = m.order, crate = m.crate, crateColor = m.crateColor });
+                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, cone = m.cone, order = m.order, crate = m.crate, crateColor = m.crateColor, mower = m.mower });
                 }
                 foreach (var m in holder) n.holder.Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, order = m.order });
                 return n;
@@ -623,10 +664,11 @@ namespace JellyBusters
             for (int c = 0; c < cols.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0, crate = m.Length > 6 && m[6] > 0, crateColor = m.Length > 6 ? m[6] - 2 : -1 });
+                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0, crate = m.Length > 6 && m[6] > 0, crateColor = m.Length > 6 ? m[6] - 2 : -1, mower = m.Length > 7 ? m[7] - 1 : -1 });
             }
             foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2], order = m.Length > 4 ? m[4] : 1000000 });
             SortHolder(st.holder);
+            ActivateMowers(st);
             nodes = 0;
             LastUsedFallback = false;
             move = default(Move);
@@ -675,7 +717,7 @@ namespace JellyBusters
         static string Summ(St s)
         {
             var cols = new List<int[]>[s.cols.Length];
-            for (int c = 0; c < cols.Length; c++) { cols[c] = new List<int[]>(); foreach (var m in s.cols[c]) cols[c].Add(new[] { m.color, m.ammo, m.group, m.ice, m.order, m.cone, m.crate ? m.crateColor + 2 : 0 }); }
+            for (int c = 0; c < cols.Length; c++) { cols[c] = new List<int[]>(); foreach (var m in s.cols[c]) cols[c].Add(new[] { m.color, m.ammo, m.group, m.ice, m.order, m.cone, m.crate ? m.crateColor + 2 : 0, m.mower + 1 }); }
             var hv = new List<int[]>(); foreach (var m in s.holder) hv.Add(new[] { m.color, m.ammo, m.group, 0, m.order });
             return Summ(s.g, cols, hv);
         }
@@ -691,9 +733,10 @@ namespace JellyBusters
             for (int c = 0; c < L.columns.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, cone = s.cone, order = s.order, crate = s.crate, crateColor = s.crateColor });
+                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, cone = s.cone, order = s.order, crate = s.crate, crateColor = s.crateColor, mower = s.mower });
             }
             nodes = 0;
+            ActivateMowers(st);
             bool ok = Dfs(st, 0, L.holderSlots);
             steps = nodes;
             return ok;
@@ -811,6 +854,18 @@ namespace JellyBusters
                 }
         }
 
+        /// <summary>A lawnmower at the head of its column drives off and removes its hedge.</summary>
+        static void ActivateMowers(St s)
+        {
+            bool any = true;
+            while (any)
+            {
+                any = false;
+                foreach (var col in s.cols)
+                    if (col.Count > 0 && col[0].mower >= 0) { s.g.RemoveHedge(col[0].mower); col.RemoveAt(0); any = true; }
+            }
+        }
+
         static bool Apply(St s, Cand c, int cap)
         {
             var members = new List<SJ>();
@@ -841,6 +896,7 @@ namespace JellyBusters
                 if (spent) { foreach (var m in s.holder) if (m.group == gr) cleared.Add(m.color); s.holder.RemoveAll(m => m.group == gr); }
             }
             CrateProgress(s, cleared);
+            ActivateMowers(s);
             if (remainingBefore != s.g.remaining)
                 foreach (var col in s.cols)
                     for (int i = col.Count - 1; i >= 0; i--)

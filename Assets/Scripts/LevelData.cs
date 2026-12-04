@@ -17,12 +17,15 @@ namespace JellyBusters
         public int crateColor = -1;
         /// <summary>> 0 means this queue slot is a cone that locks the column until that many picture cells have been destroyed.</summary>
         public int cone;
+        /// <summary>>= 0: this queue slot is the lawnmower of hedge (wall) index "mower". It can't be tapped; at the head of its
+        /// column it drives off and trims its hedge away (original RemovableWallKey).</summary>
+        public int mower = -1;
         /// <summary>Position in the generated solution sequence (used by the solver as a tie-break).</summary>
         public int order = 1000000;
 
         public JellySpec Clone()
         {
-            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, crate = crate, crateColor = crateColor, cone = cone, order = order };
+            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, crate = crate, crateColor = crateColor, cone = cone, mower = mower, order = order };
         }
     }
 
@@ -30,6 +33,8 @@ namespace JellyBusters
     public class WallSpec
     {
         public int x, y, w, h, hp;
+        /// <summary>A hedge (original RemovableWall): stops shots like a wall but never counts down; its lawnmower removes it.</summary>
+        public bool hedge;
     }
 
     /// <summary>A pencil (original Gate blocker): a straight line of len cells from the base (x, y) towards (dx, dy), with a
