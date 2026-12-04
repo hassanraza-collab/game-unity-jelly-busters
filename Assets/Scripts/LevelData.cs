@@ -11,6 +11,10 @@ namespace JellyBusters
         public bool hidden;
         /// <summary>> 0 means this queue slot is an ice block that melts after this many jellies leave the queue.</summary>
         public int ice;
+        /// <summary>With ice > 0: the block is a crate instead (original BlockerType.Crate). It breaks after "ice" jellies of
+        /// crateColor (any colour when -1) are cleared, then frees the jelly inside (color / ammo / group).</summary>
+        public bool crate;
+        public int crateColor = -1;
         /// <summary>> 0 means this queue slot is a cone that locks the column until that many picture cells have been destroyed.</summary>
         public int cone;
         /// <summary>Position in the generated solution sequence (used by the solver as a tie-break).</summary>
@@ -18,7 +22,7 @@ namespace JellyBusters
 
         public JellySpec Clone()
         {
-            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, cone = cone, order = order };
+            return new JellySpec { color = color, ammo = ammo, group = group, hidden = hidden, ice = ice, crate = crate, crateColor = crateColor, cone = cone, order = order };
         }
     }
 

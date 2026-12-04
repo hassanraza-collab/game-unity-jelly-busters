@@ -16,6 +16,7 @@ namespace JellyBusters
         public int walls = 0;
         public int ice = 0;
         public int cones = 0;
+        public int crates = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -39,6 +40,9 @@ namespace JellyBusters
             p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 60, 4);
             p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 70, 4);
             p.cones = n < 40 ? 0 : Mathf.Min(1 + (n - 40) / 80, 3);   // design choice (intro level unknown)
+            // real game (AdminConfig levelCompleteFeatureUnlock): the crate unlocks at level 626, after the 500-level campaign,
+            // so it only shows up in the endless levels (k is the real level number, not clamped)
+            p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -174,6 +178,7 @@ namespace JellyBusters
             if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; }
             PlaceIce(best, p.ice, rng);
             PlaceCones(best, p.cones, rng);
+            PlaceCrates(best, p.crates, rng);
             MarkHidden(best, p.hidden, rng);
             return best;
         }
@@ -268,6 +273,28 @@ namespace JellyBusters
                     col.RemoveAt(r);
                 }
             }
+        }
+
+        /// <summary>Puts a crate over a queued jelly (never the front one, never a linked one): it breaks after 1-3 jellies of
+        /// another colour in the level are cleared. A crate is only kept if the level stays solvable.</summary>
+        static void PlaceCrates(LevelData L, int count, System.Random rng)
+        {
+            var colours = new List<int>();
+            foreach (var col in L.columns) foreach (var j in col) if (j.ice <= 0 && j.cone <= 0 && !colours.Contains(j.color)) colours.Add(j.color);
+            if (colours.Count == 0) return;
+            for (int k = 0; k < count; k++)
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    var col = L.columns[rng.Next(L.columns.Length)];
+                    if (col.Count < 4) continue;
+                    int r = rng.Next(1, Mathf.Min(col.Count - 1, 6));
+                    var j = col[r];
+                    if (j.ice > 0 || j.cone > 0 || j.group >= 0 || j.hidden || j.ammo <= 0) continue;
+                    j.crate = true; j.ice = 1 + rng.Next(3); j.crateColor = colours[rng.Next(colours.Count)];
+                    int st;
+                    if (Solve(L, out st, 1200)) break;
+                    j.crate = false; j.ice = 0; j.crateColor = -1;
+                }
         }
 
         static LevelData Assemble(int[] cells, int W, int H, List<JellySpec> seq, int C, LevelParams p)
@@ -409,7 +436,7 @@ namespace JellyBusters
         }
 
         // ---- depth-first solver: verifies a level is winnable (also usable as a hint engine) ---------------------
-        class SJ { public int color, ammo, group, ice, cone, order; }
+        class SJ { public int color, ammo, group, ice, cone, order; public bool crate; public int crateColor = -1; }
 
         class St
         {
@@ -423,7 +450,7 @@ namespace JellyBusters
                 for (int c = 0; c < cols.Length; c++)
                 {
                     n.cols[c] = new List<SJ>(cols[c].Count);
-                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, cone = m.cone, order = m.order });
+                    foreach (var m in cols[c]) n.cols[c].Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, ice = m.ice, cone = m.cone, order = m.order, crate = m.crate, crateColor = m.crateColor });
                 }
                 foreach (var m in holder) n.holder.Add(new SJ { color = m.color, ammo = m.ammo, group = m.group, order = m.order });
                 return n;
@@ -459,7 +486,7 @@ namespace JellyBusters
             for (int c = 0; c < cols.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0 });
+                foreach (var m in cols[c]) st.cols[c].Add(new SJ { color = m[0], ammo = m[1], group = m[2], ice = m.Length > 3 ? m[3] : 0, order = m.Length > 4 ? m[4] : 1000000, cone = m.Length > 5 ? m[5] : 0, crate = m.Length > 6 && m[6] > 0, crateColor = m.Length > 6 ? m[6] - 2 : -1 });
             }
             foreach (var m in holder) st.holder.Add(new SJ { color = m[0], ammo = m[1], group = m[2], order = m.Length > 4 ? m[4] : 1000000 });
             SortHolder(st.holder);
@@ -503,7 +530,7 @@ namespace JellyBusters
             sb.Append("rem=").Append(g.remaining).Append(" walls=");
             foreach (var h in g.wallHp) sb.Append(h).Append(',');
             sb.Append(" heads=");
-            foreach (var c in cols) { if (c.Count > 0) sb.Append(c[0][0]).Append('/').Append(c[0][1]).Append(c[0].Length > 5 && c[0][5] > 0 ? "c" + c[0][5] : "").Append(c[0][3] > 0 ? "i" + c[0][3] : ""); sb.Append(' '); }
+            foreach (var c in cols) { if (c.Count > 0) sb.Append(c[0][0]).Append('/').Append(c[0][1]).Append(c[0].Length > 5 && c[0][5] > 0 ? "c" + c[0][5] : "").Append(c[0][3] > 0 ? (c[0].Length > 6 && c[0][6] > 0 ? "k" : "i") + c[0][3] : ""); sb.Append(' '); }
             var hl = new List<string>(); foreach (var h in holder) hl.Add(h[0] + "/" + h[1] + (h[2] >= 0 ? "g" : ""));
             hl.Sort(); sb.Append(" holder=").Append(string.Join(",", hl.ToArray()));
             return sb.ToString();
@@ -511,7 +538,7 @@ namespace JellyBusters
         static string Summ(St s)
         {
             var cols = new List<int[]>[s.cols.Length];
-            for (int c = 0; c < cols.Length; c++) { cols[c] = new List<int[]>(); foreach (var m in s.cols[c]) cols[c].Add(new[] { m.color, m.ammo, m.group, m.ice, m.order, m.cone }); }
+            for (int c = 0; c < cols.Length; c++) { cols[c] = new List<int[]>(); foreach (var m in s.cols[c]) cols[c].Add(new[] { m.color, m.ammo, m.group, m.ice, m.order, m.cone, m.crate ? m.crateColor + 2 : 0 }); }
             var hv = new List<int[]>(); foreach (var m in s.holder) hv.Add(new[] { m.color, m.ammo, m.group, 0, m.order });
             return Summ(s.g, cols, hv);
         }
@@ -527,7 +554,7 @@ namespace JellyBusters
             for (int c = 0; c < L.columns.Length; c++)
             {
                 st.cols[c] = new List<SJ>();
-                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, cone = s.cone, order = s.order });
+                foreach (var s in L.columns[c]) st.cols[c].Add(new SJ { color = s.color, ammo = s.ammo, group = s.group, ice = s.ice, cone = s.cone, order = s.order, crate = s.crate, crateColor = s.crateColor });
             }
             nodes = 0;
             bool ok = Dfs(st, 0, L.holderSlots);
@@ -629,7 +656,22 @@ namespace JellyBusters
             if (removed <= 0) return;
             foreach (var col in s.cols)
                 for (int i = col.Count - 1; i >= 0; i--)
-                    if (col[i].ice > 0 && (col[i].ice -= removed) <= 0) { if (col[i].ammo > 0) col[i].ice = 0; else col.RemoveAt(i); }   // real ice holds a jelly
+                    if (col[i].ice > 0 && !col[i].crate && (col[i].ice -= removed) <= 0) { if (col[i].ammo > 0) col[i].ice = 0; else col.RemoveAt(i); }   // real ice holds a jelly
+        }
+
+        /// <summary>Crates: each cleared jelly of the crate's colour (any colour when -1) counts one off; at 0 the jelly inside is freed.</summary>
+        static void CrateProgress(St s, List<int> cleared)
+        {
+            if (cleared.Count == 0) return;
+            foreach (var col in s.cols)
+                for (int i = col.Count - 1; i >= 0; i--)
+                {
+                    var k = col[i];
+                    if (!k.crate || k.ice <= 0) continue;
+                    foreach (int clr in cleared) if (k.crateColor < 0 || k.crateColor == clr) k.ice--;
+                    if (k.ice > 0) continue;
+                    if (k.ammo > 0) { k.ice = 0; k.crate = false; } else col.RemoveAt(i);
+                }
         }
 
         static bool Apply(St s, Cand c, int cap)
@@ -651,15 +693,17 @@ namespace JellyBusters
             foreach (int col in c.queueCols) s.cols[col].RemoveAt(0);
             MeltIce(s, c.queueCols.Length);
             foreach (var m in members) s.holder.Remove(m);
-            foreach (var m in members) if (m.ammo > 0 || m.group >= 0) s.holder.Add(m);
+            var cleared = new List<int>();
+            foreach (var m in members) if (m.ammo > 0 || m.group >= 0) s.holder.Add(m); else cleared.Add(m.color);
             var groups = new HashSet<int>();
             foreach (var m in s.holder) if (m.group >= 0) groups.Add(m.group);
             foreach (int gr in groups)
             {
                 bool spent = true;
                 foreach (var m in s.holder) if (m.group == gr && m.ammo > 0) spent = false;
-                if (spent) s.holder.RemoveAll(m => m.group == gr);
+                if (spent) { foreach (var m in s.holder) if (m.group == gr) cleared.Add(m.color); s.holder.RemoveAll(m => m.group == gr); }
             }
+            CrateProgress(s, cleared);
             if (remainingBefore != s.g.remaining)
                 foreach (var col in s.cols)
                     for (int i = col.Count - 1; i >= 0; i--)

@@ -64,7 +64,7 @@ namespace JellyBusters
         static bool BodyPath(string p)
         {
             return p == "" || p.EndsWith("Shooter_Self") || p.EndsWith("Shooter_Skew") || p.EndsWith("Shooter_and_Text")
-                || p.EndsWith("Ice_Blocker_Holder") || p.EndsWith("Hidden_Blocker_Holder")
+                || p.EndsWith("Ice_Blocker_Holder") || p.EndsWith("Crate_Blocker_Holder") || p.EndsWith("Hidden_Blocker_Holder")
                 || p.EndsWith("Voxel_Holder") || p.EndsWith("Treadmil_Counter_Text");
         }
 

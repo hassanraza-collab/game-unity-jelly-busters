@@ -548,6 +548,46 @@ public static class JellyTools
         Debug.Log("CONETEST DONE fails=" + fails);
     }
 
+    /// <summary>Crate (real game unlock level 626): it blocks its queue slot, counts down when jellies of its colour are cleared,
+    /// then frees the jelly inside; the bot wins the level.</summary>
+    public static void BatchCrateTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int level = 626;
+        for (int n = 626; n < 760; n++) { var L = LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)); bool has = false; foreach (var col in L.columns) foreach (var j in col) if (j.crate) has = true; if (has) { level = n; break; } }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("CRATETEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        check("level " + level + " has a crate (" + g.CrateInfo + ")", g.CrateCount >= 1);
+        check("levels before 626 have no crate", CountCrates(625) == 0 && CountCrates(400) == 0);
+        int sum0 = g.CrateCounterSum;
+        Capture(g.Cam, "Logs/shots/crate_start.png");
+        int belt0 = g.BeltCount;
+        g.TapWorld(g.CratePos);
+        runUntil(() => false, 0.3f);
+        check("tapping a crate does nothing", g.BeltCount == belt0 && g.CrateCounterSum == sum0);
+        g.auto = true;
+        bool counted = runUntil(() => g.CrateCounterSum < sum0, 900f);
+        check("clearing jellies of its colour counts the crate down (" + sum0 + " -> " + g.CrateCounterSum + ")", counted);
+        Capture(g.Cam, "Logs/shots/crate_mid.png");
+        bool broke = runUntil(() => g.CrateCount == 0, 1500f);
+        check("the crate breaks", broke);
+        bool won = runUntil(() => g.gstate == JellyGame.GState.Won, 3500f);
+        check("level with a crate is won by the bot", won);
+        Debug.Log("CRATETEST DONE fails=" + fails);
+    }
+
+    static int CountCrates(int n) { int k = 0; foreach (var col in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).columns) foreach (var j in col) if (j.crate) k++; return k; }
+
     /// <summary>Pre-boosters from level 17: level card, Firework (area blast), Joker (wildcard jelly), Extra Slot.</summary>
     public static void BatchPreBoosterTest()
     {

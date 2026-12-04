@@ -31,6 +31,9 @@ namespace JellyBusters
         public bool hidden;
         public int order = 1000000;   // position in the generated solution (solver tie-break)
         public int ice;               // > 0: this is an ice block with that many jellies left to melt
+        public bool crate;            // with ice > 0: a crate instead, broken by clearing "ice" jellies of crateColor (-1 = any)
+        public int crateColor = -1;
+        public Color tint = Color.white;   // sprite tint kept by the queue layout (cone, crate)
         public bool firework;         // Firework pre-booster item sitting in the holder
         public int cone;              // > 0: this is a cone locking the column until that many picture cells are destroyed
         public float revealT = -10f;
@@ -877,7 +880,7 @@ namespace JellyBusters
                 columns[c] = new List<Jelly>();
                 foreach (var spec in level.columns[c])
                 {
-                    var j = spec.cone > 0 ? NewCone(spec.cone, spec.color) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
+                    var j = spec.cone > 0 ? NewCone(spec.cone, spec.color) : spec.ice > 0 && spec.crate ? NewCrate(spec.ice, spec.crateColor) : spec.ice > 0 ? NewIce(spec.ice) : NewJelly(spec.color, spec.ammo, spec.group, spec.hidden);
                     if (spec.ice > 0 && spec.ammo > 0) { j.iceColor = spec.color; j.iceAmmo = spec.ammo; j.iceGroup = spec.group; }
                     j.order = spec.order;
                     j.state = JState.Queue;
@@ -1015,7 +1018,7 @@ namespace JellyBusters
             var j = new Jelly { color = Mathf.Max(0, colour), ammo = 0, group = -1, cone = counter };
             var cs = S("Art/UI/Cone_White");
             var sr = MakeSprite(jellyRoot, cs != null ? cs : S("Art/UI/Cone_Red"), Vector3.zero, 1.0f, 20, cs != null ? Color.Lerp(Palette.Colors[j.color], Color.white, 0.1f) : Color.white);
-            j.sr = sr;
+            j.sr = sr; j.tint = sr.color;
             j.t = sr.transform;
             j.sizeMul = 1.1f / (sr.sprite.bounds.size.x * JellyQueueScale);   // cone about as wide as a jelly
             j.label = MakeOutlinedLabel(j.t, counter.ToString(), 0.095f / j.sizeMul, 21, new Vector3(0, -0.2f / j.sizeMul, 0));
@@ -1089,6 +1092,74 @@ namespace JellyBusters
             return j;
         }
 
+        // ---- crate (original BlockerType.Crate, PixelFightBlockerCrateController; unlocks at level 626 in the real game) ----
+        // Original tutorial: "Clear jellies that match the Crate's color to break it!". A wooden crate sits in a queue slot with
+        // a counter; every cleared jelly of its colour counts one off (a linked group counts when the whole group is cleared,
+        // TryApplyConnectedClear); at 0 it breaks and frees the jelly inside. Art: Crate_Blocker_Color (grey planks, tinted
+        // with the clear colour), Crate_Blocker_Static_Color (plank lines), Crate_Blocker_Outline; clips Crate_Blocker_Wiggle
+        // and Crate_Blocker_Damage.
+        Jelly NewCrate(int counter, int colour)
+        {
+            var j = new Jelly { color = 0, ammo = 0, group = -1, ice = counter, crate = true, crateColor = colour };
+            var body = S("Art/Blockers/Crate_Blocker_Tint");
+            j.tint = colour >= 0 && colour < Palette.Count ? CrateTint(Palette.Colors[colour]) : new Color(1f, 0.62f, 0.2f);
+            var sr = MakeSprite(jellyRoot, body, Vector3.zero, 1.0f, 20, j.tint);
+            j.sr = sr;
+            j.t = sr.transform;
+            j.sizeMul = 0.95f / (body.bounds.size.x * (160f / 256f) * JellyQueueScale);   // visible crate (160 of 256 px) ~0.95 u: tutorial crate 185 px vs jelly 202 px
+            var ol = MakeSprite(j.t, S("Art/Blockers/Crate_Blocker_Outline"), Vector3.zero, 1f, 19, new Color(0.10f, 0.06f, 0.04f));
+            ol.transform.localPosition = Vector3.zero; ol.transform.localScale = Vector3.one;
+            var ln = MakeSprite(j.t, S("Art/Blockers/Crate_Blocker_Static_Color"), Vector3.zero, 1f, 21, new Color(0.25f, 0.14f, 0.08f, 0.85f));
+            ln.transform.localPosition = Vector3.zero; ln.transform.localScale = Vector3.one;
+            j.label = MakeOutlinedLabel(j.t, counter.ToString(), 0.085f / j.sizeMul, 22, new Vector3(0.03f / j.sizeMul, 0f, 0));
+            jellies.Add(j);
+            return j;
+        }
+
+        // the grey crate art tinted like the tutorial's orange crate: light planks keep the colour, shaded edges go darker
+        static Color CrateTint(Color c) { return Color.Lerp(c, Color.white, 0.12f); }
+
+        public int CrateCount { get { int n = 0; foreach (var j in jellies) if (j.crate && j.ice > 0) n++; return n; } }
+        public int CrateCounterSum { get { int n = 0; foreach (var j in jellies) if (j.crate && j.ice > 0) n += j.ice; return n; } }
+        public Vector3 CratePos { get { foreach (var j in jellies) if (j.crate && j.ice > 0) return j.t.position; return Vector3.zero; } }
+        public string CrateInfo { get { var sb = new System.Text.StringBuilder(); foreach (var j in jellies) if (j.crate && j.ice > 0) sb.Append("c" + j.col + "r" + j.row + " col" + j.crateColor + " n" + j.ice + " in" + j.iceColor + "/" + j.iceAmmo + "; "); return sb.ToString(); } }
+
+        void CrateProgress(int colour)
+        {
+            if (columns == null) return;
+            for (int c = 0; c < columns.Length; c++)
+            {
+                bool changed = false;
+                for (int i = columns[c].Count - 1; i >= 0; i--)
+                {
+                    var j = columns[c][i];
+                    if (!j.crate || j.ice <= 0 || (j.crateColor >= 0 && j.crateColor != colour)) continue;
+                    j.ice--;
+                    Burst(j.t.position, j.tint, 6, 1.8f, 0.5f, 0.14f);   // PS_Crate_Chunks_Damage
+                    if (j.ice > 0) { j.label.Set(j.ice.ToString()); scen.Play("Crate_Damage", j, Now); continue; }
+                    Burst(j.t.position, j.tint, 14, 2.6f, 0.7f, 0.2f);   // PS_Crate_Chunks_Destroy
+                    Play("Pop");
+                    Haptics.Play(HapticType.Rigid, Now);
+                    if (j.iceAmmo > 0)
+                    {
+                        var nj = NewJelly(j.iceColor, j.iceAmmo, j.iceGroup, false);
+                        nj.order = j.order; nj.state = JState.Queue; nj.col = c; nj.t.position = j.t.position;
+                        nj.revealT = Now;
+                        columns[c][i] = nj;
+                        j.state = JState.Gone; jellies.Remove(j); Kill(j.t.gameObject);
+                    }
+                    else
+                    {
+                        columns[c].RemoveAt(i);
+                        j.state = JState.Gone; jellies.Remove(j);
+                        Shrink(j.t, 0.3f);
+                    }
+                    changed = true;
+                }
+                if (changed) LayoutColumn(c, false);
+            }
+        }
+
         /// <summary>Each jelly that leaves the queue counts 1 off every ice block; at 0 the ice melts away.</summary>
         void MeltIce(int n)
         {
@@ -1099,7 +1170,7 @@ namespace JellyBusters
                 for (int i = columns[c].Count - 1; i >= 0; i--)
                 {
                     var j = columns[c][i];
-                    if (j.ice <= 0) continue;
+                    if (j.ice <= 0 || j.crate) continue;
                     j.ice -= n;
                     if (j.ice <= 0 && j.iceAmmo > 0)
                     {
@@ -1191,8 +1262,9 @@ namespace JellyBusters
                 if (r == 0 && j.hidden) Reveal(j);
                 float a = (r == 0 || clawView || j.ice > 0) ? 1f : 0.55f;   // real ice blocks stay solid in the back rows
                 if (j.hidden) a = 1f; // mystery jellies stay bright so they stand out in the queue
-                j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(1, 1, 1, a);
-                if (j.ice > 0) j.label.main.color = IceNumber;
+                j.sr.color = j.hidden ? new Color(0.82f, 0.82f, 1f, a) : new Color(j.tint.r, j.tint.g, j.tint.b, a);
+                if (j.ice > 0 && !j.crate) j.label.main.color = IceNumber;
+                else if (j.crate) j.label.SetInside(null);
                 else if (a < 0.99f && !j.hidden && j.cone <= 0 && j.color >= 0 && j.color < Palette.Count) j.label.SetInside(Palette.Colors[j.color]);
                 else j.label.SetInside(null);
                 if (snap) j.t.position = j.home;
@@ -1611,6 +1683,7 @@ namespace JellyBusters
         void OnJellyTapped(Jelly j)
         {
             if (j.firework) { UseFirework(j); return; }   // also from the queue
+            if (j.crate && j.ice > 0) { Wiggle(j); Toast("Clear jellies that match the Crate's color to break it!"); return; }
             if (j.ice > 0) { Wiggle(j); Toast("Frozen! It melts as jellies leave the queue"); return; }
             if (j.cone > 0) { Wiggle(j); Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
@@ -2409,6 +2482,7 @@ namespace JellyBusters
             dying.Add(new Dying { j = j, start = Now, basePos = j.t.position - j.idleOffset, baseScale = j.t.localScale.x });
             if (j.state == JState.Gone && holderCompactPending) { holderCompactPending = false; CompactHolder(); }
             if (wasQueue) MeltIce(1);
+            if (!j.firework && j.ice <= 0 && j.cone <= 0 && j.color >= 0) CrateProgress(j.color);
         }
 
         // ---- fast loop (original TreadmillController.UpdateFastLoopAnimation / MoveAllMachinesToTreadmillAsync) ----------
@@ -2450,7 +2524,7 @@ namespace JellyBusters
         }
 
         // original: the ice block (Ice_Blocker_Wiggle) or the hidden cloth (Hidden_Blocker_Wiggle) shakes instead of the jelly
-        void Wiggle(Jelly j) { scen.Play(j.ice > 0 ? "Ice_Wiggle" : j.hidden ? "Hidden_Wiggle" : "Shooter_Wiggle", j, Now); }
+        void Wiggle(Jelly j) { scen.Play(j.crate && j.ice > 0 ? "Crate_Wiggle" : j.ice > 0 ? "Ice_Wiggle" : j.hidden ? "Hidden_Wiggle" : "Shooter_Wiggle", j, Now); }
 
         void OnLapEnd(Jelly j)
         {
@@ -2771,7 +2845,7 @@ namespace JellyBusters
             for (int c = 0; c < columns.Length; c++)
             {
                 cols[c] = new List<int[]>();
-                foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone });
+                foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone, j.crate && j.ice > 0 ? j.crateColor + 2 : 0 });
             }
             var hl = new List<Jelly>();
             var hv = new List<int[]>();
@@ -2793,7 +2867,7 @@ namespace JellyBusters
         string LiveSumm()
         {
             var cols = new List<int[]>[columns.Length];
-            for (int c = 0; c < columns.Length; c++) { cols[c] = new List<int[]>(); foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone }); }
+            for (int c = 0; c < columns.Length; c++) { cols[c] = new List<int[]>(); foreach (var j in columns[c]) cols[c].Add(new[] { j.iceAmmo > 0 ? j.iceColor : j.color, j.iceAmmo > 0 ? j.iceAmmo : j.ammo, j.iceAmmo > 0 ? j.iceGroup : j.group, j.ice, j.order, j.cone, j.crate && j.ice > 0 ? j.crateColor + 2 : 0 }); }
             var hv = new List<int[]>();
             for (int i = 0; i < holderCap; i++) if (holder[i] != null && !holder[i].firework) hv.Add(new[] { holder[i].color, holder[i].ammo, holder[i].group, 0, holder[i].order });
             return LevelGenerator.Summ(grid, cols, hv);
@@ -3460,18 +3534,19 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 7, 9, 13, 16, 40 };
-        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones" };
-        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column" };
-        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!" };
-        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked" };
+        static readonly int[] FeatureLevel = { 7, 9, 13, 16, 40, 626 };
+        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate" };
+        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate" };
+        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!" };
+        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate" };
 
         void StartFtue()
         {
             if (!FtueOn || gstate != GState.Playing) return;
             for (int i = 0; i < FeatureLevel.Length; i++)
             {
-                if (levelNum != FeatureLevel[i] || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
+                bool due = FeatureKey[i] == "crate" ? levelNum >= FeatureLevel[i] && CrateCount > 0 : levelNum == FeatureLevel[i];   // the first level that has a crate
+                if (!due || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
                 PlayerPrefs.SetInt("ftue_" + FeatureKey[i], 1);
                 ShowFeatureUnlock(i);
                 return;
@@ -3510,7 +3585,7 @@ namespace JellyBusters
 
         // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
         // ribbon title, animated demo, description, framed Continue
-        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked" };
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();
