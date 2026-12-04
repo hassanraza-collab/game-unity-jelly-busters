@@ -432,9 +432,15 @@ public static class JellyTools
         check("worst hint took < 1500 ms (" + worst + " ms)", worst < 1500);
 
         // sound toggle in the lobby
+        run(6f);                                        // let the win flow finish (its scheduled steps replace popups)
+        g.DebugClosePopup();
         g.ShowLobby();
+        run(0.5f);
         bool before = g.SoundOn;
-        g.TapWorld(JellyGame.SoundButtonPos);
+        g.DebugShowSettings();                          // lobby menu -> Settings (original SettingsV3 popup)
+        run(0.6f);
+        var soundPos = g.UiPopupButtonPos("SoundToggle");
+        g.TapWorld(soundPos);
         check("sound toggle flips the setting", g.SoundOn == !before && PlayerPrefs.GetInt("sound", 1) == (before ? 0 : 1));
         Debug.Log("HINTTEST DONE fails=" + fails);
     }

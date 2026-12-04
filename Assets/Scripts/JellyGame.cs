@@ -4277,6 +4277,11 @@ namespace JellyBusters
                 if (ctr != null) { ctr.gameObject.SetActive(true); hudCounts[i] = ctr.Find("TMP_CounterText").GetComponent<TMPro.TextMeshProUGUI>(); }
             }
             hudBottom = bot;
+            // the reorder above only takes effect at the next layout pass: rebuild now, or the tap areas snap to the old order
+            // (Propeller's tap area landed on the +1 button)
+            var lgT = bot.Find("Boosters/BoostersButtons_LayoutGroup") as RectTransform;
+            if (lgT != null) UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(lgT);
+            Canvas.ForceUpdateCanvases();
             SnapHit(pauseHit, tu.Find("BTN_Settings"));
             var bs = new[] { propBtn, clawBtn, mergerBtn, slotBtn };
             for (int i = 0; i < 4; i++) if (bs[i] != null) SnapHit(bs[i].sr, bot.Find(lg + HudBoosters[i]));
@@ -5817,6 +5822,7 @@ namespace JellyBusters
         public int PreStockOf(int i) { return PreStock(i); }
         public void SetPreStockForTest(int i, int v) { SetPreStock(i, v); }
         public int BeltCap { get { return BeltCapacity; } }
+        public void DebugShowSettings() { ShowSettings(); }
         public Vector3 UiPopupButtonPos(string name) { var t = uiPopup != null ? FindDeep(uiPopup.transform, name) as RectTransform : null; return t != null ? UiCenter(t) : Vector3.zero; }
         public int FireworkQueued { get { int n = 0; foreach (var j in jellies) if (j.firework && j.state == JState.Queue) n++; return n; } }
         public Vector3 FireworkPos { get { foreach (var j in jellies) if (j.firework && j.state == JState.Queue) return j.home; return Vector3.zero; } }
