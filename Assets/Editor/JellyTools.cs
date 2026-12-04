@@ -220,7 +220,7 @@ public static class JellyTools
     /// <summary>Hidden "?" jellies: present, never at the start front, revealed when they reach the front, level still winnable.</summary>
     public static void BatchHiddenTest()
     {
-        int level = int.Parse(System.Environment.GetEnvironmentVariable("JELLY_LEVEL") ?? "15");
+        int level = int.Parse(System.Environment.GetEnvironmentVariable("JELLY_LEVEL") ?? "30");
         PlayerPrefs.SetInt("level", level);
         JellyGame.AspectOverride = 9f / 16f;
         var go = new GameObject("JellyGame");
@@ -456,10 +456,10 @@ public static class JellyTools
         };
 
         // ---- walls: level 14 ----
-        PlayerPrefs.SetInt("level", 14);
+        PlayerPrefs.SetInt("level", 110);
         g = new GameObject("JellyGame").AddComponent<JellyGame>();
         g.Init();
-        check("level 14 has brick walls", g.WallCount >= 1);
+        check("level 110 has brick walls", g.WallCount >= 1);
         int hp0 = g.WallHpTotal;
         Capture(g.Cam, "Logs/shots/walls_start.png");
         g.auto = true;
@@ -513,7 +513,9 @@ public static class JellyTools
     {
         PlayerPrefs.DeleteAll();
         JellyGame.AspectOverride = 9f / 16f;
-        PlayerPrefs.SetInt("level", 45);
+        int coneLevel = 64;
+        for (int n = 64; n < 200; n++) { bool has = false; foreach (var col in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).columns) foreach (var j in col) if (j.cone > 0) has = true; if (has) { coneLevel = n; break; } }
+        PlayerPrefs.SetInt("level", coneLevel);
         const float dt = 1f / 20f;
         int fails = 0;
         System.Action<string, bool> check = (name, ok) => { Debug.Log("CONETEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
@@ -524,7 +526,7 @@ public static class JellyTools
             for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
             return cond();
         };
-        check("level 45 has a cone", g.ConeCount >= 1);
+        check("level " + coneLevel + " has a cone", g.ConeCount >= 1);
         int sum0 = g.ConeCounterSum;
         Capture(g.Cam, "Logs/shots/cone_start.png");
 

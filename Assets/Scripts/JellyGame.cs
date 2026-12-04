@@ -3534,7 +3534,7 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 7, 9, 13, 16, 40, 626 };
+        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626 };   // real game AdminConfig levelCompleteFeatureUnlock
         static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate" };
         static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate" };
         static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!" };

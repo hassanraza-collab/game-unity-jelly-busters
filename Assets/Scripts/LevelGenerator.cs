@@ -32,14 +32,15 @@ namespace JellyBusters
             p.width = Mathf.Clamp(16 + Mathf.RoundToInt((n - 1) * 0.3f), 16, 34);
             p.colors = n <= 2 ? 2 : n <= 4 ? 3 : n <= 8 ? 4 : n <= 14 ? 5 : n <= 24 ? 6 : Mathf.Min(10, 6 + (n - 24) / 20);
             p.columns = n <= 2 ? 2 : n <= 300 ? 3 : 4;   // real game: 3 columns at levels 9, 16, 250, 415
-            p.pairs = n < 7 ? 0 : Mathf.Min(1 + (n - 7) / 25, 6);
+            p.pairs = n < 6 ? 0 : Mathf.Min(1 + (n - 6) / 25, 6);
             p.chainChance = n < 31 ? 0f : Mathf.Min(0.25f + (n - 31) / 400f, 0.5f);
             p.scrambleSwaps = n < 4 ? 0 : Mathf.Min(2 + n / 2, 40);
-            p.hidden = n < 9 ? 0 : Mathf.Min(1 + (n - 9) / 30, 8);
-            // design choice: the intro levels of the blockers seen in the Level 500 video are not known
-            p.walls = n < 13 ? 0 : Mathf.Min(1 + (n - 13) / 60, 4);
-            p.ice = n < 16 ? 0 : Mathf.Min(1 + (n - 16) / 70, 4);
-            p.cones = n < 40 ? 0 : Mathf.Min(1 + (n - 40) / 80, 3);   // design choice (intro level unknown)
+            p.hidden = n < 24 ? 0 : Mathf.Min(1 + (n - 24) / 30, 8);
+            // intro levels from the real game's AdminConfig (levelCompleteFeatureUnlock): jelly_buddies 6, ice_cube 14,
+            // hidden_jelly 24, colored_cone 64, brick_wall 109, crate 626. How many per level is still our own curve.
+            p.walls = n < 109 ? 0 : Mathf.Min(1 + (n - 109) / 60, 4);
+            p.ice = n < 14 ? 0 : Mathf.Min(1 + (n - 14) / 70, 4);
+            p.cones = n < 64 ? 0 : Mathf.Min(1 + (n - 64) / 80, 3);
             // real game (AdminConfig levelCompleteFeatureUnlock): the crate unlocks at level 626, after the 500-level campaign,
             // so it only shows up in the endless levels (k is the real level number, not clamped)
             p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
