@@ -12,6 +12,7 @@
   { "name": "Crate_Wiggle", "anim": "Crate_Blocker_Wiggle", "speed": 1,
     "events": [ { "t": 0, "type": "sound", "arg": "Wiggle" }, { "t": 0, "type": "haptic", "arg": "Rigid" } ] },
   { "name": "Crate_Damage", "anim": "Crate_Blocker_Damage", "speed": 1, "events": [ { "t": 0, "type": "haptic", "arg": "Light" } ] },
+  { "name": "Nesting_Change", "anim": "Shooter_Matryoshka_Color_Change", "speed": 1, "events": [ { "t": 0, "type": "sound", "arg": "Voice" }, { "t": 0, "type": "haptic", "arg": "Soft" } ] },
   { "name": "Shooter_Queue_Progress", "anim": "Shooter_Queue_Progress", "speed": 1, "events": [] },
   { "name": "Shooter_Destroy", "anim": "Shooter_Destroy", "speed": 1,
     "events": [ { "t": 0, "type": "sound", "arg": "Pop" }, { "t": 0, "type": "haptic", "arg": "Light" } ] },

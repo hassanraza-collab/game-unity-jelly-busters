@@ -42,20 +42,20 @@ The web had almost nothing: no guides and no wiki. The intro levels come from th
 | Ice Cube | on a queue jelly | −1 per jelly of any colour sent to the belt. The frozen jelly can't be tapped. [T][C] | built |
 | Hidden Jelly | queue | Revealed at the head of its column. [T] | built |
 | Jelly Buddies | queue | Linked jellies move together. [T] | built |
-| Weight | own queue slot | −1 per jelly of the **weight's colour** sent to the belt. Blocks the jellies behind it. [T][C] | todo |
+| Weight | own queue slot | −1 per jelly of the **weight's colour** sent to the belt (from the queue or the holder). Blocks the jellies behind it. [T][C] | built (intro 517, endless levels only) |
 | Crate | on a queue jelly | +1 progress when a jelly of the crate's colour is **fully used up**, wherever it is. The jelly inside is locked until the crate breaks. [T][C] | built (intro 626, endless levels only) |
-| Cupcake Box | board, multi-cell | Each used-up jelly of colour X removes one X cupcake. The box goes once every cupcake is gone, and covers its cells until then. [T][C][I] | todo |
+| Cupcake Box | board, multi-cell | Each used-up jelly of colour X removes one X cupcake. The box goes once every cupcake is gone, and covers its cells until then. The generator fills a box with the colours of the jellies played just before it should open. [T][C][I] | built (intro 289) |
 | Mystery Cubes | board cells | Hidden colour until the cube is the first cell from an edge in its row or column, or next to a destroyed cell. [T][C] | built (intro 134) |
 | Cube Block | W×H board group | Matching hits cost 1 HP each (HP = W×H, tutorial 3×2 = 6). At 0 the whole group is destroyed. [T][C][I] | built (intro 159) |
 | Pencil | board line with a direction | Each matching hit removes the tip cell; other colours are stopped. The clone lays it over picture cubes, which open as the tip retreats. [T][C][I] | built (intro 84) |
-| Accordion | board strip | Each matching hit shortens it (probably from both ends). [T][C][I] | todo |
+| Accordion | board strip | Each matching hit shortens it by a cell, from alternate ends; other colours are stopped. [T][C][I] | built (intro 462) |
 | Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes ("Hit it with a matching Jelly to wind up the hose and clear the path!"). The clone uses a straight hose; the original can bend once (L shape). [T][C] | built (intro 221) |
-| Wires + Cutter | fence on the board, cutter in the queue | The cutter can't be tapped. At the head of its column it launches and removes its fence. [T][C] | todo |
+| Wires + Cutter | fence on the board, cutter in the queue | The cutter can't be tapped. At the head of its column it launches and removes its fence ("Bring the Cutter to the top of the queue to remove the Wires!"). Not in the real unlock list: the clone starts it at 240 (design choice). [T][C] | built (intro 240) |
 | Hedge + Lawnmower | same as Wires | Same mechanism ("Get the lawnmower to the front of the queue to trim the Hedge!"). The hedge stops every shot and never counts down; the mower flies up (0.4 s curve) and drives through it. [T][C] | built (intro 189) |
-| Locked Jellies | queue | Flipping jellies toggle locked/unlocked whenever a jelly is sent. Which jellies toggle is unclear. [T][C][I] | todo, evidence weak |
-| Nesting Doll | shooter | Several colour layers. When one layer's ammo is used up, the next colour takes over. [T][C][I] | todo |
-| Yin & Yang | shooter halves | Matching halves merge and are removed, probably in the holder. [T][I] | todo, evidence weak |
-| Super Holder | holder | Win-streak reward: +1 gold holder slot. [T] | todo |
+| Locked Jellies | queue | Flipping jellies toggle locked/unlocked whenever a jelly is sent ("Tap available jellies to release them and unlock new ones!"; the tutorial shows lock and unlock icons swapping). The clone flips every lock still in the queue on each send; a jelly that leaves the queue stops flipping. [T][C][I] | built (intro 252) |
+| Nesting Doll | shooter | Several colour layers. When one layer's ammo is used up, the next colour takes over. The clone stops it firing for the rest of that lap and sends it back to the holder (as the solver plans it). Not in the real unlock list: starts at 380 (design choice). [T][C][I] | built (intro 380) |
+| Yin & Yang | shooter halves | A white and a black half ("Match Yin and Yang to remove them!"). The clone: a half doesn't shoot; tapped at the front it goes to the holder, and meeting the other half there both vanish (no slot needed if the other half is waiting). [T][I] | built (intro 347) |
+| Super Holder | holder | Win-streak reward: +1 gold holder slot (original PixelFightHolderView super booster slot). The clone: from level 20 with a streak of 3 or more (design choice). [T][C] | built |
 | Bomb | — | A card exists but there is no PixelFight code. | skip |
 
 ## Rules that apply to every blocker

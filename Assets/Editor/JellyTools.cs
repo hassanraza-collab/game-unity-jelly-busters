@@ -800,6 +800,90 @@ public static class JellyTools
         Debug.Log("HYDRANTTEST DONE fails=" + fails);
     }
 
+    /// <summary>The late blockers, one per call (each plays a whole level): wires, lockedjellies, cupcake, yinyang, nesting,
+    /// accordion, weight, superholder. Rule checks where the board alone shows them, then the bot wins the first level that has it.</summary>
+    public static void BatchLate(string which)
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        string tag = "LATETEST " + which + " ";
+        // intro popups of every blocker already seen (their popups are checked on their own); keeps the bot playing
+        foreach (var k in new[] { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery", "cubeblock", "hedge", "hydrant", "wires", "lockedjellies", "cupcake", "yinyang", "nesting", "accordion", "weight" }) PlayerPrefs.SetInt("ftue_" + k, 1);
+        System.Action<string, bool> check = (name, ok) => { Debug.Log(tag + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        int tx, ty;
+        if (which == "accordion")
+        {
+            var cells = new int[12]; for (int i = 0; i < 12; i++) cells[i] = 1;
+            var bg = new BoardGrid(4, 3, cells, null, new System.Collections.Generic.List<PencilSpec> { new PencilSpec { x = 0, y = 0, dx = 1, dy = 0, len = 4, color = 0, accordion = true } });
+            bg.TryHit(0, 1, 0, out tx, out ty); bg.TryHit(0, 1, 0, out tx, out ty);
+            check("matching hits shorten it from both ends", bg.pencilLo[0] == 1 && bg.pencilLen[0] == 3 && !bg.Covered(0, 0) && !bg.Covered(3, 0) && bg.Covered(1, 0));
+            check("another colour is stopped", !bg.TryHit(0, 1, 1, out tx, out ty));
+        }
+        if (which == "cupcake")
+        {
+            var cells = new int[16]; for (int i = 0; i < 16; i++) cells[i] = 0;
+            var bg = new BoardGrid(4, 4, cells, new System.Collections.Generic.List<WallSpec> { new WallSpec { x = 0, y = 0, w = 2, h = 2, hp = 1, hedge = true, cupcakes = new[] { 3, 4 } } });
+            check("the box stops shots", !bg.TryHit(0, 0, 0, out tx, out ty));
+            check("a used-up jelly of another colour eats nothing", bg.EatCupcake(5) < 0);
+            bg.EatCupcake(3);
+            check("one cupcake eaten, box still there", bg.Covered(0, 0));
+            bg.EatCupcake(4);
+            check("the empty box opens", !bg.Covered(0, 0));
+        }
+        System.Func<LevelData, bool> has = L =>
+        {
+            foreach (var w in L.walls) { if (which == "wires" && w.wires) return true; if (which == "cupcake" && w.cupcakes != null) return true; }
+            foreach (var q in L.pencils) if (which == "accordion" && q.accordion) return true;
+            foreach (var col in L.columns) foreach (var j in col)
+            {
+                if (which == "lockedjellies" && j.flip != 0) return true;
+                if (which == "yinyang" && j.half > 0) return true;
+                if (which == "nesting" && j.layers != null) return true;
+                if (which == "weight" && j.weight >= 0) return true;
+            }
+            return false;
+        };
+        int start = which == "wires" ? 240 : which == "lockedjellies" ? 252 : which == "cupcake" ? 289 : which == "yinyang" ? 347 : which == "nesting" ? 380 : which == "accordion" ? 462 : which == "weight" ? 517 : 25;
+        int level = start;
+        if (which != "superholder")
+        {
+            for (int n = start - 1; n > start - 30 && n > 1; n -= 7) if (has(LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)))) { check("no " + which + " before its intro (" + n + ")", false); break; }
+            for (int n = start; n < start + 150; n++) if (has(LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)))) { level = n; break; }
+        }
+        else PlayerPrefs.SetInt("streak", JellyGame.SuperHolderStreak);
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        if (which == "superholder")
+        {
+            check("a streak of " + JellyGame.SuperHolderStreak + " gives a gold 6th holder slot", g.SuperHolderOn && g.HolderCap == 6);
+            Capture(g.Cam, "Logs/shots/late_superholder.png");
+            Object.DestroyImmediate(g.gameObject);
+            PlayerPrefs.SetInt("streak", 0);
+            var g2 = new GameObject("JellyGame").AddComponent<JellyGame>(); g2.Init();
+            check("no streak, no super holder", !g2.SuperHolderOn && g2.HolderCap == 5);
+            Debug.Log(tag + "DONE fails=" + fails);
+            return;
+        }
+        System.Func<int> count = () => which == "wires" ? g.WiresCount : which == "lockedjellies" ? g.FlipCount : which == "cupcake" ? g.CupcakeBoxCount
+            : which == "yinyang" ? g.HalfCount : which == "nesting" ? g.NestingCount : which == "accordion" ? g.AccordionCount : g.WeightCount;
+        int c0 = count();
+        check("level " + level + " has it (" + c0 + ")", c0 > 0);
+        Capture(g.Cam, "Logs/shots/late_" + which + "_start.png");
+        g.auto = true;
+        check("play uses it up", runUntil(() => count() < c0, 1500f));
+        Capture(g.Cam, "Logs/shots/late_" + which + "_mid.png");
+        check("the level is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        Debug.Log(tag + "DONE fails=" + fails);
+    }
+
     static int CountHydrants(int n) { int k = 0; foreach (var q in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).pencils) if (q.hydrant) k++; return k; }
 
     static int CountHedges(int n) { int k = 0; foreach (var w in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).walls) if (w.hedge) k++; return k; }

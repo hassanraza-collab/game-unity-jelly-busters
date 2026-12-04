@@ -32,6 +32,7 @@ namespace JellyBusters
         public readonly int[] pencilSeq;   // per cell: its index from the pencil's base (0 = base cell)
         public readonly PencilSpec[] pencils;
         public readonly int[] pencilLen;   // per pencil: cells left (the tip is pencilLen - 1)
+        public readonly int[] pencilLo;    // per pencil: cells gone from the base end (accordions shrink from both ends)
         /// <summary>Set by TryHit: the pencil that was shortened (or -1).</summary>
         public int lastPencil = -1;
 
@@ -68,6 +69,7 @@ namespace JellyBusters
                 for (int y = ws.y; y < ws.y + ws.h && y < h; y++)
                     for (int x = ws.x; x < ws.x + ws.w && x < w; x++)
                         wallId[y * w + x] = k;
+                if (ws.cupcakes != null) { if (cupLeft == null) cupLeft = new int[n][]; cupLeft[k] = (int[])ws.cupcakes.Clone(); }
             }
             blockId = new int[w * h];
             for (int i = 0; i < blockId.Length; i++) blockId[i] = -1;
@@ -89,6 +91,7 @@ namespace JellyBusters
             int np = pencilSpecs == null ? 0 : pencilSpecs.Count;
             pencils = new PencilSpec[np];
             pencilLen = new int[np];
+            pencilLo = new int[np];
             for (int k = 0; k < np; k++)
             {
                 var ps = pencilSpecs[k];
@@ -113,9 +116,11 @@ namespace JellyBusters
             wallId = o.wallId;                       // immutable layout, shared
             walls = o.walls;
             wallHp = (int[])o.wallHp.Clone();
+            if (o.cupLeft != null) { cupLeft = new int[o.cupLeft.Length][]; for (int k = 0; k < cupLeft.Length; k++) if (o.cupLeft[k] != null) cupLeft[k] = (int[])o.cupLeft[k].Clone(); }
             pencilId = o.pencilId; pencilSeq = o.pencilSeq; pencils = o.pencils;
             blockId = o.blockId; blocks = o.blocks; blockHp = (int[])o.blockHp.Clone();
             pencilLen = (int[])o.pencilLen.Clone();
+            pencilLo = (int[])o.pencilLo.Clone();
         }
 
         /// <summary>Mystery cube rule (original PixelFightHiddenPixelController): a hidden cube is revealed once a cube next to it
@@ -141,23 +146,49 @@ namespace JellyBusters
             return open;
         }
 
+        public int[][] cupLeft;   // per wall: cupcake colours still in the box (-1 = eaten), or null
+
+        /// <summary>A jelly of this colour was used up: it eats the first matching cupcake of any box. Returns the box (wall)
+        /// index, or -1; lastCupcake is that cupcake's slot. An empty box opens.</summary>
+        public int EatCupcake(int colour)
+        {
+            lastCupcake = -1;
+            if (cupLeft == null) return -1;
+            for (int k = 0; k < cupLeft.Length; k++)
+            {
+                var cl = cupLeft[k];
+                if (cl == null || wallHp[k] <= 0) continue;
+                for (int i = 0; i < cl.Length; i++)
+                    if (cl[i] == colour)
+                    {
+                        cl[i] = -1; lastCupcake = i;
+                        bool empty = true; foreach (int v in cl) if (v >= 0) empty = false;
+                        if (empty) wallHp[k] = 0;
+                        return k;
+                    }
+            }
+            return -1;
+        }
+        public int lastCupcake = -1;
+
         /// <summary>The lawnmower trimmed hedge k away: its cells open.</summary>
         public void RemoveHedge(int k) { if (k >= 0 && k < wallHp.Length) wallHp[k] = 0; }
 
-        public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k]; }
+        public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k] && pencilSeq[i] >= pencilLo[k]; }
+        public bool PencilAlive(int k) { return pencilLen[k] > pencilLo[k]; }
         /// <summary>The colour that shortens pencil / winds hydrant k now (a hydrant: the colour of its tip cell).</summary>
         public int ReqColor(int k) { var ps = pencils[k]; return ps.seg != null && pencilLen[k] > 0 ? ps.seg[pencilLen[k] - 1] : ps.color; }
         public bool PencilColourAlive(int colour)
         {
             for (int k = 0; k < pencils.Length; k++)
             {
-                if (pencilLen[k] <= 0) continue;
+                if (!PencilAlive(k)) continue;
                 if (pencils[k].seg == null) { if (pencils[k].color == colour) return true; continue; }
                 for (int s = 0; s < pencilLen[k]; s++) if (pencils[k].seg[s] == colour) return true;
             }
             return false;
         }
-        public int PencilLeft { get { int n = 0; foreach (int l in pencilLen) n += l; return n; } }
+        public int PencilLeft { get { int n = 0; for (int k = 0; k < pencilLen.Length; k++) n += System.Math.Max(0, pencilLen[k] - pencilLo[k]); return n; } }
 
         public BoardGrid Clone() { return new BoardGrid(this); }
 
@@ -220,7 +251,8 @@ namespace JellyBusters
             {
                 int k = pencilId[ty * W + tx];
                 if (color != ReqColor(k) && color != JOKER) return false;   // other colours are stopped by it
-                pencilLen[k]--;                                                    // a matching hit takes the tip cell off
+                if (pencils[k].accordion && (pencilLen[k] - pencilLo[k]) % 2 == 0) pencilLo[k]++;   // accordion: alternate ends
+                else pencilLen[k]--;                                               // a matching hit takes the tip cell off
                 lastPencil = k;
                 return true;
             }
