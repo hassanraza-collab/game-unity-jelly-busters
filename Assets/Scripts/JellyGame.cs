@@ -1611,13 +1611,13 @@ namespace JellyBusters
         void OnJellyTapped(Jelly j)
         {
             if (j.firework) { UseFirework(j); return; }   // also from the queue
-            if (j.ice > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Frozen! It melts as jellies leave the queue"); return; }
-            if (j.cone > 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Locked! Destroy more cells to open this column"); return; }
+            if (j.ice > 0) { Wiggle(j); Toast("Frozen! It melts as jellies leave the queue"); return; }
+            if (j.cone > 0) { Wiggle(j); Toast("Locked! Destroy more cells to open this column"); return; }
             if (mode == Mode.Propeller) { UsePropeller(j); return; }
             if (mode == Mode.Claw) { UseClaw(j); return; }
             if (j.state == JState.Queue && j.row != 0)
             {
-                scen.Play("Shooter_Wiggle", j, Now);
+                Wiggle(j);
                 Toast("Only the front jelly can go");
                 return;
             }
@@ -1646,10 +1646,10 @@ namespace JellyBusters
         {
             foreach (var m in unit)
             {
-                if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); return false; }
+                if (m.state == JState.Queue && !claw && m.row != 0) { Toast("Partner is not at the front yet"); foreach (var w in unit) Wiggle(w); return false; }
                 if (m.state == JState.Flying || m.state == JState.Belt) return false;
             }
-            if (BeltCapacity - BeltUsed() < unit.Count) { foreach (var w in unit) scen.Play("Shooter_Wiggle", w, Now); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
+            if (BeltCapacity - BeltUsed() < unit.Count) { foreach (var w in unit) Wiggle(w); counterWarnT = Now; scen.Play("Level_Warning", this, Now); return false; }
             SendUnit(unit);
             return true;
         }
@@ -2449,6 +2449,9 @@ namespace JellyBusters
             Haptics.Play(HapticType.Soft, Now);
         }
 
+        // original: the ice block (Ice_Blocker_Wiggle) or the hidden cloth (Hidden_Blocker_Wiggle) shakes instead of the jelly
+        void Wiggle(Jelly j) { scen.Play(j.ice > 0 ? "Ice_Wiggle" : j.hidden ? "Hidden_Wiggle" : "Shooter_Wiggle", j, Now); }
+
         void OnLapEnd(Jelly j)
         {
             // fast loop: jellies with ammo keep riding instead of returning to the holder, while laps still hit something
@@ -2469,6 +2472,7 @@ namespace JellyBusters
             j.sr.sortingOrder = 20;
             j.label.SetOrder(21);
             j.sr.color = j.ammo > 0 ? Color.white : new Color(1, 1, 1, 0.75f);
+            scen.Play("Conveyor_To_Shooter", j, Now);   // original landing wobble back in the holder
         }
 
         // ---- boosters ------------------------------------------------------------------------------------------
@@ -2612,10 +2616,10 @@ namespace JellyBusters
 
         void UsePropeller(Jelly j)
         {
-            if (j.ice > 0 || j.cone > 0 || j.firework || prop != null) { scen.Play("Shooter_Wiggle", j, Now); return; }
+            if (j.ice > 0 || j.cone > 0 || j.firework || prop != null) { Wiggle(j); return; }
             Reveal(j);
             var targets = PropellerTargets(j.color, j.ammo);
-            if (targets.Count == 0) { scen.Play("Shooter_Wiggle", j, Now); Toast("Nothing of this colour is left"); return; }
+            if (targets.Count == 0) { Wiggle(j); Toast("Nothing of this colour is left"); return; }
             foreach (var t in targets) grid.DestroyCell(t.y * level.w + t.x);    // resolved now, shown as the jelly flies past
             int shown = j.ammo;                   // the counter ticks down shot by shot as it flies
             j.ammo -= targets.Count;
@@ -2737,7 +2741,7 @@ namespace JellyBusters
         void UseClaw(Jelly j)
         {
             if (j.ice > 0 || j.cone > 0) { Toast("Blockers cannot be picked"); return; }
-            if (BeltCapacity - BeltUsed() < UnitOf(j).Count) { scen.Play("Shooter_Wiggle", j, Now); counterWarnT = Now; return; }
+            if (BeltCapacity - BeltUsed() < UnitOf(j).Count) { Wiggle(j); counterWarnT = Now; return; }
             Reveal(j);
             stock[1]--;
             mode = Mode.None; hintHeld = false; Hint(""); RefreshHud();
@@ -3340,7 +3344,7 @@ namespace JellyBusters
 
         void UseFirework(Jelly fw)
         {
-            if (fw.state == JState.Queue && fw.row != 0) { scen.Play("Shooter_Wiggle", fw, Now); return; }
+            if (fw.state == JState.Queue && fw.row != 0) { Wiggle(fw); return; }
             int tx = -1, ty = -1;
             for (int i = 0; i < laneDist.Length && tx < 0; i++)
             {

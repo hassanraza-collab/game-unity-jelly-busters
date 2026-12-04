@@ -2837,6 +2837,714 @@
      ]
     }
    ]
+  },
+  {
+   "name": "Conveyor_To_Shooter",
+   "length": 0.4,
+   "tracks": [
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.01667,
+      0.05,
+      0.18333,
+      0.21667,
+      0.3,
+      0.4
+     ],
+     "x": [
+      0.0,
+      1.314,
+      3.777,
+      4.987,
+      4.455,
+      -1.46934,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      -0.091,
+      -0.102,
+      -0.05794,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      -2.17,
+      2.021,
+      -1.166,
+      -0.66228,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.15,
+      0.18333,
+      0.21667,
+      0.31667,
+      0.4
+     ],
+     "x": [
+      0.0,
+      1.467,
+      8.82454,
+      10.706,
+      9.47419,
+      -0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      1.16926,
+      6.96963,
+      9.70672,
+      7.22715,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.05,
+      0.11667,
+      0.18333,
+      0.26667,
+      0.31667,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0,
+      1.09747,
+      1.04195,
+      1.1086,
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25,
+      0.28029,
+      0.24667,
+      0.20439,
+      0.25598,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0,
+      1.09747,
+      1.06658,
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Text_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.01,
+      0.01
+     ],
+     "y": [
+      0.01,
+      0.01
+     ],
+     "z": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/Shooter_Self/Shooter_Mesh",
+     "prop": "float",
+     "attr": "blendShape.DemonBS.SquashStretch",
+     "t": [
+      0.0,
+      0.01667,
+      0.06667,
+      0.21667,
+      0.26667,
+      0.33333,
+      0.4
+     ],
+     "x": [
+      50.0,
+      9.21,
+      67.36498,
+      45.69067,
+      28.73783,
+      64.98881,
+      50.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaBottom",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder/ShooterMatryoshkaTop",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Shooter_and_Text/Shooter_Skew/MatryoshkaPartsHolder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.4
+     ],
+     "x": [
+      0.0,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Ice_Blocker_Wiggle",
+   "length": 0.41666666,
+   "tracks": [
+    {
+     "path": "Ice_Blocker_Holder",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.01667,
+      0.03333,
+      0.1,
+      0.11667,
+      0.15,
+      0.18333,
+      0.21667,
+      0.31667,
+      0.33333,
+      0.4,
+      0.41667
+     ],
+     "x": [
+      0.0,
+      -0.03792,
+      0.04344,
+      -0.01934,
+      -0.02662,
+      -0.00063,
+      0.02537,
+      0.0222,
+      0.00102,
+      0.00013,
+      1e-05,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      2e-05,
+      9e-05,
+      0.00011,
+      0.00013,
+      0.00013,
+      0.00013,
+      0.00013,
+      0.00013,
+      0.00013,
+      0.0
+     ],
+     "z": [
+      0.0,
+      -0.01096,
+      -0.02191,
+      0.0216,
+      0.01997,
+      0.01003,
+      -0.00196,
+      -0.00779,
+      -0.00031,
+      0.00013,
+      1e-05,
+      0.0
+     ]
+    },
+    {
+     "path": "Ice_Blocker_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.41667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Ice_Blocker_Holder",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.41667
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hidden_Blocker_Wiggle",
+   "length": 0.5,
+   "tracks": [
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder",
+     "prop": "euler",
+     "attr": "",
+     "t": [
+      0.0,
+      0.06667,
+      0.2,
+      0.33333,
+      0.5
+     ],
+     "x": [
+      0.0,
+      -3.418,
+      1.287,
+      -2.513,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder/Hidden_Blocker_Self",
+     "prop": "pos",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      0.0124,
+      0.0124
+     ],
+     "y": [
+      0.57014,
+      0.57014
+     ],
+     "z": [
+      -0.05163,
+      -0.05163
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.25,
+      0.25
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      4.0,
+      4.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder/Hidden_Blocker_Self",
+     "prop": "scale",
+     "attr": "",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      1.0,
+      1.0
+     ],
+     "z": [
+      1.0,
+      1.0
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder/Hidden_Blocker_Self/Hidden_Blocker_Model",
+     "prop": "float",
+     "attr": "blendShape.ClothPull_BS.ClothPull",
+     "t": [
+      0.0,
+      0.06667,
+      0.2,
+      0.33333,
+      0.5
+     ],
+     "x": [
+      0.0,
+      8.38,
+      0.0,
+      4.2,
+      0.0
+     ],
+     "y": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "path": "Hidden_Blocker__Skew/Hidden_Blocker_Holder/Hidden_Blocker_Self/Hidden_Blocker_Model",
+     "prop": "float",
+     "attr": "m_IsActive",
+     "t": [
+      0.0,
+      0.5
+     ],
+     "x": [
+      1.0,
+      1.0
+     ],
+     "y": [
+      0.0,
+      0.0
+     ],
+     "z": [
+      0.0,
+      0.0
+     ]
+    }
+   ]
   }
  ]
 }
