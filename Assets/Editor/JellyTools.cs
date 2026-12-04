@@ -676,6 +676,51 @@ public static class JellyTools
         Debug.Log("MYSTERYTEST DONE fails=" + fails);
     }
 
+    /// <summary>Cube block (real intro level 159): a w x h group takes w * h matching hits, other colours are stopped, its cubes
+    /// all go at 0; the bot wins a level with cube blocks.</summary>
+    public static void BatchCubeBlockTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("BLOCKTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        // rule check: 4x4 board, a 2x2 red block at the bottom-left, other cubes colour 1
+        var cells = new int[16]; for (int i = 0; i < 16; i++) cells[i] = 1;
+        cells[0] = cells[1] = cells[4] = cells[5] = 0;
+        var bg = new BoardGrid(4, 4, cells, null, null, new System.Collections.Generic.List<BlockSpec> { new BlockSpec { x = 0, y = 0, w = 2, h = 2 } });
+        int tx, ty;
+        check("another colour is stopped by the block", !bg.TryHit(0, 0, 1, out tx, out ty) && bg.blockHp[0] == 4);
+        bool h1 = bg.TryHit(0, 0, 0, out tx, out ty);
+        check("a matching hit costs 1 and removes no cube", h1 && bg.blockHp[0] == 3 && bg.c[0] == 0 && bg.remaining == 16);
+        bg.TryHit(0, 1, 0, out tx, out ty); bg.TryHit(3, 0, 0, out tx, out ty);
+        bool h4 = bg.TryHit(3, 1, 0, out tx, out ty);
+        check("the 4th hit breaks it: all 4 cubes go", h4 && bg.blockHp[0] == 0 && bg.lastBlockDied && bg.remaining == 12 && bg.c[5] == -1);
+        check("levels before 159 have no cube block", CountBlocks(158) == 0 && CountBlocks(120) == 0);
+
+        int level = 159;
+        for (int n = 159; n < 300; n++) if (CountBlocks(n) > 0) { level = n; break; }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        int hp0 = g.BlockHpLeft, n0 = g.BlockCount;
+        check("level " + level + " has cube blocks (" + n0 + ", " + hp0 + " hits)", n0 >= 1);
+        Capture(g.Cam, "Logs/shots/block_start.png");
+        g.auto = true;
+        check("matching hits count a block down", runUntil(() => g.BlockHpLeft < hp0, 900f));
+        Capture(g.Cam, "Logs/shots/block_mid.png");
+        check("every block breaks", runUntil(() => g.BlockCount == 0, 2500f));
+        check("level with cube blocks is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        Debug.Log("BLOCKTEST DONE fails=" + fails);
+    }
+
+    static int CountBlocks(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).blocks.Count; }
+
     static int CountMystery(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).mystery.Count; }
 
     static int CountPencils(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).pencils.Count; }

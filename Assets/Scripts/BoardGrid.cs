@@ -39,7 +39,14 @@ namespace JellyBusters
         public int lastWall = -1;
         public bool lastWallDied;
 
-        public BoardGrid(int w, int h, int[] src, List<WallSpec> wallSpecs = null, List<PencilSpec> pencilSpecs = null)
+        public readonly int[] blockId;     // per cell: index into blocks, or -1 (layout, shared)
+        public readonly BlockSpec[] blocks;
+        public readonly int[] blockHp;     // per block: hits left
+        /// <summary>Set by TryHit / DestroyCell: the cube block that was hit (or -1), and whether this hit broke it.</summary>
+        public int lastBlock = -1;
+        public bool lastBlockDied;
+
+        public BoardGrid(int w, int h, int[] src, List<WallSpec> wallSpecs = null, List<PencilSpec> pencilSpecs = null, List<BlockSpec> blockSpecs = null)
         {
             W = w;
             H = h;
@@ -61,6 +68,20 @@ namespace JellyBusters
                 for (int y = ws.y; y < ws.y + ws.h && y < h; y++)
                     for (int x = ws.x; x < ws.x + ws.w && x < w; x++)
                         wallId[y * w + x] = k;
+            }
+            blockId = new int[w * h];
+            for (int i = 0; i < blockId.Length; i++) blockId[i] = -1;
+            int nb = blockSpecs == null ? 0 : blockSpecs.Count;
+            blocks = new BlockSpec[nb];
+            blockHp = new int[nb];
+            for (int k = 0; k < nb; k++)
+            {
+                var bs = blockSpecs[k];
+                blocks[k] = bs;
+                blockHp[k] = bs.w * bs.h;
+                for (int y = bs.y; y < bs.y + bs.h && y < h; y++)
+                    for (int x = bs.x; x < bs.x + bs.w && x < w; x++)
+                        blockId[y * w + x] = k;
             }
             pencilId = new int[w * h];
             pencilSeq = new int[w * h];
@@ -93,6 +114,7 @@ namespace JellyBusters
             walls = o.walls;
             wallHp = (int[])o.wallHp.Clone();
             pencilId = o.pencilId; pencilSeq = o.pencilSeq; pencils = o.pencils;
+            blockId = o.blockId; blocks = o.blocks; blockHp = (int[])o.blockHp.Clone();
             pencilLen = (int[])o.pencilLen.Clone();
         }
 
@@ -175,6 +197,8 @@ namespace JellyBusters
             lastWall = -1;
             lastWallDied = false;
             lastPencil = -1;
+            lastBlock = -1;
+            lastBlockDied = false;
             if (!FirstInLine(side, lane, out tx, out ty)) return false;
             int v = Eff(tx, ty);
             if (v == WALL) return false;
@@ -194,8 +218,25 @@ namespace JellyBusters
             return false;
         }
 
-        /// <summary>Removes one picture cube (by any means) and counts every brick wall down by 1.</summary>
+        /// <summary>Removes one picture cube (by any means) and counts every brick wall down by 1. A cube of a cube block only
+        /// costs the block one hit; the block's cubes all go when its hits run out.</summary>
         public void DestroyCell(int i)
+        {
+            int k = blockId[i];
+            if (k >= 0 && blockHp[k] > 0 && c[i] >= 0)
+            {
+                lastBlock = k;
+                if (--blockHp[k] > 0) return;
+                lastBlockDied = true;
+                var bs = blocks[k];
+                for (int y = bs.y; y < bs.y + bs.h; y++)
+                    for (int x = bs.x; x < bs.x + bs.w; x++) RemoveCube(y * W + x);
+                return;
+            }
+            RemoveCube(i);
+        }
+
+        void RemoveCube(int i)
         {
             int v = c[i];
             if (v < 0) return;

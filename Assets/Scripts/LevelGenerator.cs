@@ -20,6 +20,7 @@ namespace JellyBusters
         public int crates = 0;
         public int pencils = 0;
         public int mystery = 0;
+        public int blocks = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -48,7 +49,8 @@ namespace JellyBusters
             // so it only shows up in the endless levels (k is the real level number, not clamped)
             p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
             p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);
-            p.mystery = n < 134 ? 0 : Mathf.Min(1 + (n - 134) / 90, 3);   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
+            p.mystery = n < 134 ? 0 : Mathf.Min(1 + (n - 134) / 90, 3);
+            p.blocks = n < 159 ? 0 : Mathf.Min(1 + (n - 159) / 80, 4);   // real intro: cube block 159 (count per level: our curve)   // real intro: hidden_pixels 134 (patches per level: our curve)   // real intro: pencil 84 (count per level is our curve)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -152,6 +154,7 @@ namespace JellyBusters
         {
             var wallSpecs = PlaceWalls(W, H, p.walls, rng);
             var pencilSpecs = PlacePencils(W, H, cells, wallSpecs, p.pencils, rng);
+            var blockSpecs = PlaceBlocks(W, H, cells, wallSpecs, pencilSpecs, p.blocks, new System.Random(p.seed * 23 + 7));
             int C = Mathf.Max(1, p.columns);
             BoardGrid sim = null;
             List<JellySpec> seq = null;
@@ -159,7 +162,7 @@ namespace JellyBusters
             for (int wt = 0; wt < 6; wt++)
             {
                 var rng2 = new System.Random(p.seed * 31 + wt);
-                sim = new BoardGrid(W, H, cells, wallSpecs, pencilSpecs);
+                sim = new BoardGrid(W, H, cells, wallSpecs, pencilSpecs, blockSpecs);
                 seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs, p.chainChance);
                 if (sim.remaining == 0 || wallSpecs.Count == 0) break;
                 if (wt == 4) wallSpecs.Clear();
@@ -173,7 +176,7 @@ namespace JellyBusters
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 var L = Assemble(cells, W, H, seq, C, p);
-                L.walls = wallSpecs; L.pencils = pencilSpecs;
+                L.walls = wallSpecs; L.pencils = pencilSpecs; L.blocks = blockSpecs;
                 if (swaps > 0) Scramble(L, swaps, rng);
                 int steps;
                 if (Solve(L, out steps, 2500)) { best = L; break; }
@@ -182,7 +185,7 @@ namespace JellyBusters
             }
             // guarantee the un-scrambled order is used as a fallback
             int st;
-            if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; best.pencils = pencilSpecs; }
+            if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; best.pencils = pencilSpecs; best.blocks = blockSpecs; }
             PlaceIce(best, p.ice, rng);
             PlaceCones(best, p.cones, rng);
             PlaceCrates(best, p.crates, rng);
@@ -197,7 +200,7 @@ namespace JellyBusters
         {
             var list = new List<int>();
             if (patches <= 0) return list;
-            var g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils);
+            var g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils, L.blocks);
             var taken = new bool[L.w * L.h];
             for (int pch = 0; pch < patches; pch++)
             {
@@ -212,7 +215,7 @@ namespace JellyBusters
                         int i = q.Dequeue(); if (!seen.Add(i)) continue;
                         int x = i % L.w, y = i / L.w;
                         if (x < 2 || y < 2 || x >= L.w - 2 || y >= L.h - 2) continue;
-                        if (L.cells[i] < 0 || taken[i] || g.Covered(x, y) || g.Exposed(x, y)) continue;
+                        if (L.cells[i] < 0 || taken[i] || g.Covered(x, y) || g.Exposed(x, y) || g.blockId[i] >= 0) continue;
                         patch.Add(i);
                         int[] nb = { i - 1, i + 1, i - L.w, i + L.w };
                         foreach (int k in nb.OrderBy(_ => rng.Next())) q.Enqueue(k);
@@ -303,6 +306,51 @@ namespace JellyBusters
                         int x = x0 + dx * s + (dx == 0 ? o : 0), y = y0 + dy * s + (dy == 0 ? o : 0);
                         if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
                     }
+            }
+            return list;
+        }
+
+        /// <summary>Cube blocks: 2x2 to 3x3 groups away from walls, pencils and each other. The block takes the most common colour
+        /// of its cubes (the few others are recoloured, a small change to the picture).</summary>
+        static List<BlockSpec> PlaceBlocks(int W, int H, int[] cells, List<WallSpec> walls, List<PencilSpec> pencils, int count, System.Random rng)
+        {
+            var list = new List<BlockSpec>();
+            if (count <= 0) return list;
+            var used = new bool[W * H];
+            foreach (var ws in walls)
+                for (int y = ws.y - 1; y <= ws.y + ws.h; y++)
+                    for (int x = ws.x - 1; x <= ws.x + ws.w; x++)
+                        if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+            foreach (var ps in pencils)
+                for (int s = -2; s <= ps.len; s++)
+                    for (int oy = -2; oy <= 2; oy++)
+                        for (int ox = -2; ox <= 2; ox++)
+                        {
+                            int x = ps.x + ps.dx * s + ox, y = ps.y + ps.dy * s + oy;
+                            if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+                        }
+            int tries = 0;
+            while (list.Count < count && tries++ < 200)
+            {
+                int bw = rng.Next(2, 4), bh = rng.Next(2, 4);
+                int x0 = rng.Next(0, Mathf.Max(1, W - bw + 1)), y0 = rng.Next(0, Mathf.Max(1, H - bh + 1));
+                bool ok = true; var cnt = new int[Palette.Count];
+                for (int y = y0 - 1; y <= y0 + bh && ok; y++)
+                    for (int x = x0 - 1; x <= x0 + bw && ok; x++)
+                        if (x >= 0 && y >= 0 && x < W && y < H && used[y * W + x]) ok = false;
+                if (!ok) continue;
+                for (int y = y0; y < y0 + bh && ok; y++)
+                    for (int x = x0; x < x0 + bw; x++) { int v = cells[y * W + x]; if (v < 0) { ok = false; break; } cnt[v]++; }
+                if (!ok) continue;
+                int colour = 0;
+                for (int k = 1; k < cnt.Length; k++) if (cnt[k] > cnt[colour]) colour = k;
+                if (cnt[colour] * 2 < bw * bh) continue;                     // mostly one colour already
+                for (int y = y0; y < y0 + bh; y++)
+                    for (int x = x0; x < x0 + bw; x++) { cells[y * W + x] = colour; used[y * W + x] = true; }
+                for (int y = y0 - 1; y <= y0 + bh; y++)
+                    for (int x = x0 - 1; x <= x0 + bw; x++)
+                        if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+                list.Add(new BlockSpec { x = x0, y = y0, w = bw, h = bh });
             }
             return list;
         }
@@ -638,7 +686,7 @@ namespace JellyBusters
         public static bool Solve(LevelData L, out int steps, int budget = 40000)
         {
             maxNodes = budget;
-            var st = new St { g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils), holder = new List<SJ>() };
+            var st = new St { g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils, L.blocks), holder = new List<SJ>() };
             st.cols = new List<SJ>[L.columns.Length];
             for (int c = 0; c < L.columns.Length; c++)
             {

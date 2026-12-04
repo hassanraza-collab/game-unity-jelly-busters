@@ -40,8 +40,16 @@ namespace JellyBusters
         public int x, y, dx, dy, len, color;
     }
 
+    /// <summary>A cube block (original MergedPixel): a w x h group of same-coloured cubes drawn as one big cube. "More hits
+    /// needed to bust it!": every matching hit on any of its cells costs 1 of its w * h hits; at 0 all its cubes go at once.</summary>
+    public class BlockSpec
+    {
+        public int x, y, w, h;
+    }
+
     public class LevelData
     {
+        public List<BlockSpec> blocks = new List<BlockSpec>();
         public List<WallSpec> walls = new List<WallSpec>();
         public List<PencilSpec> pencils = new List<PencilSpec>();
         /// <summary>Mystery cubes (original HiddenPixel): cell indexes whose colour is hidden until revealed.</summary>

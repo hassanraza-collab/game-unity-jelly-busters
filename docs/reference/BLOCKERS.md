@@ -46,7 +46,7 @@ The web had almost nothing: no guides and no wiki. The intro levels come from th
 | Crate | on a queue jelly | +1 progress when a jelly of the crate's colour is **fully used up**, wherever it is. The jelly inside is locked until the crate breaks. [T][C] | built (intro 626, endless levels only) |
 | Cupcake Box | board, multi-cell | Each used-up jelly of colour X removes one X cupcake. The box goes once every cupcake is gone, and covers its cells until then. [T][C][I] | todo |
 | Mystery Cubes | board cells | Hidden colour until the cube is the first cell from an edge in its row or column, or next to a destroyed cell. [T][C] | built (intro 134) |
-| Cube Block | W×H board group | Matching hits cost 1 HP each. At 0 the whole group is destroyed. [T][C][I] | todo |
+| Cube Block | W×H board group | Matching hits cost 1 HP each (HP = W×H, tutorial 3×2 = 6). At 0 the whole group is destroyed. [T][C][I] | built (intro 159) |
 | Pencil | board line with a direction | Each matching hit removes the tip cell; other colours are stopped. The clone lays it over picture cubes, which open as the tip retreats. [T][C][I] | built (intro 84) |
 | Accordion | board strip | Each matching hit shortens it (probably from both ends). [T][C][I] | todo |
 | Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes. [T][C] | todo |

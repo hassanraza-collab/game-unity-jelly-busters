@@ -765,7 +765,7 @@ namespace JellyBusters
             var p = ParamsFor(levelNum);
             level = RealLevels.Load(levelNum);                      // real level file when we have it
             if (level == null) level = LevelGenerator.FromTexture(PictureLibrary.For(levelNum), p);
-            grid = new BoardGrid(level.w, level.h, level.cells, level.walls, level.pencils);
+            grid = new BoardGrid(level.w, level.h, level.cells, level.walls, level.pencils, level.blocks);
             lastColorLeft = (int[])grid.colorLeft.Clone();
 
             gstate = GState.Playing;
@@ -797,6 +797,7 @@ namespace JellyBusters
             particles.Clear();
             wallViews.Clear();
             pencilViews.Clear();
+            blockViews.Clear();
             jellies.Clear();
             belt.Clear();
             bullets.Clear();
@@ -861,6 +862,7 @@ namespace JellyBusters
             }
 
             BuildPencils();
+            BuildBlocks();
             BuildMystery();
 
             // lane distances along the belt (same order as BoardGrid.LapLanes)
@@ -970,6 +972,96 @@ namespace JellyBusters
                 }
             }
         }
+
+        // ---- cube block (original MergedPixel, JellyBusters_Merged_Pixel_Prefab; real intro level 159) ---------------------
+        // One big bevelled cube over w x h same-coloured cells with its hits left on it ("More hits needed to bust it!").
+        // Matching hits nudge it (Connected_Cell_Damage_Animation: up 0.05, x 0.985, 0.067 s, after _damageMergedAnimationDelay
+        // 0.15 s); at 0 it stretches up and vanishes (Connected_Cell_Destroy_Animation, 0.15 s) and the cubes behind it open.
+        class BlockView { public Transform t; public SpriteRenderer sr; public Label label; public int hp; public float hitT = -10f, dieT = -10f; public Vector3 basePos; public Vector3 baseScale; }
+        readonly List<BlockView> blockViews = new List<BlockView>();
+        Sprite blockSprite;
+
+        void BuildBlocks()
+        {
+            blockViews.Clear();
+            if (grid.blocks.Length == 0) return;
+            if (blockSprite == null)
+                blockSprite = Sprite.Create(cellSprite.texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 64, 0, SpriteMeshType.FullRect, new Vector4(16, 16, 16, 16));
+            for (int k = 0; k < grid.blocks.Length; k++)
+            {
+                var bs = grid.blocks[k];
+                int colour = level.cells[bs.y * level.w + bs.x];
+                for (int y = bs.y; y < bs.y + bs.h; y++)
+                    for (int x = bs.x; x < bs.x + bs.w; x++)
+                    {
+                        int i = y * level.w + x;
+                        if (cellViews[i] != null) cellViews[i].SetActive(false);   // the block draws them as one cube
+                    }
+                var centre = new Vector3(gridLeft + (bs.x + bs.w * 0.5f) * cellSize, gridBottom + (bs.y + bs.h * 0.5f) * cellSize, 0f);
+                var sr = MakeSprite(boardRoot, blockSprite, centre, cellSize, 10, CellFace(colour));
+                sr.sharedMaterial = cellMat;
+                sr.drawMode = SpriteDrawMode.Sliced;
+                sr.size = new Vector2(bs.w, bs.h);
+                // dark rim around the whole group (the original's VoxelOutlineConnected), so it reads as one big cube
+                var rim = MakeSprite(sr.transform, whiteSprite, Vector3.zero, 1f, 9, new Color(0.08f, 0.05f, 0.06f, 0.85f));
+                rim.transform.localPosition = Vector3.zero;
+                rim.transform.localScale = new Vector3((bs.w + 0.16f) / rim.sprite.bounds.size.x, (bs.h + 0.16f) / rim.sprite.bounds.size.y, 1f);
+                if (bs.y == 0)
+                {
+                    var fr = MakeSprite(sr.transform, cellFrontSprite, Vector3.zero, 1f, 7, CellFace(colour));
+                    fr.sharedMaterial = cellMat;
+                    fr.transform.localPosition = new Vector3(0f, -bs.h * 0.5f - CellFrontH * 0.5f, 0f);
+                    fr.transform.localScale = new Vector3(bs.w, CellFrontH * 64f / 42f, 1f);
+                }
+                float labSize = Mathf.Min(0.09f, Mathf.Min(bs.w, bs.h) * cellSize * 0.2f) / cellSize;   // local size (the block is scaled by cellSize)
+                var lab = MakeOutlinedLabel(sr.transform, (bs.w * bs.h).ToString(), labSize, 12, new Vector3(0f, 0.05f, 0f));
+                blockViews.Add(new BlockView { t = sr.transform, sr = sr, label = lab, hp = bs.w * bs.h, basePos = centre, baseScale = sr.transform.localScale });
+            }
+        }
+
+        void UpdateBlocks()
+        {
+            if (grid == null) return;
+            for (int k = 0; k < blockViews.Count; k++)
+            {
+                var v = blockViews[k];
+                if (v.t == null) continue;
+                int hp = grid.blockHp[k];
+                if (hp != v.hp && v.dieT < 0f)
+                {
+                    v.hp = hp;
+                    v.hitT = Now + 0.15f;
+                    if (hp <= 0)
+                    {
+                        v.dieT = Now + 0.15f;
+                        var bs = grid.blocks[k];
+                        for (int y = bs.y; y < bs.y + bs.h; y++)
+                            for (int x = bs.x; x < bs.x + bs.w; x++)
+                            {
+                                int i = y * level.w + x;
+                                if (cellObjs[i] != null) { ExposeAbove(cellObjs[i]); Kill(cellObjs[i]); cellObjs[i] = null; }
+                            }
+                    }
+                    else v.label.Set(hp.ToString());
+                }
+                float th = Now - v.hitT;
+                Vector3 off = Vector3.zero; Vector3 sc = v.baseScale;
+                if (th >= 0f && th < 0.067f) { float u = th < 0.033f ? th / 0.033f : (0.067f - th) / 0.034f; off.y = 0.05f * u * cellSize; sc.x *= 1f - 0.015f * u; }
+                if (v.dieT > 0f && Now >= v.dieT)
+                {
+                    float u = (Now - v.dieT) / 0.15f;
+                    if (u >= 1f) { Burst(v.t.position, v.sr.color, 18, 2.6f, 0.6f, 0.18f); Play("Pop", 0.5f); Kill(v.t.gameObject); v.t = null; continue; }
+                    float sy = u < 0.44f ? Mathf.Lerp(1f, 1.2f, u / 0.44f) : Mathf.Lerp(1.2f, 0f, (u - 0.44f) / 0.56f);
+                    float sx = u < 0.44f ? Mathf.Lerp(1f, 0.985f, u / 0.44f) : Mathf.Lerp(0.985f, 0f, (u - 0.44f) / 0.56f);
+                    sc = new Vector3(v.baseScale.x * sx, v.baseScale.y * sy, 1f);
+                }
+                v.t.position = v.basePos + off;
+                v.t.localScale = sc;
+            }
+        }
+
+        public int BlockCount { get { int n = 0; if (grid != null) foreach (int hp in grid.blockHp) if (hp > 0) n++; return n; } }
+        public int BlockHpLeft { get { int n = 0; if (grid != null) foreach (int hp in grid.blockHp) if (hp > 0) n += hp; return n; } }
 
         // ---- mystery cubes (original HiddenPixel; real intro level 134) --------------------------------------------------
         // "Clear the way to the Mystery Cubes to reveal their colors!": lilac cubes (Voxel_Color_Hidden_Pixel 0.73 0.65 0.74 /
@@ -1559,6 +1651,7 @@ namespace JellyBusters
             }
             UpdateBullets();
             UpdatePencils(dt);
+            UpdateBlocks();
             UpdateMystery();
             UpdatePropeller();
             UpdateFireworks();
@@ -2397,7 +2490,7 @@ namespace JellyBusters
                 {
                     j.ammo--;
                     j.lapHits++;
-                    Shoot(j, tx, ty, 0f, grid.lastPencil >= 0);   // a pencil hit pops no cube
+                    Shoot(j, tx, ty, 0f, grid.lastPencil >= 0 || grid.lastBlock >= 0);   // pencil / cube block hits pop no single cube
                     j.label.Set(j.ammo.ToString());
                     j.popT = Now;
                     if (!scen.IsPlaying(j, "Shooter_Shoot")) scen.Play("Shooter_Shoot", j, Now);
@@ -2933,7 +3026,7 @@ namespace JellyBusters
             f.path.Add(f.spent ? point(sPrev) + new Vector3(0f, 0.4f, 0f) : f.home); f.at.Add(tcur + (f.spent ? 0.2f : Vector3.Distance(point(sPrev), f.home) / Speed));
             f.total = f.at[f.at.Count - 1];
             f.at.TrimExcess();
-            for (int i = 0; i < targets.Count; i++) { var tg = targets[i]; int left = shown - i - 1; Schedule(shotAt[i], () => { if (j.t != null) { Shoot(j, tg.x, tg.y, 0f); j.label.Set(left.ToString()); } }); }
+            for (int i = 0; i < targets.Count; i++) { var tg = targets[i]; int left = shown - i - 1; Schedule(shotAt[i], () => { if (j.t != null) { Shoot(j, tg.x, tg.y, 0f, grid.blockId[tg.y * level.w + tg.x] >= 0); j.label.Set(left.ToString()); } }); }
             // blades: the top of the original Propeller booster icon, spinning (scale-x flip) above the jelly
             if (bladeSprite == null) { var ic = S("Art/UI/Booster_Icon_Propeller"); if (ic != null) { var r = ic.rect; bladeSprite = Sprite.Create(ic.texture, new Rect(r.x, r.y + r.height * 0.58f, r.width, r.height * 0.42f), new Vector2(0.5f, 0.15f), ic.pixelsPerUnit); } }
             if (bladeSprite != null)
@@ -3649,6 +3742,7 @@ namespace JellyBusters
                         int ci = y * level.w + x;
                         if (grid.c[ci] < 0 || grid.Covered(x, y)) continue;
                         grid.DestroyCell(ci);
+                        if (grid.blockId[ci] >= 0) continue;          // a cube block takes the hit as a whole (UpdateBlocks)
                         var cell = cellObjs[ci]; cellObjs[ci] = null;
                         if (cell != null) { ExposeAbove(cell); Shrink(cell.transform, 0.18f + 0.02f * (kk++ % 9)); }
                     }
@@ -3719,11 +3813,11 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84, 134 };   // real game AdminConfig levelCompleteFeatureUnlock
-        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery" };
-        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil", "Mystery Cubes" };
-        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!", "Clear the way to the Mystery Cubes to reveal their colors!" };
-        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil", "Unlock_icon_Mystery" };
+        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84, 134, 159 };   // real game AdminConfig levelCompleteFeatureUnlock
+        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil", "mystery", "cubeblock" };
+        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil", "Mystery Cubes", "Cube Block" };
+        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!", "Clear the way to the Mystery Cubes to reveal their colors!", "More hits needed to bust it!" };
+        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil", "Unlock_icon_Mystery", "Unlock_icon_CubeBlock" };
 
         void StartFtue()
         {
@@ -3733,6 +3827,7 @@ namespace JellyBusters
                 bool due = FeatureKey[i] == "crate" ? levelNum >= FeatureLevel[i] && CrateCount > 0
                     : FeatureKey[i] == "pencil" ? levelNum >= FeatureLevel[i] && PencilCount > 0
                     : FeatureKey[i] == "mystery" ? levelNum >= FeatureLevel[i] && MysteryHidden > 0
+                    : FeatureKey[i] == "cubeblock" ? levelNum >= FeatureLevel[i] && BlockCount > 0
                     : levelNum == FeatureLevel[i];   // crate / pencil: the first level that has one
                 if (!due || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
                 PlayerPrefs.SetInt("ftue_" + FeatureKey[i], 1);
@@ -3773,7 +3868,7 @@ namespace JellyBusters
 
         // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
         // ribbon title, animated demo, description, framed Continue
-        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil", "UI/Tut_Mystery" };
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil", "UI/Tut_Mystery", "UI/Tut_CubeBlock" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();
