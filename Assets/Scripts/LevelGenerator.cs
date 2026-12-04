@@ -17,6 +17,7 @@ namespace JellyBusters
         public int ice = 0;
         public int cones = 0;
         public int crates = 0;
+        public int pencils = 0;
         public float chainChance = 0f;   // chance that a linked group is a chain of 3 (seen in the real game in later levels)
 
         /// <summary>Difficulty curve shared by the game, the batch tools and tests.</summary>
@@ -44,6 +45,7 @@ namespace JellyBusters
             // real game (AdminConfig levelCompleteFeatureUnlock): the crate unlocks at level 626, after the 500-level campaign,
             // so it only shows up in the endless levels (k is the real level number, not clamped)
             p.crates = k < 626 ? 0 : Mathf.Min(1 + (k - 626) / 80, 3);
+            p.pencils = n < 84 ? 0 : Mathf.Min(1 + (n - 84) / 90, 3);   // real intro: pencil 84 (count per level is our curve)
             p.seed = k * 7919 + 13;
             p.id = k;
             return p;
@@ -146,6 +148,7 @@ namespace JellyBusters
         public static LevelData Build(int[] cells, int W, int H, LevelParams p, System.Random rng)
         {
             var wallSpecs = PlaceWalls(W, H, p.walls, rng);
+            var pencilSpecs = PlacePencils(W, H, cells, wallSpecs, p.pencils, rng);
             int C = Mathf.Max(1, p.columns);
             BoardGrid sim = null;
             List<JellySpec> seq = null;
@@ -153,7 +156,7 @@ namespace JellyBusters
             for (int wt = 0; wt < 6; wt++)
             {
                 var rng2 = new System.Random(p.seed * 31 + wt);
-                sim = new BoardGrid(W, H, cells, wallSpecs);
+                sim = new BoardGrid(W, H, cells, wallSpecs, pencilSpecs);
                 seq = BuildSequence(sim, wt == 0 ? rng : rng2, C, p.pairs, p.chainChance);
                 if (sim.remaining == 0 || wallSpecs.Count == 0) break;
                 if (wt == 4) wallSpecs.Clear();
@@ -167,7 +170,7 @@ namespace JellyBusters
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 var L = Assemble(cells, W, H, seq, C, p);
-                L.walls = wallSpecs;
+                L.walls = wallSpecs; L.pencils = pencilSpecs;
                 if (swaps > 0) Scramble(L, swaps, rng);
                 int steps;
                 if (Solve(L, out steps, 2500)) { best = L; break; }
@@ -176,7 +179,7 @@ namespace JellyBusters
             }
             // guarantee the un-scrambled order is used as a fallback
             int st;
-            if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; }
+            if (best == null || !Solve(best, out st, 2500)) { best = Assemble(cells, W, H, seq, C, p); best.walls = wallSpecs; best.pencils = pencilSpecs; }
             PlaceIce(best, p.ice, rng);
             PlaceCones(best, p.cones, rng);
             PlaceCrates(best, p.crates, rng);
@@ -216,6 +219,52 @@ namespace JellyBusters
                 if (overlap) continue;
                 int hp = Mathf.Max(20, Mathf.RoundToInt(w * h / 5f) * 5);
                 list.Add(new WallSpec { x = x, y = y, w = w, h = h, hp = hp });
+            }
+            return list;
+        }
+
+        /// <summary>Pencils: straight lines of 4-8 cells near the picture's edge (so they stand in the line of fire), away from
+        /// walls and each other, coloured like a colour of the picture; the base end is random.</summary>
+        static List<PencilSpec> PlacePencils(int W, int H, int[] cells, List<WallSpec> walls, int count, System.Random rng)
+        {
+            var list = new List<PencilSpec>();
+            var used = new bool[W * H];
+            foreach (var ws in walls)
+                for (int y = ws.y - 1; y <= ws.y + ws.h; y++)
+                    for (int x = ws.x - 1; x <= ws.x + ws.w; x++)
+                        if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+            int tries = 0;
+            while (list.Count < count && tries++ < 200)
+            {
+                bool horiz = rng.Next(2) == 0;
+                int len = rng.Next(4, Mathf.Min(9, (horiz ? W : H) / 2) + 1);
+                int span = horiz ? W : H, depth = horiz ? H : W;
+                int a = rng.Next(1, Mathf.Max(2, span - len));   // one cell in from the edge, so the sharpener sits on the board
+                int b = rng.Next(2) == 0 ? rng.Next(1, Mathf.Min(4, depth)) : depth - 1 - rng.Next(1, Mathf.Min(4, depth));
+                int x0 = horiz ? a : b, y0 = horiz ? b : a;
+                int dx = horiz ? 1 : 0, dy = horiz ? 0 : 1;
+                bool ok = true; int colourCells = 0; var cnt = new int[Palette.Count];
+                for (int s = -1; s <= len && ok; s++)
+                    for (int o = -1; o <= 1; o++)
+                    {
+                        int x = x0 + dx * s + (horiz ? 0 : o), y = y0 + dy * s + (horiz ? o : 0);
+                        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                        if (used[y * W + x]) { ok = false; break; }
+                    }
+                if (!ok) continue;
+                for (int s = 0; s < len; s++) { int v = cells[(y0 + dy * s) * W + x0 + dx * s]; if (v >= 0) { cnt[v]++; colourCells++; } }
+                if (colourCells < len) continue;                        // only over picture cubes
+                var colours = new List<int>();
+                foreach (int v in cells) if (v >= 0 && !colours.Contains(v)) colours.Add(v);
+                int colour = colours[rng.Next(colours.Count)];
+                if (rng.Next(2) == 0) { x0 += dx * (len - 1); y0 += dy * (len - 1); dx = -dx; dy = -dy; }   // base at either end
+                list.Add(new PencilSpec { x = x0, y = y0, dx = dx, dy = dy, len = len, color = colour });
+                for (int s = -1; s <= len; s++)
+                    for (int o = -1; o <= 1; o++)
+                    {
+                        int x = x0 + dx * s + (dx == 0 ? o : 0), y = y0 + dy * s + (dy == 0 ? o : 0);
+                        if (x >= 0 && y >= 0 && x < W && y < H) used[y * W + x] = true;
+                    }
             }
             return list;
         }
@@ -329,6 +378,7 @@ namespace JellyBusters
             var opts = new List<KeyValuePair<int, int>>(); // colour, hits in one lap
             var present = new bool[Palette.Count];
             foreach (int v in g.c) if (v >= 0) present[v] = true;
+            for (int k = 0; k < g.pencils.Length; k++) if (g.pencilLen[k] > 0) present[g.pencils[k].color] = true;
             for (int col = 0; col < Palette.Count; col++)
             {
                 if (!present[col]) continue;
@@ -550,7 +600,7 @@ namespace JellyBusters
         public static bool Solve(LevelData L, out int steps, int budget = 40000)
         {
             maxNodes = budget;
-            var st = new St { g = new BoardGrid(L.w, L.h, L.cells, L.walls), holder = new List<SJ>() };
+            var st = new St { g = new BoardGrid(L.w, L.h, L.cells, L.walls, L.pencils), holder = new List<SJ>() };
             st.cols = new List<SJ>[L.columns.Length];
             for (int c = 0; c < L.columns.Length; c++)
             {

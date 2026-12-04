@@ -32,9 +32,18 @@ namespace JellyBusters
         public int x, y, w, h, hp;
     }
 
+    /// <summary>A pencil (original Gate blocker): a straight line of len cells from the base (x, y) towards (dx, dy), with a
+    /// colour. "Hit the Pencil with a matching color to shorten it!": each matching hit takes the tip cell off; other colours
+    /// are stopped by it. The cells under it open up as it shortens.</summary>
+    public class PencilSpec
+    {
+        public int x, y, dx, dy, len, color;
+    }
+
     public class LevelData
     {
         public List<WallSpec> walls = new List<WallSpec>();
+        public List<PencilSpec> pencils = new List<PencilSpec>();
         public int id;
         public int w, h;
         /// <summary>Palette index per cell, -1 = empty. Index = y * w + x, y = 0 is the bottom row.</summary>

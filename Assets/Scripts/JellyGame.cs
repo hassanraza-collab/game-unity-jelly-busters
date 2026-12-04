@@ -765,7 +765,7 @@ namespace JellyBusters
             var p = ParamsFor(levelNum);
             level = RealLevels.Load(levelNum);                      // real level file when we have it
             if (level == null) level = LevelGenerator.FromTexture(PictureLibrary.For(levelNum), p);
-            grid = new BoardGrid(level.w, level.h, level.cells, level.walls);
+            grid = new BoardGrid(level.w, level.h, level.cells, level.walls, level.pencils);
             lastColorLeft = (int[])grid.colorLeft.Clone();
 
             gstate = GState.Playing;
@@ -796,6 +796,7 @@ namespace JellyBusters
             foreach (var pp in particles) if (pp.t != null) Kill(pp.t.gameObject);
             particles.Clear();
             wallViews.Clear();
+            pencilViews.Clear();
             jellies.Clear();
             belt.Clear();
             bullets.Clear();
@@ -859,10 +860,118 @@ namespace JellyBusters
                 wallViews[k] = new WallView { t = wsr.transform, label = lab };
             }
 
+            BuildPencils();
+
             // lane distances along the belt (same order as BoardGrid.LapLanes)
             lapLanes = BoardGrid.LapLanes(level.w, level.h);
             laneDist = BeltGeometry.LaneDist(level.w, level.h);
         }
+
+        // ---- pencil (original Gate blocker, PixelFightBlockerGateView; real intro level 84) ------------------------------
+        // A coloured pencil lies on a line of cubes with its sharpener at the base end; the sharpener shows the cells left.
+        // "Hit the Pencil with a matching color to shorten it!": each matching hit slides it 1 cell into the sharpener
+        // (original _moveDuration 0.15 s) with a puff of shavings; other colours are stopped. Art: the original pencilL
+        // (sharpener) and pencilR (pencil) sprites, their red parts tinted with the pencil's colour.
+        class PencilView { public Transform root, shaftT, shaftF, tipT, tipF; public Label label; public float shown; public int len; public Color col; }
+        readonly List<PencilView> pencilViews = new List<PencilView>();
+        const float PencilThick = 1.8f;    // pencil thickness in cells (tutorial: 102 px pencil over 57 px cubes ~1.8)
+
+        void BuildPencils()
+        {
+            pencilViews.Clear();
+            for (int k = 0; k < grid.pencils.Length; k++)
+            {
+                var ps = grid.pencils[k];
+                var v = new PencilView { len = ps.len, shown = ps.len, col = CellFace(ps.color) };
+                v.root = new GameObject("pencil" + k).transform;
+                v.root.SetParent(boardRoot, false);
+                v.root.position = CellPos(ps.x, ps.y);
+                v.root.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(ps.dy, ps.dx) * Mathf.Rad2Deg);
+                Func<string, int, Color, Transform> piece = (name, order, c) =>
+                {
+                    var sp = S("Art/Blockers/" + name);
+                    var sr = MakeSprite(v.root, sp, Vector3.zero, 1f, order, c);
+                    sr.transform.localRotation = Quaternion.identity;
+                    return sr.transform;
+                };
+                v.shaftT = piece("Pencil_Shaft_Tint", 10, v.col); v.shaftF = piece("Pencil_Shaft_Fixed", 11, Color.white);
+                v.tipT = piece("Pencil_Tip_Tint", 10, v.col); v.tipF = piece("Pencil_Tip_Fixed", 11, Color.white);
+                // sharpener (tutorial: 100 x 113 px next to a 102 px thick pencil), just past the base end, a shade darker
+                var shT = piece("Pencil_Sharpener_Tint", 12, Color.Lerp(v.col, Color.black, 0.15f)); var shF = piece("Pencil_Sharpener_Fixed", 13, Color.white);
+                float sh = S("Art/Blockers/Pencil_Sharpener_Tint").bounds.size.y;
+                float shScale = PencilThick * 1.15f * cellSize / sh, shX = -0.5f * cellSize - 0.32f * PencilThick * cellSize;
+                foreach (var t in new[] { shT, shF })
+                {
+                    t.localPosition = new Vector3(shX, 0f, 0f);
+                    t.rotation = Quaternion.identity;                 // upright, whatever the pencil's direction
+                    t.localScale = Vector3.one * shScale;
+                }
+                v.label = MakeOutlinedLabel(v.root, ps.len.ToString(), 0.06f, 14, new Vector3(shX, 0.04f * cellSize, 0f));
+                v.label.main.transform.parent.rotation = Quaternion.identity;
+                LayoutPencil(v);
+                pencilViews.Add(v);
+            }
+        }
+
+        void LayoutPencil(PencilView v)
+        {
+            float cs = cellSize, h = PencilThick * cs;
+            var shaftSp = S("Art/Blockers/Pencil_Shaft_Tint"); var tipSp = S("Art/Blockers/Pencil_Tip_Tint");
+            float ky = h / shaftSp.bounds.size.y;
+            float tipW = tipSp.bounds.size.x * ky;
+            float total = Mathf.Max(0f, v.shown) * cs;                 // from the base cell's back edge to the tip
+            float shaftW = Mathf.Max(0f, total - tipW);
+            float x0 = -0.5f * cs;
+            foreach (var t in new[] { v.shaftT, v.shaftF })
+            {
+                t.localPosition = new Vector3(x0 + shaftW * 0.5f, 0f, 0f);
+                t.localScale = new Vector3(shaftW / shaftSp.bounds.size.x, ky, 1f);
+            }
+            float tw = Mathf.Min(tipW, total);
+            foreach (var t in new[] { v.tipT, v.tipF })
+            {
+                t.localPosition = new Vector3(x0 + shaftW + tw * 0.5f, 0f, 0f);
+                t.localScale = new Vector3(tw / tipSp.bounds.size.x, ky, 1f);
+            }
+        }
+
+        void UpdatePencils(float dt)
+        {
+            if (grid == null) return;
+            for (int k = 0; k < pencilViews.Count; k++)
+            {
+                var v = pencilViews[k];
+                if (v.root == null) continue;
+                int len = grid.pencilLen[k];
+                if (len != v.len)
+                {
+                    var ps = grid.pencils[k];
+                    var tip = CellPos(ps.x + ps.dx * Mathf.Max(0, len), ps.y + ps.dy * Mathf.Max(0, len));
+                    Burst(tip, v.col, 5, 1.6f, 0.45f, 0.12f);          // PS_PencilSharpen shavings
+                    Burst(tip, new Color(0.96f, 0.82f, 0.55f), 3, 1.4f, 0.4f, 0.1f);
+                    v.len = len;
+                    v.label.Set(len.ToString());
+                    Haptics.Play(HapticType.Light, Now);
+                    if (len <= 0)
+                    {
+                        Burst(v.root.position, v.col, 16, 2.6f, 0.7f, 0.2f);
+                        Shrink(v.root, 0.3f);
+                        Play("Pop", 0.7f);
+                        v.root = null;
+                        continue;
+                    }
+                }
+                float target = v.len;
+                if (Mathf.Abs(v.shown - target) > 0.001f)
+                {
+                    v.shown = Mathf.MoveTowards(v.shown, target, dt / 0.15f);   // original _moveDuration 0.15 s per cell
+                    LayoutPencil(v);
+                }
+            }
+        }
+
+        public int PencilCount { get { int n = 0; if (grid != null) foreach (int l in grid.pencilLen) if (l > 0) n++; return n; } }
+        public int PencilCellsLeft { get { return grid == null ? 0 : grid.PencilLeft; } }
 
         Vector3 CellPos(int x, int y)
         {
@@ -1378,6 +1487,7 @@ namespace JellyBusters
                 else { lr.localScale = Vector3.one; lr.localPosition = counterBase; beltCounter.SetColor(Color.white); }
             }
             UpdateBullets();
+            UpdatePencils(dt);
             UpdatePropeller();
             UpdateFireworks();
             UpdateDrivenAnimators(dt);
@@ -2214,7 +2324,7 @@ namespace JellyBusters
                 {
                     j.ammo--;
                     j.lapHits++;
-                    Shoot(j, tx, ty, 0f);
+                    Shoot(j, tx, ty, 0f, grid.lastPencil >= 0);   // a pencil hit pops no cube
                     j.label.Set(j.ammo.ToString());
                     j.popT = Now;
                     if (!scen.IsPlaying(j, "Shooter_Shoot")) scen.Play("Shooter_Shoot", j, Now);
@@ -3113,6 +3223,7 @@ namespace JellyBusters
             if (DisableObsoleteCleanup) return;
             var alive = new bool[Palette.Count];
             foreach (int v in grid.c) if (v >= 0) alive[v] = true;
+            for (int k = 0; k < grid.pencils.Length; k++) if (grid.pencilLen[k] > 0) alive[grid.pencils[k].color] = true;
             for (int i = jellies.Count - 1; i >= 0; i--)
             {
                 var j = jellies[i];
@@ -3534,18 +3645,20 @@ namespace JellyBusters
         Jelly ftueTarget;
         float ftueT;
 
-        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626 };   // real game AdminConfig levelCompleteFeatureUnlock
-        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate" };
-        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate" };
-        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!" };
-        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate" };
+        static readonly int[] FeatureLevel = { 6, 24, 109, 14, 64, 626, 84 };   // real game AdminConfig levelCompleteFeatureUnlock
+        static readonly string[] FeatureKey = { "pairs", "hidden", "walls", "ice", "cones", "crate", "pencil" };
+        static readonly string[] FeatureTitle = { "Jelly Buddies", "Mystery Jelly", "Brick Wall", "Ice", "Locked Column", "Crate", "Pencil" };
+        static readonly string[] FeatureText = { "These Jellies always move together!", "Its colour is revealed at the front!", "Any colour can break bricks!", "It melts as Jellies leave the queue!", "Clear cubes to unlock this column!", "Clear jellies that match the Crate's color to break it!", "Hit the Pencil with a matching color to shorten it!" };
+        static readonly string[] FeatureIcon = { "Unlock_icon_Connected", "Unlock_icon_Hidden", "Unlock_icon_Brick_Wall", "Unlock_icon_Ice", "Unlock_icon_Locked", "Unlock_icon_Crate", "Unlock_icon_Pencil" };
 
         void StartFtue()
         {
             if (!FtueOn || gstate != GState.Playing) return;
             for (int i = 0; i < FeatureLevel.Length; i++)
             {
-                bool due = FeatureKey[i] == "crate" ? levelNum >= FeatureLevel[i] && CrateCount > 0 : levelNum == FeatureLevel[i];   // the first level that has a crate
+                bool due = FeatureKey[i] == "crate" ? levelNum >= FeatureLevel[i] && CrateCount > 0
+                    : FeatureKey[i] == "pencil" ? levelNum >= FeatureLevel[i] && PencilCount > 0
+                    : levelNum == FeatureLevel[i];   // crate / pencil: the first level that has one
                 if (!due || PlayerPrefs.GetInt("ftue_" + FeatureKey[i], 0) == 1) continue;
                 PlayerPrefs.SetInt("ftue_" + FeatureKey[i], 1);
                 ShowFeatureUnlock(i);
@@ -3585,7 +3698,7 @@ namespace JellyBusters
 
         // the original blocker intro popups (TechArt-Static/_PF_Project/UI/Game_Blockers_Popups_FTUE, BlockerTutorial_*):
         // ribbon title, animated demo, description, framed Continue
-        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate" };
+        static readonly string[] FeatureTut = { "UI/Tut_Connected", "UI/Tut_Hidden", "UI/Tut_BrickWall", "UI/Tut_Ice", "UI/Tut_Locked", "UI/Tut_Crate", "UI/Tut_Pencil" };
         void ShowFeatureUnlock(int i)
         {
             ClearPopup();

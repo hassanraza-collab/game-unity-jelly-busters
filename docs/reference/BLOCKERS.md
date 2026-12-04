@@ -13,7 +13,7 @@ Each rule carries one of four tags:
 | [W] | A web source |
 | [I] | Inference |
 
-The web had almost nothing: no guides, no wiki and no level numbers. Nothing in any source says at which level a blocker first appears.
+The web had almost nothing: no guides and no wiki. The intro levels come from the real game's own config on the device (`Logs/device/OfflineData/AdminConfig.json`, `levelCompleteFeatureUnlock`): jelly buddies 6, ice 14, hidden jelly 24, colored cone 64, pencil 84, brick wall 109, mystery cubes (hidden pixels) 134, cube block 159, hedge 189, color hydrant 221, locked jellies 252, cupcake box 289, yin & yang 347, accordion 462, weight 517, crate 626. The clone uses these (2026-12-04).
 
 ## Code name to in-game name
 
@@ -43,11 +43,11 @@ The web had almost nothing: no guides, no wiki and no level numbers. Nothing in 
 | Hidden Jelly | queue | Revealed at the head of its column. [T] | built |
 | Jelly Buddies | queue | Linked jellies move together. [T] | built |
 | Weight | own queue slot | −1 per jelly of the **weight's colour** sent to the belt. Blocks the jellies behind it. [T][C] | todo |
-| Crate | on a queue jelly | +1 progress when a jelly of the crate's colour is **fully used up**, wherever it is. The jelly inside is locked until the crate breaks. [T][C] | todo |
+| Crate | on a queue jelly | +1 progress when a jelly of the crate's colour is **fully used up**, wherever it is. The jelly inside is locked until the crate breaks. [T][C] | built (intro 626, endless levels only) |
 | Cupcake Box | board, multi-cell | Each used-up jelly of colour X removes one X cupcake. The box goes once every cupcake is gone, and covers its cells until then. [T][C][I] | todo |
 | Mystery Cubes | board cells | Hidden colour until the cube is the first cell from an edge in its row or column, or next to a destroyed cell. [T][C] | todo |
 | Cube Block | W×H board group | Matching hits cost 1 HP each. At 0 the whole group is destroyed. [T][C][I] | todo |
-| Pencil | board line with a direction | Each matching hit removes the tip cell. [T][C][I] | todo |
+| Pencil | board line with a direction | Each matching hit removes the tip cell; other colours are stopped. The clone lays it over picture cubes, which open as the tip retreats. [T][C][I] | built (intro 84) |
 | Accordion | board strip | Each matching hit shortens it (probably from both ends). [T][C][I] | todo |
 | Color Hydrant | board path | Has colour phases, each with a hit count. Each matching hit winds up one cell. After a phase's hits the colour changes. [T][C] | todo |
 | Wires + Cutter | fence on the board, cutter in the queue | The cutter can't be tapped. At the head of its column it launches and removes its fence. [T][C] | todo |

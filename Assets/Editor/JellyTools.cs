@@ -594,6 +594,48 @@ public static class JellyTools
         Debug.Log("CRATETEST DONE fails=" + fails);
     }
 
+    /// <summary>Pencil (real intro level 84): only matching shots shorten it, one tip cell per hit; others are stopped;
+    /// the cubes under it open up; the bot wins a level with pencils.</summary>
+    public static void BatchPencilTest()
+    {
+        PlayerPrefs.DeleteAll();
+        JellyGame.AspectOverride = 9f / 16f;
+        int fails = 0;
+        System.Action<string, bool> check = (name, ok) => { Debug.Log("PENCILTEST " + (ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; };
+        // rule check on a 4x3 board: a red pencil over the bottom row, its base at x = 0, tip at x = 3
+        var cells = new int[12]; for (int i = 0; i < 12; i++) cells[i] = i < 4 ? 1 : 2;
+        var bg = new BoardGrid(4, 3, cells, null, new System.Collections.Generic.List<PencilSpec> { new PencilSpec { x = 0, y = 0, dx = 1, dy = 0, len = 4, color = 0 } });
+        int tx, ty;
+        check("a shot of another colour is stopped by the pencil", !bg.TryHit(0, 2, 1, out tx, out ty) && bg.pencilLen[0] == 4);
+        check("a matching shot shortens it by one", bg.TryHit(0, 2, 0, out tx, out ty) && bg.pencilLen[0] == 3 && bg.lastPencil == 0);
+        check("the tip cell opens: the cube there is reachable", bg.TryHit(0, 3, 1, out tx, out ty) && tx == 3 && ty == 0);
+        check("cubes under the rest stay covered", bg.Covered(2, 0) && !bg.Covered(3, 0));
+        check("levels before 84 have no pencil", CountPencils(83) == 0 && CountPencils(40) == 0);
+
+        int level = 84;
+        for (int n = 84; n < 200; n++) if (CountPencils(n) > 0) { level = n; break; }
+        PlayerPrefs.SetInt("level", level);
+        const float dt = 1f / 20f;
+        var g = new GameObject("JellyGame").AddComponent<JellyGame>();
+        g.Init();
+        System.Func<System.Func<bool>, float, bool> runUntil = (cond, maxSecs) =>
+        {
+            for (float t = 0; t < maxSecs; t += dt) { if (cond()) return true; g.Tick(dt); }
+            return cond();
+        };
+        int left0 = g.PencilCellsLeft;
+        check("level " + level + " has a pencil (" + g.PencilCount + ", " + left0 + " cells)", g.PencilCount >= 1);
+        Capture(g.Cam, "Logs/shots/pencil_start.png");
+        g.auto = true;
+        check("matching shots shorten the pencil", runUntil(() => g.PencilCellsLeft < left0, 900f));
+        Capture(g.Cam, "Logs/shots/pencil_mid.png");
+        check("every pencil is used up", runUntil(() => g.PencilCount == 0, 2500f));
+        check("level with pencils is won by the bot", runUntil(() => g.gstate == JellyGame.GState.Won, 3500f));
+        Debug.Log("PENCILTEST DONE fails=" + fails);
+    }
+
+    static int CountPencils(int n) { return LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).pencils.Count; }
+
     static int CountCrates(int n) { int k = 0; foreach (var col in LevelGenerator.FromTexture(PictureLibrary.For(n), LevelParams.For(n)).columns) foreach (var j in col) if (j.crate) k++; return k; }
 
     /// <summary>Pre-boosters from level 17: level card, Firework (area blast), Joker (wildcard jelly), Extra Slot.</summary>

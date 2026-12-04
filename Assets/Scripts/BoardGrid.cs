@@ -15,6 +15,7 @@ namespace JellyBusters
     public class BoardGrid
     {
         public const int WALL = -3;
+        public const int PENCIL = -4;
         /// <summary>Colour id of the Joker pre-booster jelly: its shots destroy the first cell in line whatever its colour.</summary>
         public const int JOKER = -2;
 
@@ -27,11 +28,18 @@ namespace JellyBusters
         public readonly int[] wallHp;      // per wall
         public readonly WallSpec[] walls;
 
+        public readonly int[] pencilId;    // per cell: index into pencils, or -1 (layout, shared)
+        public readonly int[] pencilSeq;   // per cell: its index from the pencil's base (0 = base cell)
+        public readonly PencilSpec[] pencils;
+        public readonly int[] pencilLen;   // per pencil: cells left (the tip is pencilLen - 1)
+        /// <summary>Set by TryHit: the pencil that was shortened (or -1).</summary>
+        public int lastPencil = -1;
+
         /// <summary>Set by TryHit: the wall that was damaged (or -1), and whether this hit destroyed it.</summary>
         public int lastWall = -1;
         public bool lastWallDied;
 
-        public BoardGrid(int w, int h, int[] src, List<WallSpec> wallSpecs = null)
+        public BoardGrid(int w, int h, int[] src, List<WallSpec> wallSpecs = null, List<PencilSpec> pencilSpecs = null)
         {
             W = w;
             H = h;
@@ -54,6 +62,24 @@ namespace JellyBusters
                     for (int x = ws.x; x < ws.x + ws.w && x < w; x++)
                         wallId[y * w + x] = k;
             }
+            pencilId = new int[w * h];
+            pencilSeq = new int[w * h];
+            for (int i = 0; i < pencilId.Length; i++) pencilId[i] = -1;
+            int np = pencilSpecs == null ? 0 : pencilSpecs.Count;
+            pencils = new PencilSpec[np];
+            pencilLen = new int[np];
+            for (int k = 0; k < np; k++)
+            {
+                var ps = pencilSpecs[k];
+                pencils[k] = ps;
+                pencilLen[k] = ps.len;
+                for (int s = 0; s < ps.len; s++)
+                {
+                    int x = ps.x + ps.dx * s, y = ps.y + ps.dy * s;
+                    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                    pencilId[y * w + x] = k; pencilSeq[y * w + x] = s;
+                }
+            }
         }
 
         BoardGrid(BoardGrid o)
@@ -66,7 +92,13 @@ namespace JellyBusters
             wallId = o.wallId;                       // immutable layout, shared
             walls = o.walls;
             wallHp = (int[])o.wallHp.Clone();
+            pencilId = o.pencilId; pencilSeq = o.pencilSeq; pencils = o.pencils;
+            pencilLen = (int[])o.pencilLen.Clone();
         }
+
+        public bool PencilAt(int i) { int k = pencilId[i]; return k >= 0 && pencilSeq[i] < pencilLen[k]; }
+        public bool PencilColourAlive(int colour) { for (int k = 0; k < pencils.Length; k++) if (pencilLen[k] > 0 && pencils[k].color == colour) return true; return false; }
+        public int PencilLeft { get { int n = 0; foreach (int l in pencilLen) n += l; return n; } }
 
         public BoardGrid Clone() { return new BoardGrid(this); }
 
@@ -77,7 +109,7 @@ namespace JellyBusters
         public bool Covered(int x, int y)
         {
             int k = wallId[y * W + x];
-            return k >= 0 && wallHp[k] > 0;
+            return (k >= 0 && wallHp[k] > 0) || PencilAt(y * W + x);
         }
 
         int Eff(int x, int y)
@@ -85,6 +117,7 @@ namespace JellyBusters
             int i = y * W + x;
             int k = wallId[i];
             if (k >= 0 && wallHp[k] > 0) return WALL;
+            if (PencilAt(i)) return PENCIL;
             return c[i];
         }
 
@@ -118,9 +151,18 @@ namespace JellyBusters
         {
             lastWall = -1;
             lastWallDied = false;
+            lastPencil = -1;
             if (!FirstInLine(side, lane, out tx, out ty)) return false;
             int v = Eff(tx, ty);
             if (v == WALL) return false;
+            if (v == PENCIL)
+            {
+                int k = pencilId[ty * W + tx];
+                if (color != pencils[k].color && color != JOKER) return false;   // other colours are stopped by it
+                pencilLen[k]--;                                                    // a matching hit takes the tip cell off
+                lastPencil = k;
+                return true;
+            }
             if (v == color || (color == JOKER && v >= 0))
             {
                 DestroyCell(ty * W + tx);

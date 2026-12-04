@@ -99,6 +99,7 @@ namespace JellyBusters
             var d = new LevelData { id = s.id, w = s.w, h = s.h, cells = (int[])s.cells.Clone(), holderSlots = s.holderSlots, title = s.title, columns = new List<JellySpec>[s.columns.Length] };
             for (int c = 0; c < s.columns.Length; c++) { d.columns[c] = new List<JellySpec>(); foreach (var j in s.columns[c]) d.columns[c].Add(j.Clone()); }
             foreach (var w in s.walls) d.walls.Add(new WallSpec { x = w.x, y = w.y, w = w.w, h = w.h, hp = w.hp });
+            foreach (var q in s.pencils) d.pencils.Add(new PencilSpec { x = q.x, y = q.y, dx = q.dx, dy = q.dy, len = q.len, color = q.color });
             return d;
         }
 
